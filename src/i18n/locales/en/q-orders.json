@@ -1,0 +1,12 @@
+{
+  "qOrders": {
+    "openOrder": "Open order",
+    "callContact": "Call {{name}}",
+    "emailContact": "Email {{name}}",
+    "invoiceFilter": "Show invoices",
+    "sizes": "{{name}}: sizes",
+    "addYearPrice": "Add a year's price",
+    "priceForSize": "Price for {{size}}",
+    "pickItem": "Pick {{name}}"
+  }
+}

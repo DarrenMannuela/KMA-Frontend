@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { handleSessionExpired } from '@/api/authApi'
+import { localizeServerMessage } from '@/api/serverMessages'
 import type {
   Order, Item, Invoice, Supplier, FinanceHeader, ProductionItem, OperationItem,
   FinanceBatch, FinanceBatchResult, Budget, RecurringCost,
@@ -50,8 +51,9 @@ http.interceptors.response.use(
   (e) => {
     // The backend's session check failed: same handling as a 401 from the auth service.
     if (e.response?.status === 401) handleSessionExpired(e.config?.url)
+    // In the app's language (the servers answer in English); see serverMessages.ts.
     return Promise.reject(new ApiError(
-      e.response?.data?.error ?? e.response?.data?.message ?? e.message ?? 'Error',
+      localizeServerMessage(e.response?.data?.error ?? e.response?.data?.message ?? e.message ?? 'Error'),
       e.response?.status
     ))
   }

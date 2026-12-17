@@ -1,0 +1,39 @@
+{
+  "qFinance": {
+    "overview": {
+      "vsLastYear": "{{arrow}} {{change}} dari tahun lalu"
+    },
+    "ledger": {
+      "noLinesInPeriod": "Belum ada baris di {{period}}.",
+      "showPeriod": "Lihat {{period}}",
+      "lineN": "Baris {{n}}",
+      "pasteTipTouch": "Di komputer, baris yang disalin dari Excel juga bisa ditempel."
+    },
+    "budgets": {
+      "noBudgetsTitle": "Belum ada anggaran",
+      "noBudgetsBody": "Atur batas bulanan untuk produksi, operasional atau satu kategori, lalu lihat berapa yang sudah terpakai sepanjang bulan.",
+      "noRecurringTitle": "Belum ada biaya rutin",
+      "addRecurring": "Tambah biaya rutin",
+      "includeEachMonth": "Tambahkan {{name}} tiap bulan"
+    },
+    "buktiKas": {
+      "addLine": "Tambah baris",
+      "editLine": "Ubah {{name}}",
+      "deleteLine": "Hapus {{name}}"
+    },
+    "suppliers": {
+      "catalogueIntro": "Bahan, warna, dan harga terkini dari pemasok ini — otomatis dipakai oleh pemilih warna Kas Bon dan contoh warna di sheet Produksi.",
+      "availableLabel": "{{code}} tersedia dari pemasok",
+      "designsIntro": "Pemasok ini bekerja dari desain: setiap logo atau tulisan yang dibuatnya untuk KMA, dengan foto, posisinya, ukurannya dan harga per pcs. Baris Kas Bon memilih salah satunya seperti baris kain memilih warna.",
+      "designsEmpty": "Belum ada desain. Tambahkan setiap logo atau tulisan yang dibuat pemasok ini, dengan foto contoh bordir atau sablonnya.",
+      "noPhotos": "Pemasok ini belum punya foto. Unggah di atas, atau pakai foto dari perangkat ini.",
+      "colourOf": "Warna {{code}}",
+      "newColour": "Warna kode baru",
+      "materialColumns": {
+        "name": "Bahan",
+        "brand": "Merek",
+        "price": "Harga"
+      }
+    }
+  }
+}

@@ -220,7 +220,16 @@ function sheetXml(spec: SheetSpec): string {
 /** An .xlsx workbook with one sheet per spec. */
 export function buildXlsx(sheets: SheetSpec[]): Blob {
   const enc = new TextEncoder()
-  const names = sheets.map((s, i) => esc(s.name.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || `Sheet${i + 1}`))
+  // Excel refuses (asks to "repair") a workbook whose sheet names break its
+  // rules: no [ ] : * ? / \, at most 31 characters, not blank, not starting
+  // or ending with an apostrophe, and no two alike (ignoring case).
+  const taken = new Set<string>()
+  const names = sheets.map((s, i) => {
+    let n = s.name.replace(/[[\]:*?/\\]/g, ' ').replace(/^'+|'+$/g, '').trim().slice(0, 31) || `Sheet${i + 1}`
+    for (let k = 2; taken.has(n.toLowerCase()); k++) n = `${n.slice(0, 31 - String(k).length - 1)} ${k}`
+    taken.add(n.toLowerCase())
+    return esc(n)
+  })
   const files = [
     { name: '[Content_Types].xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">

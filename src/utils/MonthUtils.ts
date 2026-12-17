@@ -36,21 +36,34 @@ export function shortMonthLabel(month: number): string {
   return format(new Date(2000, month, 1), 'MMM', { locale: currentDateLocale() })
 }
 
+/** Today as yyyy-mm-dd, by the device's own clock and time zone. Not
+ *  toISOString(), which is UTC: in Jakarta (UTC+7) that said "yesterday"
+ *  until 07:00, so an early Kas Bon got the wrong date and a paid date of
+ *  today was refused as being in the future. */
 export function todayISODate(): string {
-  return new Date().toISOString().slice(0, 10)
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 const MONTH_NAMES = [
   'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
   'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
 ]
+// The same in Indonesian, as the rest of the app says Mei / Agt / Okt / Des.
+const MONTH_NAMES_ID = [
+  'JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN',
+  'JUL', 'AGT', 'SEP', 'OKT', 'NOV', 'DES',
+]
 
+/** "17/OCT/26" (Indonesian: "17/OKT/26"). Display only: exports and prints
+ *  format their own dates. */
 export function formatDateShort(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
   const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/)
   if (!match) return '—'
   const [, year, month, day] = match
-  const monthName = MONTH_NAMES[Number(month) - 1]
+  const names = i18n.resolvedLanguage?.startsWith('id') ? MONTH_NAMES_ID : MONTH_NAMES
+  const monthName = names[Number(month) - 1]
   if (!monthName) return '—'
   return `${day}/${monthName}/${year.slice(-2)}`
 }

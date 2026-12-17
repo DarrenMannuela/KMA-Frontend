@@ -369,7 +369,8 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
   return (
     <div ref={ref} className="relative w-full select-none" style={isMobile ? undefined : { height }}>
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={t('dashboardChart.aria')} className="overflow-visible"
+        // A group, not an image: each month inside is a focusable button.
+        <svg width={width} height={height} role="group" aria-label={t('dashboardChart.aria')} className="overflow-visible"
           style={isMobile ? { touchAction: 'pan-y' } : undefined}
           onPointerDown={e => { if (e.pointerType !== 'mouse') { dragging.current = true; setActive(monthAtX(e.clientX, e.currentTarget)) } }}
           onPointerMove={e => { if (dragging.current) setActive(monthAtX(e.clientX, e.currentTarget)) }}
@@ -396,7 +397,8 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
                 key={i}
                 tabIndex={0}
                 role="button"
-                aria-label={`${d.name}: ${t('dashboardChart.invoiced')} ${formatRp(invoiced[i])}, ${t('dashboardChart.costs')} ${formatRp(costs[i])}, ${t('common.profit')} ${formatRp(p)}`}
+                // Starts with what's printed under the month ("Jul -4 jt"), then the full month and figures.
+                aria-label={`${d.label} ${invoiced[i] || costs[i] ? `${p > 0 ? '+' : ''}${shortRp(p)}` : '–'} (${d.name}): ${t('dashboardChart.invoiced')} ${formatRp(invoiced[i])}, ${t('dashboardChart.costs')} ${formatRp(costs[i])}, ${t('common.profit')} ${formatRp(p)}`}
                 className="outline-none [&:focus-visible>rect:first-child]:stroke-navy-400"
                 onMouseEnter={() => { if (!isMobile) setActive(i) }}
                 onMouseLeave={() => { if (!isMobile) setActive(null) }}

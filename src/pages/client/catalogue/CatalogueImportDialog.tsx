@@ -109,14 +109,16 @@ export function CatalogueImportDialog({ clientId, clientName, catalogue, pricesB
           <p className="text-sm text-slate-600 dark:text-slate-300">
             <Trans i18nKey="catalogue.import.instructions" components={{ b: <b /> }} />
           </p>
-          <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-200 rounded-2xl py-8 cursor-pointer hover:border-navy-300 hover:bg-slate-50 dark:border-navy-700 dark:hover:bg-white/5">
-            <FileSpreadsheet className="w-8 h-8 text-navy-400" />
+          {/* sr-only, not hidden: a display:none file input can't be reached
+              with Tab, so the drop zone shows a ring when it has focus. */}
+          <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-200 rounded-2xl py-8 cursor-pointer hover:border-navy-300 hover:bg-slate-50 focus-within:border-navy-400 focus-within:ring-2 focus-within:ring-navy-400 dark:border-navy-700 dark:hover:bg-white/5">
+            <FileSpreadsheet className="w-8 h-8 text-navy-400" aria-hidden />
             <span className="text-sm text-slate-600 dark:text-slate-300">{t('catalogue.import.chooseFile')}</span>
-            <input type="file" accept=".xlsx,.csv,.tsv,.txt" className="hidden" onChange={e => e.target.files?.[0] && onFile(e.target.files[0])} />
+            <input type="file" accept=".xlsx,.csv,.tsv,.txt" className="sr-only" onChange={e => e.target.files?.[0] && onFile(e.target.files[0])} />
           </label>
           <div>
-            <span className="field-label">{t('catalogue.import.orPaste')}</span>
-            <textarea className="field font-mono text-xs h-28" value={pasted} onChange={e => setPasted(e.target.value)}
+            <label htmlFor="catalogue-paste" className="field-label">{t('catalogue.import.orPaste')}</label>
+            <textarea id="catalogue-paste" className="field font-mono text-xs h-28" value={pasted} onChange={e => setPasted(e.target.value)}
               placeholder={'Item\tSize\t2026\nKEMEJA PDH\tM\t145000'} />
             <button className="btn-secondary btn-sm mt-2" disabled={!pasted.trim()}
               onClick={() => setGrid(parseDelimited(pasted, pasted.includes('\t') ? '\t' : undefined))}>{t('catalogue.import.readPasted')}</button>

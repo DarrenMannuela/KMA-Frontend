@@ -1,5 +1,7 @@
-import { useState, useLayoutEffect, useRef } from 'react'
-import { ListOrdered } from 'lucide-react'
+import { useState, useLayoutEffect, useRef, useMemo } from 'react'
+import { itemNumbersProblem } from '@/utils/limits'
+import { useNavigate } from 'react-router-dom'
+import { Eye, ListOrdered } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { FormField, formatRp, UppercaseField } from '@/components/ui'
@@ -51,6 +53,9 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
   })
 
   const subTotal = form.amount * form.price
+  // Out of range (a quantity of 0, a price with a few zeros too many): said
+  // under the fields, and Save waits.
+  const numbersProblem = itemNumbersProblem(form.amount, form.price)
   const priceField = useFormattedNumberField(form.price, price => setForm(p => ({ ...p, price })))
 
   const handleSubmit = () => {
@@ -93,7 +98,7 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
             pattern="[0-9]*"
             value={form.amount || ''}
             onChange={e => {
-              const digits = e.target.value.replace(/\D/g, '')
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 7)
               setForm(p => ({ ...p, amount: digits === '' ? 0 : Math.trunc(Number(digits)) }))
             }}
           />
@@ -109,8 +114,9 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
         <span className="text-sm text-slate-500 dark:text-slate-400">{t('items.form.subtotal')}</span>
         <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{formatRp(subTotal)}</span>
       </div>
+      {numbersProblem && form.amount > 0 && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{numbersProblem}</p>}
       <div className="flex gap-2 pt-1">
-        <button className="btn-primary" disabled={busy} onClick={handleSubmit}>
+        <button className="btn-primary" disabled={busy || !!numbersProblem} onClick={handleSubmit}>
           {busy ? t('common.saving') : editing ? t('items.form.updateItem') : t('items.form.addItem')}
         </button>
         <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
@@ -125,8 +131,10 @@ export function ItemsPage() {
   // The client name for an item comes from its order's company.
   const { data: orders = [] } = orderHooks.useList()
   const del = itemHooks.useDelete()
+  const navigate = useNavigate()
 
-  const clientNameByOrderId = new Map(orders.map(o => [o.id, o.company]))
+  const clientNameByOrderId = useMemo(() => new Map(orders.map(o => [o.id, o.company])), [orders])
+  const orderHref = (r: Item) => `/orders/${encodeURIComponent(r.order_id)}`
 
   return (
     <CrudPage<Item>
@@ -136,7 +144,8 @@ export function ItemsPage() {
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}
-      searchKeys={['item_name']}
+      // By order number too ("015/KMA"), not only the item's name.
+      searchKeys={['item_name', 'order_id']}
       columns={[
         { header: t('items.columns.orderId'),  key: 'order_id', card: 'meta', secondary: true, render: r => <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{r.order_id}</span> },
         // A key of its own, distinct from the Order ID column's.
@@ -151,6 +160,18 @@ export function ItemsPage() {
       renderForm={(editing, onClose) => <ItemForm editing={editing} onClose={onClose} />}
       onDelete={id => del.mutate(id)}
       deleteMessage={r => t('items.deleteConfirm', { name: r.item_name })}
+      // An item has no page of its own: the row (a phone's card) opens its
+      // order; the pencil still edits it here.
+      rowHref={orderHref}
+      rowActions={r => (
+        <button
+          className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
+          onClick={() => navigate(orderHref(r))}
+          title={t('qOrders.openOrder')} aria-label={t('qOrders.openOrder')}
+        >
+          <Eye className="w-3.5 h-3.5" />
+        </button>
+      )}
     />
   )
 }

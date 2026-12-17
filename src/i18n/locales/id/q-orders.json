@@ -1,0 +1,12 @@
+{
+  "qOrders": {
+    "openOrder": "Buka pesanan",
+    "callContact": "Telepon {{name}}",
+    "emailContact": "Email {{name}}",
+    "invoiceFilter": "Tampilkan invoice",
+    "sizes": "{{name}}: ukuran",
+    "addYearPrice": "Tambah harga tahun",
+    "priceForSize": "Harga {{size}}",
+    "pickItem": "Pilih {{name}}"
+  }
+}

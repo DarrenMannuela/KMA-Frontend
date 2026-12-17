@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
 import {
-  ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, FileUp, Link2, Plus, Printer, Rows2, Rows3, Search, Trash2, X,
+  ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Download, FileUp, Link2, Plus, Printer, Rows2, Rows3, Search, Trash2, X,
   ArrowRightLeft, Tag, Copy, CheckSquare, BookOpen, Images, SlidersHorizontal,
 } from 'lucide-react'
 import { EditableCell, TableSkeleton, formatRp } from '@/components/ui'
@@ -90,7 +90,7 @@ const LedgerLine = React.memo(function LedgerLine({ r, columns, isSelected, acti
 }) {
   const { t } = useTranslation()
   return (
-    <tr className={`group ${isSelected ? 'bg-navy-50' : 'bg-white hover:bg-slate-50 dark:bg-transparent dark:hover:bg-white/5'}`}>
+    <tr className={`group ${isSelected ? 'bg-navy-50 dark:bg-navy-800' : 'bg-white hover:bg-slate-50 dark:bg-transparent dark:hover:bg-white/5'}`}>
       <td className="border border-slate-200 px-2 py-2 dark:border-navy-800">
         <input
           type="checkbox" tabIndex={-1} aria-label={t('ledger.selectLine')} checked={isSelected} onChange={() => undefined} onClick={e => actions.toggle(r.id, e.shiftKey)}
@@ -811,7 +811,8 @@ export function Ledger({ kind, initial, title }: {
             <span className="text-sm text-slate-500 dark:text-slate-400">
               {t('ledger.summary', { count: visible.length, kasBon: kasBonCount, period: searching ? t('ledger.allMonths') : periodLabel(searchPeriod) })}
             </span>
-            {change != null && Number.isFinite(change) && (
+            {/* Nothing entered yet (a month just begun) isn't a "▼ 100%" drop. */}
+            {change != null && Number.isFinite(change) && total !== 0 && (
               <span className={`text-xs font-medium ${change > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                 {t('ledger.vsPrevious', { arrow: change > 0 ? '▲' : '▼', change: changeLabel(Math.abs(change), change > 0), period: prevName })}
               </span>
@@ -831,7 +832,9 @@ export function Ledger({ kind, initial, title }: {
           <div className={isMobile ? 'grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-1.5 w-full' : 'flex flex-wrap items-center gap-2 ml-auto'}>
             {(() => {
               const icon = isMobile ? 18 : 14
-              const label = (text: string) => <span className={isMobile ? 'text-[11px] leading-none' : 'hidden min-[1400px]:inline'}>{text}</span>
+              // Named from xl up (`min-[1400px]:` never compiled: the raw `dock`
+              // screen turns Tailwind's arbitrary min-* variants off).
+              const label = (text: string) => <span className={isMobile ? 'text-[11px] leading-none' : 'hidden xl:inline'}>{text}</span>
               // Phone: icon over its name, so all three fit beside New Kas Bon.
               const side = isMobile ? 'btn-secondary !flex-col !gap-0.5 justify-center !px-2.5 !py-1' : 'btn-secondary btn-sm'
               const printKasBon = () => {
@@ -846,7 +849,8 @@ export function Ledger({ kind, initial, title }: {
                 <button className={side} onClick={() => setImportGrid(null)} title={t('ledger.importTitle')} aria-label={t('ledger.import')}><FileUp size={icon} />{label(t('ledger.import'))}</button>
                 <button className={side} onClick={() => exportRows(sorted)} disabled={!visible.length} title={t('ledger.exportTitle')} aria-label={t('ledger.export')}><Download size={icon} />{label(t('ledger.export'))}</button>
                 <button className={side} disabled={!visible.length} title={t('ledger.printTitle')} aria-label={t('ledger.print')} onClick={printKasBon}><Printer size={icon} />{label(t('ledger.print'))}</button>
-                <button className={isMobile ? 'btn-primary justify-center order-first' : 'btn-primary btn-sm'} onClick={() => setForm({})} title={t('ledger.newKasBonTitle')} data-kbd="new" aria-keyshortcuts="n"><Plus size={isMobile ? 18 : 14} /> {t('ledger.newKasBon')}</button>
+                {/* One line on a phone: "Kas Bon / Baru" over two lines looked broken. */}
+                <button className={isMobile ? 'btn-primary justify-center order-first whitespace-nowrap !px-2.5 !gap-1.5' : 'btn-primary btn-sm'} onClick={() => setForm({})} title={t('ledger.newKasBonTitle')} data-kbd="new" aria-keyshortcuts="n"><Plus size={isMobile ? 16 : 14} className="shrink-0" /> {t('ledger.newKasBon')}</button>
               </>
             })()}
           </div>
@@ -881,19 +885,21 @@ export function Ledger({ kind, initial, title }: {
              empty space trailing it. `sm:contents` drops this wrapper from
              layout entirely from `sm:` up, so desktop is exactly as before:
              each select flows inline in the filter bar's own flex-wrap row. */}
-          <div className={`grid-cols-2 gap-2 w-full sm:contents ${isMobile && !filtersOpen ? 'hidden' : 'grid'}`}>
-            <select className="field !w-full sm:!w-36 !py-1.5 text-xs" value={filters.group} onChange={e => setFilter('group', e.target.value)} aria-label={kind === 'production' ? t('ledger.columns.supplier') : t('ledger.columns.category')}>
+          {/* Behind the Filter button on any phone, landscape included: there
+              `sm:contents` used to outrank `hidden`, so the button did nothing. */}
+          <div className={isMobile ? (filtersOpen ? 'grid grid-cols-2 sm:grid-cols-3 gap-2 w-full' : 'hidden') : 'grid grid-cols-2 gap-2 w-full sm:contents'}>
+            <select className={`field !w-full ${isMobile ? '' : 'sm:!w-36'} !py-1.5 text-xs`} value={filters.group} onChange={e => setFilter('group', e.target.value)} aria-label={kind === 'production' ? t('ledger.columns.supplier') : t('ledger.columns.category')}>
               <option value="">{kind === 'production' ? t('ledger.allSuppliers') : t('ledger.allCategories')}</option>
               {groupOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <select className="field !w-full sm:!w-36 !py-1.5 text-xs" value={filters.order} onChange={e => setFilter('order', e.target.value)} aria-label={t('ledger.orderLink')}>
+            <select className={`field !w-full ${isMobile ? '' : 'sm:!w-36'} !py-1.5 text-xs`} value={filters.order} onChange={e => setFilter('order', e.target.value)} aria-label={t('ledger.orderLink')}>
               <option value="any">{t('ledger.anyOrder')}</option>
               <option value="linked">{t('ledger.linkedToOrder')}</option>
               <option value="none">{t('ledger.notLinked')}</option>
               {[...new Set([...(['any', 'none', 'linked'].includes(filters.order) ? [] : [filters.order]), ...orders.slice(-100).reverse().map(o => o.id)])]
                 .map(id => <option key={id} value={id}>{orderLabel(orders, id)}</option>)}
             </select>
-            <select className="field !w-full sm:!w-auto !py-1.5 text-xs col-span-2 sm:col-span-1" value={filters.groupBy} onChange={e => setFilter('groupBy', e.target.value as GroupBy)} aria-label={t('ledger.groupBy')}>
+            <select className={`field !w-full ${isMobile ? '' : 'sm:!w-auto'} !py-1.5 text-xs col-span-2 sm:col-span-1`} value={filters.groupBy} onChange={e => setFilter('groupBy', e.target.value as GroupBy)} aria-label={t('ledger.groupBy')}>
               <option value="kasbon">{t('ledger.groupKasBon')}</option>
               <option value="group">{kind === 'production' ? t('ledger.groupSupplier') : t('ledger.groupCategory')}</option>
               <option value="order">{t('ledger.groupOrder')}</option>
@@ -936,16 +942,25 @@ export function Ledger({ kind, initial, title }: {
       </div>
 
       {!visible.length ? (
-        <div className="card p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-          {allRows.length ? t('ledger.nothingMatches') : t('ledger.noLinesYet')}
-          <div className="mt-3 flex justify-center gap-2">
+        // "Nothing matches… clear the search and filters" used to show for a
+        // month with no lines yet, where there was nothing to clear: it now
+        // says so, and offers the month before.
+        <div className="card px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          {!allRows.length ? t('ledger.noLinesYet')
+            : filtersActive ? t('ledger.nothingMatches')
+            : t('qFinance.ledger.noLinesInPeriod', { period: periodLabel(filters.period) })}
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
             {allRows.length > 0 && filtersActive && (
               <button className="btn-secondary btn-sm" onClick={clearFilters}><X size={14} /> {t('common.clearFilters')}</button>
             )}
             <button className="btn-primary btn-sm" onClick={() => setForm({})}><Plus size={14} /> {t('ledger.newKasBon')}</button>
             <button className="btn-secondary btn-sm" onClick={() => setImportGrid(null)}><FileUp size={14} /> {t('ledger.import')}</button>
+            {allRows.length > 0 && !filtersActive && prev && (filters.period.mode === 'month' || filters.period.mode === 'year') && (
+              <button className="btn-secondary btn-sm" onClick={() => setFilter('period', prev)}>{t('qFinance.ledger.showPeriod', { period: periodLabel(prev) })}</button>
+            )}
           </div>
-          <p className="mt-3 text-xs">{t('ledger.pasteTip')}</p>
+          {/* Ctrl+V means nothing on a phone. */}
+          <p className="mt-3 text-xs">{isMobile ? t('qFinance.ledger.pasteTipTouch') : t('ledger.pasteTip')}</p>
         </div>
       ) : isMobile ? (
         <div className="space-y-3">
@@ -964,42 +979,51 @@ export function Ledger({ kind, initial, title }: {
               )}
               <div className="card overflow-hidden">
               {filters.groupBy !== 'none' && (
-                <button className="w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2.5 bg-slate-50 text-sm text-left dark:bg-navy-950" onClick={() => setCollapsed(c => { const n = new Set(c); if (n.has(group.key)) n.delete(group.key); else n.add(group.key); return n })}>
+                <button className="w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2.5 bg-slate-50 text-sm text-left dark:bg-navy-950" aria-expanded={!collapsed.has(group.key)} onClick={() => setCollapsed(c => { const n = new Set(c); if (n.has(group.key)) n.delete(group.key); else n.add(group.key); return n })}>
                   {groupHeader(group.key, group.rows)}
                   {/* Solo line's own card row already shows this total below. */}
-                  {!solo && <span className="ml-auto font-mono tabular-nums text-xs text-slate-400 dark:text-slate-500">{formatRp(groupSum(group.rows))}</span>}
+                  {!solo && <span className="ml-auto font-mono tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">{formatRp(groupSum(group.rows))}</span>}
                 </button>
               )}
               <ul className="divide-y divide-slate-100 dark:divide-navy-800">
                 {rows.map(r => (
                   <li key={r.id}>
                     <button
-                      className={`w-full flex items-start gap-3 px-4 py-3 text-left ${selected.has(r.id) ? 'bg-navy-50' : ''}`}
+                      className={`w-full flex items-start gap-3 px-4 py-3 text-left ${selected.has(r.id) ? 'bg-navy-50 dark:bg-navy-800' : ''}`}
+                      aria-pressed={selectMode ? selected.has(r.id) : undefined}
                       onClick={() => (selectMode ? toggle(r.id, false) : setEditing(r))}
                     >
-                      {selectMode && <input type="checkbox" readOnly checked={selected.has(r.id)} className="mt-1" />}
+                      {/* A drawn box, not an <input> (a control inside a button); the button says pressed. */}
+                      {selectMode && (
+                        <span aria-hidden className={`mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center ${selected.has(r.id) ? 'bg-navy-900 border-navy-900 text-white dark:bg-gold-500 dark:border-gold-500 dark:text-navy-950' : 'border-slate-400 bg-white dark:border-slate-500 dark:bg-navy-950'}`}>
+                          {selected.has(r.id) && <Check size={12} strokeWidth={3} />}
+                        </span>
+                      )}
                       <span className="flex-1 min-w-0">
-                        <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="flex items-start gap-1.5 min-w-0">
                           {kind === 'production' && (() => {
                             const c = colorFromText(supplierLabel(suppliers, r.supplier_id), r.name, catalogues)
-                            if (c) return <span className="w-3.5 h-3.5 rounded-full ring-1 ring-black/10 shrink-0" style={{ background: c.hex }} />
+                            if (c) return <span className="mt-1 w-3.5 h-3.5 rounded-full ring-1 ring-black/10 shrink-0" style={{ background: c.hex }} />
                             const d = designFromText(designs, r.supplier_id, r.name)
                             return d && <DesignThumb design={d} className="w-6 h-6 rounded shrink-0" />
                           })()}
-                          <span className="block font-medium text-slate-800 truncate dark:text-slate-200">{r.name || r.category}</span>
+                          {/* Up to two lines: one cut "DUMMY - SABLON PLAS…" off
+                              before the part that tells two lines apart. */}
+                          <span className="block font-medium text-slate-800 line-clamp-2 break-words dark:text-slate-200">{r.name || r.category}</span>
                         </span>
-                        <span className="block text-xs text-slate-500 truncate dark:text-slate-400">
+                        {/* Wraps, so the qty × price at its end stays readable. */}
+                        <span className="block mt-0.5 text-xs text-slate-500 break-words dark:text-slate-400">
                           {kind === 'production' ? `${supplierLabel(suppliers, r.supplier_id)} · ${r.qty.toLocaleString('id-ID')} ${r.unit} × ${formatRp(r.price)}` : r.category}
                           {!byKasBon && ` · ${r.header_id} · ${formatDateShort(r.date)}`}
                           {r.order_id && ` · ${r.order_id}`}
                         </span>
                       </span>
-                      <span className="font-mono text-sm tabular-nums text-navy-900 dark:text-slate-50">{formatRp(r.total)}</span>
+                      <span className="shrink-0 font-mono text-sm tabular-nums text-navy-900 dark:text-slate-50">{formatRp(r.total)}</span>
                     </button>
                   </li>
                 ))}
                 {byKasBon && rows.length > 0 && (
-                  <li><button className="w-full px-4 py-2 text-xs text-navy-600 text-left dark:text-navy-300" onClick={() => setForm({ headerId: group.key })}><Plus size={12} className="inline" /> {t('ledger.addLines')}</button></li>
+                  <li><button className="w-full min-h-[2.75rem] flex items-center gap-1.5 px-4 text-sm font-medium text-navy-600 text-left dark:text-navy-300" aria-label={t('ledger.addLinesTo', { id: group.key })} onClick={() => setForm({ headerId: group.key })}><Plus size={14} aria-hidden /> {t('ledger.addLines')}</button></li>
                 )}
               </ul>
               </div>
@@ -1142,7 +1166,7 @@ export function Ledger({ kind, initial, title }: {
             )}
           </div>
           <div className="flex items-center gap-4 px-4 py-2 border-t-2 border-slate-300 bg-slate-100 text-xs text-slate-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-400">
-            <span>{t('ledger.tableHint')}</span>
+            <span className="flex-1 min-w-0">{t('ledger.tableHint')}</span>
             <div role="group" aria-label={t('ledger.density')} className="ml-auto inline-flex shrink-0 rounded-md border border-slate-300 bg-white p-0.5 dark:border-navy-600 dark:bg-navy-950">
               {(['comfortable', 'compact'] as const).map(d => (
                 <button
@@ -1158,7 +1182,7 @@ export function Ledger({ kind, initial, title }: {
                 </button>
               ))}
             </div>
-            <span className="font-mono text-sm text-navy-900 font-semibold tabular-nums dark:text-slate-50">{formatRp(total)}</span>
+            <span className="shrink-0 whitespace-nowrap font-mono text-sm text-navy-900 font-semibold tabular-nums dark:text-slate-50">{formatRp(total)}</span>
           </div>
         </div>
       )}
@@ -1174,7 +1198,7 @@ export function Ledger({ kind, initial, title }: {
             <button className="btn-sm btn rounded-lg text-white/90 hover:bg-white/10" disabled={batch.isPending} onClick={() => duplicateRows(selectedRows)}><Copy size={13} /> {t('ledger.copy')}</button>
             <button className="btn-sm btn rounded-lg text-white/90 hover:bg-white/10" onClick={() => exportRows(selectedRows, t('ledger.exportSelectionSuffix'))}><Download size={13} /> {t('ledger.export')}</button>
             <button className="btn-sm btn rounded-lg text-red-200 hover:bg-red-500/20" onClick={() => setDialog('delete')}><Trash2 size={13} /> {t('common.delete')}</button>
-            <button className="p-1.5 rounded-lg hover:bg-white/10" onClick={() => setSelected(new Set())} aria-label={t('ledger.clearSelection')}><X size={14} /></button>
+            <button className="tap-square p-1.5 rounded-lg hover:bg-white/10" onClick={() => setSelected(new Set())} aria-label={t('ledger.clearSelection')}><X size={14} /></button>
           </div>
         </div>
       )}

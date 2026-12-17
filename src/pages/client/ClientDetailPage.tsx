@@ -79,6 +79,8 @@ function ClientContactForm({ clientId, editing, onClose }: { clientId: number; e
   )
 }
 
+const contactLink = 'text-navy-700 underline decoration-navy-200 underline-offset-2 hover:decoration-navy-700 dark:text-navy-200 dark:decoration-navy-600 dark:hover:decoration-navy-200'
+
 export function ClientDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -108,6 +110,8 @@ export function ClientDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') === 'catalogue' ? 'catalogue' : 'contacts'
   const setTab = (next: 'contacts' | 'catalogue') => setSearchParams({ tab: next }, { replace: true })
+  // Loaded, and nothing in it: nothing to print yet.
+  const noCatalogue = !itemsLoading && !itemsError && catalogueItems.length === 0
 
   if (clientLoading) {
     return <div className="p-4 md:p-6"><LoadingState label={t('clientsArea.loading')} /></div>
@@ -123,24 +127,32 @@ export function ClientDetailPage() {
   return (
     <div className="p-4 md:p-6 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button onClick={() => navigate('/clients')} className="btn-secondary !px-2.5 shrink-0" title={t('clientsArea.backToClients')} aria-label={t('clientsArea.backToClients')}>
             <ArrowLeft size={14} />
           </button>
-          <div>
-            <h1 className="font-display font-semibold text-navy-900 leading-tight dark:text-slate-50">{client.client_name}</h1>
-            {client.address && <p className="text-slate-400 text-xs dark:text-slate-500">{client.address}</p>}
+          <div className="min-w-0">
+            <h1 className="font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{client.client_name}</h1>
+            {client.address && <p className="text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">{client.address}</p>}
           </div>
         </div>
-        <button
-          onClick={() => setPrintYear(new Date().getFullYear())}
-          disabled={catalogueItems.length === 0}
-          // Greyed out with nothing to print: say why, and what to do.
-          title={catalogueItems.length === 0 ? t('clientsArea.printPriceListEmpty') : undefined}
-          className="btn-secondary inline-flex items-center gap-1.5 text-sm disabled:opacity-40"
-        >
-          <Printer size={15} /> {t('clientsArea.printPriceList')}
-        </button>
+        {/* Greyed out with nothing to print: the reason shows under it (a
+            tooltip alone never shows on a phone, nor on a disabled button). */}
+        <div className="flex flex-col items-start sm:items-end gap-1">
+          <button
+            onClick={() => setPrintYear(new Date().getFullYear())}
+            disabled={noCatalogue || itemsLoading}
+            aria-describedby={noCatalogue ? 'price-list-empty' : undefined}
+            className="btn-secondary inline-flex items-center gap-1.5 text-sm"
+          >
+            <Printer size={15} aria-hidden /> {t('clientsArea.printPriceList')}
+          </button>
+          {noCatalogue && (
+            <p id="price-list-empty" className="text-xs text-slate-500 max-w-[18rem] sm:text-right dark:text-slate-400">
+              {t('clientsArea.printPriceListEmpty')}
+            </p>
+          )}
+        </div>
       </div>
 
       {client.notes && (
@@ -150,26 +162,29 @@ export function ClientDetailPage() {
       )}
 
       {/* Tabs: Contacts, and Catalogue with its prices. */}
-      <div className="flex gap-1 border-b border-slate-200 dark:border-navy-700">
-        <button
-          onClick={() => setTab('contacts')}
-          className={`tap px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-            tab === 'contacts' ? 'border-navy-900 text-navy-900 dark:text-slate-50' : 'border-transparent text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300'
-          }`}
-        >
-          {t('clientsArea.contactsTab', { count: contacts.length })}
-        </button>
-        <button
-          onClick={() => setTab('catalogue')}
-          className={`tap px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-            tab === 'catalogue' ? 'border-navy-900 text-navy-900 dark:text-slate-50' : 'border-transparent text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300'
-          }`}
-        >
-          {t('clientsArea.catalogueTab', { count: catalogueItems.length })}
-        </button>
+      <div role="tablist" aria-label={client.client_name} className="flex gap-1 border-b border-slate-200 dark:border-navy-700">
+        {([
+          ['contacts', t('clientsArea.contactsTab', { count: contacts.length })],
+          ['catalogue', t('clientsArea.catalogueTab', { count: catalogueItems.length })],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            role="tab"
+            id={`client-tab-${key}`}
+            aria-selected={tab === key}
+            aria-controls={`client-panel-${key}`}
+            onClick={() => setTab(key)}
+            className={`tap px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              tab === key ? 'border-navy-900 text-navy-900 dark:border-gold-500 dark:text-slate-50' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {tab === 'contacts' && (
+        <div role="tabpanel" id="client-panel-contacts" aria-labelledby="client-tab-contacts">
         <CrudPage<ClientContact>
           title={t('clientsArea.contactsTitle')}
           embedded
@@ -187,8 +202,17 @@ export function ClientDetailPage() {
               </span>
             )},
             { header: t('clientsArea.contact.role'), key: 'role', card: 'meta',           render: r => <span className="text-slate-500 dark:text-slate-400">{r.role ?? '—'}</span> },
-            { header: t('clientsArea.contact.phone'), key: 'phone_number', card: 'meta',    render: r => <span className="text-slate-500 dark:text-slate-400">{r.phone_number ?? '—'}</span> },
-            { header: t('clientsArea.contact.email'), key: 'email', card: 'sheet',           render: r => <span className="text-slate-500 dark:text-slate-400">{r.email ?? '—'}</span> },
+            // Tap to call or write (a card's tap otherwise opens the contact).
+            { header: t('clientsArea.contact.phone'), key: 'phone_number', card: 'meta',    render: r => r.phone_number
+                ? <a href={`tel:${r.phone_number.replace(/[^\d+]/g, '')}`} className={contactLink} title={t('qOrders.callContact', { name: r.name })}>{r.phone_number}</a>
+                : <span className="text-slate-500 dark:text-slate-400">—</span> },
+            // A link only for a plain address: anything after it ("?subject=…&body=…")
+            // would pre-fill a message, so an odd value shows as text.
+            { header: t('clientsArea.contact.email'), key: 'email', card: 'sheet',           render: r => r.email
+                ? (/^[^\s@?&#/:]+@[^\s@?&#/:]+\.[^\s@?&#/:]+$/.test(r.email.trim())
+                    ? <a href={`mailto:${r.email.trim()}`} className={contactLink} title={t('qOrders.emailContact', { name: r.name })}>{r.email}</a>
+                    : <span className="break-all">{r.email}</span>)
+                : <span className="text-slate-500 dark:text-slate-400">—</span> },
             { header: t('clientsArea.contact.location'), key: 'location_label', card: 'sheet',  render: r => <span className="text-slate-500 dark:text-slate-400">{r.location_label ?? '—'}</span> },
           ]}
           formTitle={e => e ? t('clientsArea.contact.editContact') : t('clientsArea.contact.addContact')}
@@ -196,9 +220,11 @@ export function ClientDetailPage() {
           onDelete={id => delContact.mutate(id)}
           deleteMessage={r => t('clientsArea.contact.removeConfirm', { name: r.name })}
         />
+        </div>
       )}
 
       {tab === 'catalogue' && (
+        <div role="tabpanel" id="client-panel-catalogue" aria-labelledby="client-tab-catalogue">
         <CatalogueTab
           client={client}
           items={catalogueItems}
@@ -209,6 +235,7 @@ export function ClientDetailPage() {
           pricesByItem={pricesByItem}
           onPrint={setPrintYear}
         />
+        </div>
       )}
 
       {printYear != null && (

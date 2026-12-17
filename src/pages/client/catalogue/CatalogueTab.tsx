@@ -34,13 +34,13 @@ function Thumb({ item, onOpen }: { item: ClientItem | undefined; onOpen: () => v
   const { t } = useTranslation()
   const [failed, setFailed] = useState(false)
   return (
-    <button onClick={onOpen} title={t('catalogue.openItemPage')} className="shrink-0">
+    <button onClick={onOpen} title={t('catalogue.openItemPage')} aria-label={`${t('catalogue.openItemPage')}${item ? `: ${item.item_name}` : ''}`} className="shrink-0 rounded-lg">
       {item?.photo_path && !failed ? (
         <img src={item.photo_path} alt="" onError={() => setFailed(true)}
           className="w-9 h-9 rounded-lg object-cover border border-slate-200 hover:opacity-80 dark:border-navy-700" />
       ) : (
-        <span className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-300 hover:bg-slate-200 dark:bg-white/10 dark:text-navy-700 dark:hover:bg-white/20">
-          <ImageIcon size={15} />
+        <span className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-500 dark:hover:bg-white/20">
+          <ImageIcon size={15} aria-hidden />
         </span>
       )}
     </button>
@@ -179,11 +179,14 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
 
   return (
     <div className="space-y-4">
+      {/* The tab's own heading (screen readers), so the cards' titles below
+          don't skip a level under the client's name. */}
+      <h2 className="sr-only">{t('catalogue.catalogue')}</h2>
       <Card bodyClassName="p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[180px] max-w-xs">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
-            <input ref={searchRef} data-kbd="search" aria-keyshortcuts="/" className="field pl-9" placeholder={t('catalogue.searchPlaceholder')} value={query} onChange={e => setQuery(e.target.value)} />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" aria-hidden />
+            <input ref={searchRef} data-kbd="search" aria-keyshortcuts="/" className="field pl-9" placeholder={t('catalogue.searchPlaceholder')} aria-label={t('catalogue.searchPlaceholder')} value={query} onChange={e => setQuery(e.target.value)} />
           </div>
           <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             {t('catalogue.pricesFor')}
@@ -191,8 +194,10 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
               {years.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
           </label>
-          <div className="ml-auto flex flex-wrap gap-2">
-            <button className="btn-primary btn-sm inline-flex items-center gap-1.5" onClick={() => setDialog({ kind: 'add' })} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('catalogue.addItem'), key: 'N' })}>
+          {/* A phone gets Add across the card and the rest two by two,
+              instead of five buttons wrapping into ragged rows. */}
+          <div className="w-full grid grid-cols-2 gap-2 sm:w-auto sm:ml-auto sm:flex sm:flex-wrap [&>button]:justify-center">
+            <button className="btn-primary btn-sm col-span-2 inline-flex items-center gap-1.5" onClick={() => setDialog({ kind: 'add' })} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('catalogue.addItem'), key: 'N' })}>
               <Plus size={14} /> {t('catalogue.addItem')}
             </button>
             <button className="btn-secondary btn-sm inline-flex items-center gap-1.5" disabled={!items.length}
@@ -220,7 +225,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                 {t(onlyMissing ? 'catalogue.missingPriceFiltered' : 'catalogue.missingPrice', { missing, year })}
               </button>
             ) : <span className="badge-green">{t('catalogue.allPriced', { year })}</span>}
-            <button className="ml-auto text-navy-600 hover:underline" onClick={() => onPrint(year)}>{t('catalogue.printYearList', { year })}</button>
+            <button className="tap ml-auto font-medium text-navy-600 hover:underline dark:text-navy-200" onClick={() => onPrint(year)}>{t('catalogue.printYearList', { year })}</button>
           </div>
         )}
       </Card>
@@ -230,7 +235,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
           <div className="py-14 text-center">
             <Package className="w-9 h-9 text-slate-200 mx-auto mb-3 dark:text-navy-800" />
             <p className="font-medium text-slate-600 text-sm dark:text-slate-300">{t('catalogue.noItemsYet')}</p>
-            <p className="text-xs text-slate-400 mt-1 mb-4 dark:text-slate-500">
+            <p className="text-xs text-slate-500 mt-1 mb-4 dark:text-slate-400">
               {t('catalogue.emptyHint')}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -240,12 +245,12 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
             </div>
           </div>
         ) : !shown.length ? (
-          <p className="py-10 text-center text-sm text-slate-400 dark:text-slate-500">{t('catalogue.nothingMatches')}</p>
+          <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{t('catalogue.nothingMatches')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm md:min-w-[720px]">
               <thead>
-                <tr className="text-xs text-slate-400 border-b border-slate-100 dark:text-slate-500 dark:border-navy-800">
+                <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                   <th className="w-10 px-3 py-2.5">
                     <input type="checkbox" aria-label={t('catalogue.selectAllShown')} checked={shown.every(i => selected.has(i.id))}
                       onChange={() => toggle(shown.map(i => i.id))} />
@@ -255,7 +260,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                   <th className="text-right font-medium px-2 py-2.5 w-36 text-navy-900 dark:text-slate-100">{year}</th>
                   <th className="hidden sm:table-cell text-right font-medium px-2 py-2.5 w-20">{t('catalogue.change')}</th>
                   <th className="hidden md:table-cell text-left font-medium px-4 py-2.5">{t('catalogue.ordered')}</th>
-                  <th className="w-10" />
+                  <th className="w-10"><span className="sr-only">{t('common.actions')}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -273,13 +278,13 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                           <Thumb item={withPhoto} onOpen={() => open(withPhoto)} />
                           <div className="min-w-0">
                             <button onClick={() => open(g.items[0])} className="font-semibold text-navy-900 hover:underline text-left dark:text-slate-100">{g.name}</button>
-                            {g.items[0].notes && <p className="text-xs text-slate-400 truncate max-w-md dark:text-slate-500">{g.items[0].notes}</p>}
+                            {g.items[0].notes && <p className="text-xs text-slate-500 truncate max-w-md dark:text-slate-400">{g.items[0].notes}</p>}
                           </div>
                         </div>
                       </td>
                       <td className="hidden md:table-cell px-4 py-2 text-xs text-slate-500 dark:text-slate-400">{soldText(groupSales)}</td>
                       <td className="pr-3">
-                        <button className="btn-ghost !p-1.5" title={t('catalogue.addSizes')} aria-label={t('catalogue.addSizes')} onClick={() => setDialog({ kind: 'add', name: g.name, notes: g.items[0].notes })}>
+                        <button className="btn-ghost !p-1.5" title={t('catalogue.addSizes')} aria-label={`${t('catalogue.addSizes')}: ${g.name}`} onClick={() => setDialog({ kind: 'add', name: g.name, notes: g.items[0].notes })}>
                           <Plus size={14} />
                         </button>
                       </td>
@@ -291,16 +296,16 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                       const itemSales = sales.get(itemKey(item.item_name, item.size))
                       const last = itemSales?.[0]
                       return (
-                        <tr key={item.id} className={`group border-t border-slate-50 dark:border-navy-800/60 ${selected.has(item.id) ? 'bg-navy-50/40' : 'hover:bg-slate-50/50 dark:hover:bg-white/5'}`}>
+                        <tr key={item.id} className={`group border-t border-slate-50 dark:border-navy-800/60 ${selected.has(item.id) ? 'bg-navy-50/40 dark:bg-navy-800/40' : 'hover:bg-slate-50/50 dark:hover:bg-white/5'}`}>
                           <td className="px-3 py-1">
                             <input type="checkbox" aria-label={t('catalogue.selectItem', { name: itemLabel(item) })} checked={selected.has(item.id)} onChange={() => toggle([item.id])} />
                           </td>
                           <td className="px-2 py-1 pl-4 md:pl-14">
                             <button onClick={() => open(item)} className="text-slate-700 hover:text-navy-700 hover:underline dark:text-slate-300">
-                              {item.size || <span className="text-slate-400 dark:text-slate-500">{t('catalogue.oneSize')}</span>}
+                              {item.size || <span className="text-slate-500 dark:text-slate-400">{t('catalogue.oneSize')}</span>}
                             </button>
                           </td>
-                          <td className="hidden md:table-cell px-2 py-1 text-right font-mono text-slate-400 dark:text-slate-500">
+                          <td className="hidden md:table-cell px-2 py-1 text-right font-mono text-slate-500 dark:text-slate-400">
                             {before ? <>{formatRp(before.price)}{before.year !== prevYear && <span className="text-[10px] ml-1">({before.year})</span>}</> : '—'}
                           </td>
                           <td className="px-1 py-0.5 text-right font-mono">
@@ -308,20 +313,20 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                               format={v => <span className="font-semibold text-navy-900 dark:text-slate-100">{formatRp(Number(v))}</span>}
                               onSave={v => setPrice(item, Number(v))} />
                           </td>
-                          <td className={`hidden sm:table-cell px-2 py-1 text-right text-xs ${pct == null ? 'text-slate-300 dark:text-navy-700' : pct > 0 ? 'text-green-700 dark:text-green-400' : pct < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                          <td className={`hidden sm:table-cell px-2 py-1 text-right text-xs ${pct == null ? 'text-slate-300 dark:text-navy-700' : pct > 0 ? 'text-green-700 dark:text-green-400' : pct < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
                             {pct == null ? '' : pct === 0 ? t('catalogue.same') : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`}
                           </td>
                           <td className="hidden md:table-cell px-4 py-1 text-xs text-slate-500 dark:text-slate-400">
                             {last ? (
                               <>
                                 {soldText(itemSales)}
-                                <span className="text-slate-400 dark:text-slate-500">{t('catalogue.lastAt', { date: formatDateShort(last.date) })}</span>
+                                <span className="text-slate-500 dark:text-slate-400">{t('catalogue.lastAt', { date: formatDateShort(last.date) })}</span>
                                 <span className={`font-mono ${now && last.price !== now.price && new Date(last.date).getFullYear() === year ? 'text-amber-700 dark:text-amber-400' : ''}`}
                                   title={now && last.price !== now.price ? t('catalogue.cataloguePriceIs', { year, amount: formatRp(now.price) }) : undefined}>
                                   {formatRp(last.price)}
                                 </span>
                               </>
-                            ) : <span className="text-slate-300 dark:text-navy-700">{t('catalogue.notOrderedYet')}</span>}
+                            ) : <span className="text-slate-500 dark:text-slate-400">{t('catalogue.notOrderedYet')}</span>}
                           </td>
                           <td className="pr-3">
                             {/* opacity-60 not opacity-0: a hover-only reveal has no
@@ -329,7 +334,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                                undiscoverable) on a phone, where deleting a single row
                                has no other path — the bulk bar below only appears
                                once something is already selected. */}
-                            <button className="btn-ghost !p-2 opacity-60 group-hover:opacity-100 focus:opacity-100" title={t('common.delete')} aria-label={t('common.delete')}
+                            <button className="btn-ghost !p-2 opacity-60 group-hover:opacity-100 focus:opacity-100" title={t('common.delete')} aria-label={`${t('common.delete')} ${itemLabel(item)}`}
                               onClick={() => setDialog({ kind: 'delete', items: [item] })}>
                               <Trash2 size={13} />
                             </button>
@@ -357,11 +362,11 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
               const k = itemKey(s[0].item, s[0].size)
               const on = !skipped.has(k)
               return (
-                <button key={k} title={on ? t('catalogue.leaveOut') : t('catalogue.addThisOne')}
+                <button key={k} title={on ? t('catalogue.leaveOut') : t('catalogue.addThisOne')} aria-pressed={on}
                   onClick={() => setSkipped(p => { const n = new Set(p); if (on) n.add(k); else n.delete(k); return n })}
                   className={`badge gap-1.5 border ${on ? 'bg-navy-50 text-navy-800 border-navy-100 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700' : 'bg-white text-slate-400 border-slate-200 line-through dark:bg-navy-900 dark:text-slate-500 dark:border-navy-700'}`}>
                   <span>{s[0].item}</span>
-                  <span className={s[0].size ? '' : 'opacity-60'}>({s[0].size || t('orders.itemForm.noSize')})</span>
+                  <span className={s[0].size ? '' : 'opacity-80'}>({s[0].size || t('orders.itemForm.noSize')})</span>
                   <span className="opacity-70">{formatRp(s[0].price)}</span>
                 </button>
               )

@@ -146,7 +146,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => { setUseRecoveryCode(v => !v); setMfaCode(''); setError(null) }}
-              className="text-xs text-slate-500 hover:text-navy-700 dark:text-slate-400 dark:hover:text-slate-300 transition-colors"
+              className="tap justify-center text-xs text-slate-500 hover:text-navy-700 dark:text-slate-400 dark:hover:text-slate-300 transition-colors"
             >
               {useRecoveryCode ? t('auth.login.useAppInstead') : t('auth.login.useRecoveryCode')}
             </button>
@@ -155,7 +155,7 @@ export function LoginPage() {
           <button
             type="button"
             onClick={() => { setAwaitingMfa(false); setPassword(''); setMfaCode(''); setError(null) }}
-            className="block w-full text-center text-xs text-slate-500 hover:text-navy-700 dark:text-slate-400 dark:hover:text-slate-300 mt-6 transition-colors"
+            className="tap justify-center w-full text-center text-xs text-slate-500 hover:text-navy-700 dark:text-slate-400 dark:hover:text-slate-300 mt-4 transition-colors"
           >
             {t('auth.login.backToSignIn')}
           </button>
@@ -182,7 +182,7 @@ export function LoginPage() {
               {t('auth.login.email')}
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
+              <Mail aria-hidden className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
               <input
                 id="email"
                 type="email"
@@ -202,7 +202,7 @@ export function LoginPage() {
               {t('auth.password')}
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
+              <Lock aria-hidden className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
               <input
                 id="password"
                 type={showPassword ? 'text' : 'password'}
@@ -217,8 +217,9 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(v => !v)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md text-slate-500 hover:text-navy-700 transition-colors dark:text-slate-400 dark:hover:text-slate-400"
-                tabIndex={-1}
+                className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400 text-slate-500 hover:text-navy-700 transition-colors dark:text-slate-400 dark:hover:text-slate-200"
+                aria-label={showPassword ? t('qShell.auth.hidePassword') : t('qShell.auth.showPassword')}
+                aria-pressed={showPassword}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -234,8 +235,8 @@ export function LoginPage() {
               type="button"
               onClick={() => signIn(true)}
               disabled={submitting}
-              className="w-full py-2.5 rounded-lg border border-navy-200 text-navy-900 dark:text-slate-50 text-sm font-semibold
-                         hover:bg-navy-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full py-2.5 rounded-lg border border-navy-200 text-navy-900 dark:border-navy-700 dark:text-slate-50 text-sm font-semibold
+                         hover:bg-navy-50 dark:hover:bg-white/5 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {t('auth.login.signOutOther')}
             </button>
@@ -251,7 +252,7 @@ export function LoginPage() {
           </button>
         </form>
 
-        <p className="text-center text-xs text-slate-400 mt-6 dark:text-slate-500">
+        <p className="text-center text-xs text-slate-500 mt-6 dark:text-slate-400">
           {t('auth.login.provisionedHint')}
         </p>
       </div>

@@ -37,6 +37,8 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
   // count, only input/change.
   const touchedRef = useRef(false)
 
+  // Re-attached when the sheet and the centred dialog swap (a phone rotated,
+  // a window resized): each is its own element.
   useEffect(() => {
     const el = contentRef.current
     if (!el) return
@@ -47,7 +49,19 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
       el.removeEventListener('input', onTouch)
       el.removeEventListener('change', onTouch)
     }
-  }, [])
+  }, [isMobile])
+
+  // That swap also drops focus to the page behind; bring it back inside.
+  // (Only on a real swap: a re-run of the same layout, as StrictMode does,
+  // must leave the opening focus to useDialog, which remembers what to give
+  // focus back to on close.)
+  const shownAs = useRef(isMobile)
+  useEffect(() => {
+    if (shownAs.current === isMobile) return
+    shownAs.current = isMobile
+    const panel = panelRef.current
+    if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+  }, [isMobile])
 
   // The backdrop, Escape and the X are how a modal gets closed by accident;
   // asking first there is most of the value. A form's own Cancel/Done button

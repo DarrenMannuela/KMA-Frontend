@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { localizeServerMessage } from '@/api/serverMessages'
 import type { AuthUser } from '@/types'
 
 // nginx proxies /auth/ to the auth service, so its cookies are same-origin.
@@ -49,8 +50,9 @@ authHttp.interceptors.response.use(
   (r) => r,
   (e) => {
     if (e.response?.status === 401) handleSessionExpired(e.config?.url)
+    // In the app's language (the servers answer in English); see serverMessages.ts.
     return Promise.reject(new AuthApiError(
-      e.response?.data?.error ?? e.response?.data?.message ?? e.message ?? 'Error',
+      localizeServerMessage(e.response?.data?.error ?? e.response?.data?.message ?? e.message ?? 'Error'),
       e.response?.status
     ))
   }

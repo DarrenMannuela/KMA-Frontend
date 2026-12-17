@@ -1,5 +1,5 @@
-import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Printer, Building2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Printer, Building2, ShoppingBag, MapPin } from 'lucide-react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { deliveryHooks } from '@/hooks'
@@ -32,52 +32,60 @@ export function DeliveryDetailPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-5">
-      {/* min-w-0 lets the title shrink and wrap so Print stays on screen. */}
-      <div className="flex items-center gap-3 flex-wrap fade-up">
-        <button onClick={() => navigate('/delivery')} className="btn-secondary !px-2.5 shrink-0" title={t('delivery.backToDelivery')} aria-label={t('delivery.backToDelivery')}>
-          <ArrowLeft size={14} />
-        </button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="font-display font-semibold text-navy-900 leading-tight dark:text-slate-50">{delivery.id}</h1>
+      <div className="fade-up">
+        {/* min-w-0 lets the title shrink and wrap so Print stays on screen. */}
+        <div className="flex items-center gap-3">
+          <button onClick={() => navigate('/delivery')} className="btn-secondary !px-2.5 shrink-0" title={t('delivery.backToDelivery')} aria-label={t('delivery.backToDelivery')}>
+            <ArrowLeft size={14} />
+          </button>
+          <div className="flex-1 min-w-0 flex items-center gap-x-2 gap-y-1 flex-wrap">
+            <h2 className="font-display font-semibold text-navy-900 leading-tight break-all dark:text-slate-50">{delivery.id}</h2>
             <span className={`badge text-xs ${isDO ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'}`}>
               {isDO ? t('delivery.deliveryOrder') : t('delivery.suratJalan')}
             </span>
           </div>
-          <p className="text-slate-400 text-xs truncate dark:text-slate-500">
-            {delivery.address}
-            {delivery.contact_person && ` · ${delivery.contact_person}`}
-            {delivery.date && ` · ${format(new Date(delivery.date), 'dd MMM yyyy', { locale: dateLocale })}`}
-            {delivery.client_id && (
-              <>
-                {' · '}
-                <button
-                  className="inline-flex items-center gap-1 text-navy-500 hover:underline"
-                  onClick={() => navigate(`/clients/${delivery.client_id}`)}
-                >
-                  <Building2 size={11} /> {t('common.clientRecord')}
-                </button>
-              </>
-            )}
-            {delivery.order_id && (
-              <>
-                {' · '}{t('delivery.viewOrder')}{' '}
-                <button
-                  className="font-mono text-navy-500 hover:underline"
-                  onClick={() => navigate(`/orders/${encodeURIComponent(delivery.order_id!)}`)}
-                >
-                  {delivery.order_id}
-                </button>
-              </>
-            )}
-          </p>
+          <button
+            onClick={() => navigate(`/delivery/${encodeURIComponent(delivery.id)}/print`)}
+            className="btn-secondary flex items-center gap-1.5 shrink-0"
+          >
+            <Printer size={14} /> {t('delivery.print')}
+          </button>
         </div>
-        <button
-          onClick={() => navigate(`/delivery/${encodeURIComponent(delivery.id)}/print`)}
-          className="btn-secondary flex items-center gap-1.5 shrink-0"
-        >
-          <Printer size={14} /> {t('delivery.print')}
-        </button>
+
+        {/* Who it's for and where it goes, under the title across the full
+            width and wrapped: it was one line cut off with "…", which on a
+            phone hid the order and client links. In line with the title
+            once docked. */}
+        <div className="mt-2 dock:pl-12 min-w-0">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-medium text-slate-600 dark:text-slate-300">{delivery.company}</span>
+            {delivery.contact_person && ` · ${delivery.contact_person}`}
+            {delivery.phone_number && <span className="font-mono whitespace-nowrap"> · {delivery.phone_number}</span>}
+            {delivery.date && <span className="whitespace-nowrap"> · {format(new Date(delivery.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+          </p>
+          {delivery.address && (
+            <p className="mt-0.5 flex items-start gap-1 text-xs text-slate-500 dark:text-slate-400">
+              <MapPin size={12} className="mt-px shrink-0" aria-hidden />
+              <span className="min-w-0">{delivery.address}</span>
+            </p>
+          )}
+          {(delivery.client_id || delivery.order_id) && (
+            <div className="flex flex-wrap items-center gap-x-4">
+              {delivery.order_id && (
+                <Link to={`/orders/${encodeURIComponent(delivery.order_id)}`}
+                  className="tap inline-flex items-center gap-1 py-1 text-xs font-medium text-navy-600 hover:text-navy-800 hover:underline dark:text-navy-300 dark:hover:text-slate-100">
+                  <ShoppingBag size={12} aria-hidden /> {t('delivery.viewOrder')} <span className="font-mono">{delivery.order_id}</span>
+                </Link>
+              )}
+              {delivery.client_id && (
+                <Link to={`/clients/${delivery.client_id}`}
+                  className="tap inline-flex items-center gap-1 py-1 text-xs font-medium text-navy-600 hover:text-navy-800 hover:underline dark:text-navy-300 dark:hover:text-slate-100">
+                  <Building2 size={12} aria-hidden /> {t('common.clientRecord')}
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Items — locked to this delivery, no picker (omitting

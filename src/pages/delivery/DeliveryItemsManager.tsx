@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Plus, Pencil, Check, X, Copy, Box } from 'lucide-react'
+import { Plus, Pencil, Check, X, Copy, Box, Replace, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, FormField } from '@/components/ui'
@@ -32,7 +32,7 @@ const BOX_BADGE_COLORS_LIGHT = [
 // A fixed-height hint line under every field, so rows line up whether or not
 // a hint shows.
 function FieldHint({ children }: { children?: React.ReactNode }) {
-  return <p className="text-xs text-slate-400 mt-1 h-4 leading-4 dark:text-slate-500">{children ?? '\u00A0'}</p>
+  return <p className="text-xs text-slate-500 mt-1 h-4 leading-4 dark:text-slate-400">{children ?? '\u00A0'}</p>
 }
 
 interface DeliveryItemsManagerProps {
@@ -138,7 +138,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
 
   if (!deliveryId) {
     return (
-      <div className="card p-10 text-center text-slate-400 text-sm dark:text-slate-500">
+      <div className="card p-10 text-center text-slate-500 text-sm dark:text-slate-400">
         {t('delivery.items.deliveryNotFound')}
       </div>
     )
@@ -150,8 +150,12 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
         <h2 className="font-semibold text-navy-900 text-sm dark:text-slate-50">
           {isDO ? t('delivery.items.boxContents', { count: items.length }) : t('delivery.items.documents', { count: items.length })}
         </h2>
-        <button className="btn-primary flex items-center gap-1 !py-1.5 text-sm" onClick={open ? () => setOpen(false) : openAdd}>
-          <Plus size={14} /> {isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}
+        {/* Opens the add panel and, while it's open on a computer, closes it:
+            it said "Add Item" both ways, beside the panel's own Add Item. */}
+        <button className={`${open && !isMobile ? 'btn-secondary' : 'btn-primary'} flex items-center gap-1 !py-1.5 text-sm`} onClick={open ? () => setOpen(false) : openAdd} aria-expanded={open}>
+          {open && !isMobile
+            ? <><X size={14} /> {t('common.close')}</>
+            : <><Plus size={14} /> {isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}</>}
         </button>
       </div>
 
@@ -213,7 +217,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                   const val = Number(e.target.value)
                   setQuickAdd(p => ({ ...p, amount: maxAmount != null ? Math.min(val, maxAmount) : val }))
                 }} />
-              {maxAmount != null && <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">{t('delivery.items.maxAvailable', { max: maxAmount })}</p>}
+              {maxAmount != null && <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('delivery.items.maxAvailable', { max: maxAmount })}</p>}
             </FormField>
 
             <FormField label={isDO ? t('delivery.items.boxNumber') : t('delivery.items.packageCode')}>
@@ -225,7 +229,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             <button className="btn-primary w-full" disabled={create.isPending} onClick={handleAdd}>
               {create.isPending ? t('delivery.items.adding') : isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}
             </button>
-            <p className="text-xs text-slate-400 text-center dark:text-slate-500">
+            <p className="text-xs text-slate-500 text-center dark:text-slate-400">
               {t('delivery.items.stayOpenHint', { thing: isDO ? t('delivery.items.item') : t('delivery.items.document') })}
             </p>
           </div>
@@ -235,7 +239,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
       {open && !isMobile && (
         <div className="card p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-navy-950">
           <div className="col-span-1 sm:col-span-2 md:col-span-4 -mb-1 space-y-2">
-            <p className="text-xs text-slate-400 dark:text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {t('delivery.items.addingToThisDeliveryStayOpenHint', { thing: isDO ? t('delivery.items.item') : t('delivery.items.document') })}
             </p>
             <span className="inline-flex items-center gap-1.5 text-xs bg-navy-50 text-navy-700 border border-navy-100 rounded-full px-2.5 py-1 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700">
@@ -313,7 +317,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
       )}
 
       {isLoading ? (
-        <div className="p-8 text-slate-400 text-sm dark:text-slate-500">{t('common.loading')}</div>
+        <div className="p-8 text-slate-500 text-sm dark:text-slate-400">{t('common.loading')}</div>
       ) : isError ? (
         // A failed fetch shows Retry, not "nothing here".
         <div className="card p-10 text-center text-sm">
@@ -323,7 +327,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
       ) : (
         <>
           {items.length === 0 && (
-            <div className="card p-10 text-center text-slate-400 text-sm dark:text-slate-500">
+            <div className="card p-10 text-center text-slate-500 text-sm dark:text-slate-400">
               {isDO
                 ? t('delivery.items.noItemsYet', { id: deliveryId })
                 : t('delivery.items.noDocumentsYet', { id: deliveryId })}
@@ -334,7 +338,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             <div className="card border-navy-100 dark:border-navy-700">
               <div className="flex items-center justify-between px-4 py-3 bg-navy-50 border-b border-navy-100 gap-2 flex-wrap dark:bg-navy-800 dark:border-navy-700">
                 <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('delivery.items.recapAllBoxes')}</h3>
-                <span className="text-xs text-navy-500">{t('delivery.items.boxCount', { count: boxGroups.length })} · {t('common.pcs', { count: recap.reduce((s, r) => s + r.total, 0) })}</span>
+                <span className="text-xs text-navy-600 dark:text-navy-300">{t('delivery.items.boxCount', { count: boxGroups.length })} · {t('common.pcs', { count: recap.reduce((s, r) => s + r.total, 0) })}</span>
               </div>
               {isMobile ? (
                 // Phone width: label: value cards instead of a 3-column table.
@@ -350,7 +354,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[420px]">
                     <thead>
-                      <tr className="text-xs text-slate-400 uppercase border-b border-slate-100 dark:text-slate-500 dark:border-navy-800">
+                      <tr className="text-xs text-slate-500 uppercase border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                         <th className="text-left p-3">{t('delivery.items.itemHeader')}</th>
                         <th className="text-left p-3">{t('delivery.items.sizeHeader')}</th>
                         <th className="text-right p-3">{t('delivery.items.totalQty')}</th>
@@ -386,7 +390,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                         {boxKey === 'unassigned' ? t('delivery.items.noBoxAssigned') : t('delivery.items.box', { number: boxKey })}
                       </h3>
                     </div>
-                    <span className="text-xs opacity-70">{t('delivery.items.itemCount', { count: boxItems.length })} · {t('common.pcs', { count: boxTotal })}</span>
+                    <span className="text-xs">{t('delivery.items.itemCount', { count: boxItems.length })} · {t('common.pcs', { count: boxTotal })}</span>
                   </div>
                   {isMobile ? (
                     <div className="divide-y divide-slate-50 dark:divide-navy-800/60">
@@ -406,14 +410,17 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                   ) : (
                     // Only the table scrolls, so the action buttons stay reachable on phones.
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm min-w-[560px]">
+                      {/* Fixed widths, so the columns line up from one box to the next
+                          (each table sized itself to its own contents). */}
+                      <table className="w-full text-sm min-w-[560px] table-fixed">
+                        <colgroup><col /><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[22rem]" /></colgroup>
                         <thead>
-                          <tr className="text-xs text-slate-400 uppercase border-b border-slate-100 bg-slate-50 dark:text-slate-500 dark:border-navy-800 dark:bg-navy-950">
+                          <tr className="text-xs text-slate-500 uppercase border-b border-slate-100 bg-slate-50 dark:text-slate-400 dark:border-navy-800 dark:bg-navy-950">
                             <th className="text-left p-3">{t('delivery.items.itemHeader')}</th>
                             <th className="text-left p-3">{t('delivery.items.sizeHeader')}</th>
                             <th className="text-right p-3">{t('delivery.items.amountHeader')}</th>
                             <th className="text-right p-3">{t('delivery.items.boxHeader')}</th>
-                            <th className="p-3" />
+                            <th className="p-3"><span className="sr-only">{t('qShell.delivery.actions')}</span></th>
                           </tr>
                         </thead>
                         <tbody>
@@ -439,7 +446,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             <div className="card">
               <div className="flex items-center justify-between p-3 border-b border-slate-100 bg-slate-50 gap-2 flex-wrap dark:border-navy-800 dark:bg-navy-950">
                 <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('delivery.items.documentsHeader')}</h3>
-                <span className="text-xs text-slate-400 dark:text-slate-500">{t('delivery.items.documentsCount', { count: items.length })}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{t('delivery.items.documentsCount', { count: items.length })}</span>
               </div>
               {isMobile ? (
                 <div className="divide-y divide-slate-50 dark:divide-navy-800/60">
@@ -458,13 +465,14 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                 </div>
               ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[480px]">
+                <table className="w-full text-sm min-w-[480px] table-fixed">
+                  <colgroup><col /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[22rem]" /></colgroup>
                   <thead>
-                    <tr className="text-xs text-slate-400 uppercase border-b border-slate-100 dark:text-slate-500 dark:border-navy-800">
+                    <tr className="text-xs text-slate-500 uppercase border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                       <th className="text-left p-3">{t('delivery.items.documentHeader')}</th>
                       <th className="text-right p-3">{t('delivery.items.amountHeader')}</th>
                       <th className="text-right p-3">{t('delivery.items.packageHeader')}</th>
-                      <th className="p-3" />
+                      <th className="p-3"><span className="sr-only">{t('qShell.delivery.actions')}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -618,7 +626,7 @@ function DeliveryItemRow({
             <button className="text-green-600 hover:text-green-700 dark:text-green-400" title={t('delivery.items.save')} aria-label={t('delivery.items.save')} disabled={update.isPending} onClick={save}>
               <Check size={16} />
             </button>
-            <button className="text-slate-400 hover:text-red-500 dark:text-slate-500" title={t('delivery.items.cancel')} aria-label={t('delivery.items.cancel')} onClick={cancelEdit}>
+            <button className="text-slate-500 hover:text-red-500 dark:text-slate-400" title={t('delivery.items.cancel')} aria-label={t('delivery.items.cancel')} onClick={cancelEdit}>
               <X size={16} />
             </button>
           </div>
@@ -627,33 +635,39 @@ function DeliveryItemRow({
     )
   }
 
+  // Text buttons with an icon, quiet until pointed at (red for Delete).
+  const ACTION = 'inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-slate-500 transition-colors dark:text-slate-400'
   if (isMobile) {
     return (
-      <div className="p-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-medium">{item.item_name}{isDO && item.size ? ` · ${item.size}` : ''}</span>
+      <div className="pl-4 pr-2 pt-3 pb-1">
+        <div className="flex items-start justify-between gap-3 pr-2">
+          <span className="font-medium min-w-0 break-words">{item.item_name}{isDO && item.size ? ` · ${item.size}` : ''}</span>
           <span className="font-mono font-semibold shrink-0">{item.amount}</span>
         </div>
-        <div className="text-xs text-slate-400 mt-1 dark:text-slate-500">
-          {isDO ? t('delivery.items.boxColon', { number: item.box_number ?? '—' }) : t('delivery.items.packageColon', { number: item.box_number ?? '—' })}
-        </div>
-        {/* Roomier actions: the row people tap most on a phone. */}
-        <div className="flex items-center gap-4 mt-3 flex-wrap">
-          <button className="text-slate-400 hover:text-gold-500 text-xs flex items-center gap-1.5 dark:text-slate-500" title={t('delivery.items.duplicateTooltip')}
+        {/* A DO's rows sit under their box's own heading, so only a
+            document's package code needs a line of its own. */}
+        {!isDO && (
+          <div className="text-xs text-slate-500 mt-1 dark:text-slate-400">
+            {t('delivery.items.packageColon', { number: item.box_number ?? '—' })}
+          </div>
+        )}
+        {/* Finger-sized (44px tall) and readable: these were 12px grey words. */}
+        <div className="flex items-center -ml-2 mt-1 flex-wrap">
+          <button className={`${ACTION} tap px-2 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
             onClick={() => onDuplicate(item)}>
-            <Copy size={14} /> {t('delivery.items.copy')}
+            <Copy size={14} aria-hidden /> {t('delivery.items.copy')}
           </button>
-          <button className="text-slate-400 hover:text-blue-500 text-xs flex items-center gap-1.5 dark:text-slate-500" title={t('delivery.items.editTooltip')}
+          <button className={`${ACTION} tap px-2 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.editTooltip')}
             onClick={startEdit}>
-            <Pencil size={14} /> {t('delivery.items.edit')}
+            <Pencil size={14} aria-hidden /> {t('delivery.items.edit')}
           </button>
-          <button className="text-slate-400 hover:text-navy-600 text-xs dark:text-slate-500" title={t('delivery.items.changeItemTooltip')}
+          <button className={`${ACTION} tap px-2 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
             onClick={() => onFullEdit(item)}>
-            {t('delivery.items.changeItem')}
+            <Replace size={14} aria-hidden /> {t('delivery.items.changeItem')}
           </button>
-          <button className="text-slate-400 hover:text-red-500 text-xs dark:text-slate-500"
+          <button className={`${ACTION} tap px-2 ml-auto text-red-600 active:bg-red-50 dark:text-red-400 dark:active:bg-red-500/10`}
             onClick={() => onRequestDelete(item)}>
-            {t('delivery.items.delete')}
+            <Trash2 size={14} aria-hidden /> {t('delivery.items.delete')}
           </button>
         </div>
       </div>
@@ -665,24 +679,24 @@ function DeliveryItemRow({
       <td className="p-3 font-medium">{item.item_name}</td>
       {isDO && <td className="p-3">{item.size ?? '—'}</td>}
       <td className="p-3 text-right">{item.amount}</td>
-      <td className="p-3 text-right font-mono text-slate-400 dark:text-slate-500">{item.box_number ?? '—'}</td>
+      <td className="p-3 text-right font-mono text-slate-500 dark:text-slate-400">{item.box_number ?? '—'}</td>
       <td className="p-3 text-right">
-        <div className="flex items-center justify-end gap-3">
-          <button className="text-slate-400 hover:text-gold-500 text-xs flex items-center gap-1 dark:text-slate-500" title={t('delivery.items.duplicateTooltip')}
+        <div className="flex items-center justify-end gap-0.5">
+          <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
             onClick={() => onDuplicate(item)}>
-            <Copy size={12} /> {t('delivery.items.copy')}
+            <Copy size={12} aria-hidden /> {t('delivery.items.copy')}
           </button>
-          <button className="text-slate-400 hover:text-blue-500 text-xs flex items-center gap-1 dark:text-slate-500" title={t('delivery.items.editTooltip')}
+          <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.editTooltip')}
             onClick={startEdit}>
-            <Pencil size={12} /> {t('delivery.items.edit')}
+            <Pencil size={12} aria-hidden /> {t('delivery.items.edit')}
           </button>
-          <button className="text-slate-400 hover:text-navy-600 text-xs dark:text-slate-500" title={t('delivery.items.changeItemTooltip')}
+          <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
             onClick={() => onFullEdit(item)}>
-            {t('delivery.items.changeItem')}
+            <Replace size={12} aria-hidden /> {t('delivery.items.changeItem')}
           </button>
-          <button className="text-slate-400 hover:text-red-500 text-xs dark:text-slate-500"
+          <button className={`${ACTION} px-1.5 py-1 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10`}
             onClick={() => onRequestDelete(item)}>
-            {t('delivery.items.delete')}
+            <Trash2 size={12} aria-hidden /> {t('delivery.items.delete')}
           </button>
         </div>
       </td>
@@ -766,7 +780,7 @@ function DeliveryOrderForm({ editing, onClose }: { editing: DeliveryItem; onClos
               setForm(p => ({ ...p, amount: maxAmount != null ? Math.min(val, maxAmount) : val }))
             }} />
           {maxAmount != null && (
-            <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">{t('delivery.items.maxAvailable', { max: maxAmount })}</p>
+            <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('delivery.items.maxAvailable', { max: maxAmount })}</p>
           )}
         </FormField>
         <FormField label={isDO ? t('delivery.items.boxNumber') : t('delivery.items.packageCode')}>

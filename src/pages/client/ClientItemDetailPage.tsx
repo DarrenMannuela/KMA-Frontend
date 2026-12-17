@@ -32,7 +32,7 @@ function ItemPhotoPanel({ item }: { item: ClientItem }) {
   }
 
   return (
-    <div className="card p-4 flex flex-col items-center gap-3">
+    <div className="card p-3 sm:p-4 flex flex-col items-center gap-2 sm:gap-3">
       {item.photo_path && !imgFailed ? (
         <a href={item.photo_path} target="_blank" rel="noopener noreferrer" title={t('catalogue.item.viewFullSize')} className="w-full">
           <img
@@ -44,18 +44,18 @@ function ItemPhotoPanel({ item }: { item: ClientItem }) {
         </a>
       ) : item.photo_path && imgFailed ? (
         <div className="w-full aspect-square rounded-xl bg-red-50 flex items-center justify-center text-red-300 border border-red-100 dark:bg-red-500/10 dark:border-red-500/20 dark:text-red-500" title={t('catalogue.item.imageFailed')}>
-          <ImageIcon size={40} />
+          <ImageIcon size={40} aria-hidden />
         </div>
       ) : (
-        <div className="w-full aspect-square rounded-xl bg-slate-100 flex items-center justify-center text-slate-300 dark:bg-white/10 dark:text-navy-700">
-          <ImageIcon size={40} />
+        <div className="w-full aspect-square rounded-xl bg-slate-100 flex items-center justify-center text-slate-300 dark:bg-white/10 dark:text-slate-600">
+          <ImageIcon size={40} aria-hidden />
         </div>
       )}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-x-3">
         <button
           onClick={() => inputRef.current?.click()}
           disabled={upload.isPending}
-          className="text-sm text-navy-600 hover:underline disabled:opacity-40 disabled:no-underline"
+          className="tap text-sm font-medium text-navy-600 hover:underline disabled:opacity-40 disabled:no-underline dark:text-navy-200"
         >
           {upload.isPending ? t('catalogue.item.uploading') : item.photo_path ? t('catalogue.item.replacePhoto') : t('catalogue.item.uploadPhoto')}
         </button>
@@ -64,7 +64,7 @@ function ItemPhotoPanel({ item }: { item: ClientItem }) {
             onClick={handleRemove}
             onBlur={() => setConfirmingRemove(false)}
             disabled={remove.isPending}
-            className={`text-sm hover:underline disabled:opacity-40 disabled:no-underline ${confirmingRemove ? 'text-red-700 font-medium dark:text-red-300' : 'text-red-500 dark:text-red-400'}`}
+            className={`tap text-sm hover:underline disabled:opacity-40 disabled:no-underline ${confirmingRemove ? 'text-red-700 font-medium dark:text-red-300' : 'text-red-500 dark:text-red-400'}`}
           >
             {remove.isPending ? t('catalogue.item.removing') : confirmingRemove ? t('catalogue.item.clickAgain') : t('catalogue.item.remove')}
           </button>
@@ -105,10 +105,10 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
 
   if (!editing) {
     return (
-      <div className="card p-4 flex-1">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-lg font-semibold text-navy-900 dark:text-slate-50">{item.item_name}</h1>
+      <div className="card p-4 flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-navy-900 break-words dark:text-slate-50">{item.item_name}</h2>
             <p className="text-sm text-slate-500 mt-0.5 dark:text-slate-400">{item.size ?? t('catalogue.item.noSize')}</p>
           </div>
           <button onClick={startEdit} className="btn-ghost btn-sm !px-2" title={t('catalogue.item.editItem')} aria-label={t('catalogue.item.editItem')}>
@@ -121,7 +121,7 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
   }
 
   return (
-    <div className="card p-4 flex-1 space-y-3">
+    <div className="card p-4 flex-1 min-w-0 space-y-3">
       <FormField label={t('orders.itemForm.itemName')} required>
         <UppercaseField className="field" value={form.item_name ?? ''}
           onChange={v => setForm(p => ({ ...p, item_name: v }))} />
@@ -178,12 +178,14 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
       <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-xs text-slate-400 border-b border-slate-100 dark:text-slate-500 dark:border-navy-800">
-            <th className="text-left font-medium px-5 py-2 w-20">{t('catalogue.item.year')}</th>
+          <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
+            <th className="text-left font-medium pl-4 pr-2 sm:px-5 py-2 w-14 sm:w-20">{t('catalogue.item.year')}</th>
             <th className="text-right font-medium px-2 py-2">{t('orders.detail.price')}</th>
-            <th className="text-right font-medium px-2 py-2 w-24">{t('catalogue.item.vsYearBefore')}</th>
-            <th className="text-left font-medium px-4 py-2 w-40">{t('catalogue.item.from')}</th>
-            <th className="w-10" />
+            {/* The change column gives way on a phone, so the date and the
+                delete button stay on screen. */}
+            <th className="hidden sm:table-cell text-right font-medium px-2 py-2 w-24">{t('catalogue.item.vsYearBefore')}</th>
+            <th className="text-left font-medium px-2 sm:px-4 py-2 sm:w-40">{t('catalogue.item.from')}</th>
+            <th className="w-10"><span className="sr-only">{t('common.actions')}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -192,16 +194,16 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
             const pct = prev ? pctChange(prev.price, p.price) : null
             return (
               <tr key={p.id} className="group border-t border-slate-50 dark:border-navy-800/60">
-                <td className="px-5 py-1 font-mono text-slate-600 dark:text-slate-300">{p.year}</td>
-                <td className="px-1 py-0.5 text-right font-mono">
+                <td className="pl-4 pr-2 sm:px-5 py-1 font-mono text-slate-600 dark:text-slate-300">{p.year}</td>
+                <td className="px-1 py-0.5 text-right font-mono whitespace-nowrap">
                   <EditableCell type="number" value={p.price}
                     format={v => <span className="font-semibold text-navy-900 dark:text-slate-100">{formatRp(Number(v))}</span>}
                     onSave={v => (Number(v) ? set(p.year, Number(v), p.effective_date, `${p.year}: ${formatRp(Number(v))}`) : remove(p.year))} />
                 </td>
-                <td className={`px-2 py-1 text-right text-xs ${pct == null ? 'text-slate-300 dark:text-navy-700' : pct > 0 ? 'text-green-700 dark:text-green-400' : pct < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                <td className={`hidden sm:table-cell px-2 py-1 text-right text-xs ${pct == null ? 'text-slate-300 dark:text-navy-700' : pct > 0 ? 'text-green-700 dark:text-green-400' : pct < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
                   {pct == null ? '' : pct === 0 ? t('catalogue.same') : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`}
                 </td>
-                <td className="px-3 py-0.5 text-slate-500 dark:text-slate-400">
+                <td className="px-1 sm:px-3 py-0.5 whitespace-nowrap text-slate-500 dark:text-slate-400">
                   <EditableCell type="date" value={p.effective_date?.slice(0, 10) ?? null}
                     format={v => formatDateShort(String(v))}
                     onSave={v => set(p.year, p.price, v ? new Date(String(v)).toISOString() : null, t('catalogue.item.priceDateChanged', { year: p.year }))} />
@@ -217,34 +219,32 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
               </tr>
             )
           })}
-          <tr className="border-t border-slate-100 bg-slate-50/60 dark:border-navy-800 dark:bg-navy-950/60">
-            <td className="px-5 py-2">
-              <input className="field !py-1 !px-2 font-mono w-20" type="number" value={newYear}
-                onChange={e => setNewYear(Number(e.target.value) || newYear)} />
-            </td>
-            <td className="px-2 py-2" colSpan={3}>
-              <div className="flex items-center gap-2 justify-end">
-                <input className="field !py-1 font-mono text-right max-w-[160px]" inputMode="numeric"
-                  placeholder={last ? formatThousands(String(last.price)) : t('catalogue.item.pricePlaceholder')}
-                  value={formatThousands(newPrice)} onChange={e => setNewPrice(stripCommas(e.target.value))}
-                  onKeyDown={e => e.key === 'Enter' && newPrice && add()} />
-                {last && [5, 10].map(pct => (
-                  <button key={pct} className="btn-ghost btn-sm" title={t('catalogue.item.roundedUpTitle', { pct, year: last.year })}
-                    onClick={() => setNewPrice(String(adjustPrice(last.price, { mode: 'pct', amount: pct, roundTo: 1000 })))}>
-                    +{pct}%
-                  </button>
-                ))}
-                <button className="btn-primary btn-sm" disabled={!newPrice || save.isPending} onClick={add}>
-                  {rows.some(r => r.year === newYear) ? t('catalogue.item.replace') : t('catalogue.item.add')}
-                </button>
-              </div>
-            </td>
-            <td />
-          </tr>
         </tbody>
       </table>
       </div>
-      {!rows.length && <p className="px-5 pb-3 text-xs text-slate-400 dark:text-slate-500">{t('catalogue.item.noPricesYet')}</p>}
+      {!rows.length && <p className="px-5 py-3 text-xs text-slate-500 dark:text-slate-400">{t('catalogue.item.noPricesYet')}</p>}
+      {/* Adding a year's price: under the table rather than as its last
+          row, where on a phone it ran off the right edge with its button. */}
+      <div role="group" aria-label={t('qOrders.addYearPrice')}
+        className="flex flex-wrap items-center gap-2 px-4 sm:px-5 py-2.5 border-t border-slate-100 bg-slate-50/60 dark:border-navy-800 dark:bg-navy-950/60">
+        <input className="field !py-1 !px-2 font-mono !w-20" type="number" value={newYear} aria-label={t('catalogue.item.year')}
+          onChange={e => setNewYear(Number(e.target.value) || newYear)} />
+        <input className="field !py-1 font-mono text-right flex-1 min-w-[7rem] max-w-[160px]" inputMode="numeric" aria-label={t('orders.detail.price')}
+          placeholder={last ? formatThousands(String(last.price)) : t('catalogue.item.pricePlaceholder')}
+          value={formatThousands(newPrice)} onChange={e => setNewPrice(stripCommas(e.target.value))}
+          onKeyDown={e => e.key === 'Enter' && newPrice && add()} />
+        <div className="flex items-center gap-1 ml-auto">
+          {last && [5, 10].map(pct => (
+            <button key={pct} className="btn-ghost btn-sm" title={t('catalogue.item.roundedUpTitle', { pct, year: last.year })}
+              onClick={() => setNewPrice(String(adjustPrice(last.price, { mode: 'pct', amount: pct, roundTo: 1000 })))}>
+              +{pct}%
+            </button>
+          ))}
+          <button className="btn-primary btn-sm" disabled={!newPrice || save.isPending} onClick={add}>
+            {rows.some(r => r.year === newYear) ? t('catalogue.item.replace') : t('catalogue.item.add')}
+          </button>
+        </div>
+      </div>
     </Card>
   )
 }
@@ -266,17 +266,17 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
         </span>
       )}>
       {isLoading ? <LoadingState /> : !lines.length ? (
-        <p className="px-5 pb-4 text-sm text-slate-400 dark:text-slate-500">{client ? t('catalogue.item.hasntOrdered', { name: client.client_name }) : t('catalogue.item.notOrderedYet')}</p>
+        <p className="px-5 pb-4 text-sm text-slate-500 dark:text-slate-400">{client ? t('catalogue.item.hasntOrdered', { name: client.client_name }) : t('catalogue.item.notOrderedYet')}</p>
       ) : (
         <div className="max-h-80 overflow-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-xs text-slate-400 border-b border-slate-100 dark:text-slate-500 dark:border-navy-800">
-                <th className="text-left font-medium px-5 py-2">{t('catalogue.item.order')}</th>
+              <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
+                <th className="text-left font-medium pl-4 pr-2 sm:px-5 py-2">{t('catalogue.item.order')}</th>
                 <th className="text-left font-medium px-2 py-2">{t('common.date')}</th>
                 <th className="text-right font-medium px-2 py-2">{t('orders.detail.qty')}</th>
                 <th className="text-right font-medium px-2 py-2">{t('orders.detail.price')}</th>
-                <th className="text-right font-medium px-5 py-2">{t('catalogue.catalogue')}</th>
+                <th className="text-right font-medium pr-4 pl-2 sm:px-5 py-2 whitespace-nowrap">{t('catalogue.catalogue')}</th>
               </tr>
             </thead>
             <tbody>
@@ -285,11 +285,11 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
                 const off = listed && listed.price !== s.price
                 return (
                   <tr key={`${s.orderId}-${i}`} className="border-t border-slate-50 dark:border-navy-800/60">
-                    <td className="px-5 py-1.5"><Link to={`/orders/${encodeURIComponent(s.orderId)}`} className="text-navy-700 hover:underline font-mono text-xs dark:text-slate-200">{s.orderId}</Link></td>
-                    <td className="px-2 py-1.5 text-slate-500 dark:text-slate-400">{formatDateShort(s.date)}</td>
+                    <td className="pl-4 pr-2 sm:px-5 py-1.5 whitespace-nowrap"><Link to={`/orders/${encodeURIComponent(s.orderId)}`} className="text-navy-700 hover:underline font-mono text-xs dark:text-slate-200">{s.orderId}</Link></td>
+                    <td className="px-2 py-1.5 whitespace-nowrap text-slate-500 dark:text-slate-400">{formatDateShort(s.date)}</td>
                     <td className="px-2 py-1.5 text-right font-mono">{s.qty.toLocaleString('id-ID')}</td>
-                    <td className={`px-2 py-1.5 text-right font-mono ${off ? 'text-amber-700 dark:text-amber-400' : 'text-navy-900 dark:text-slate-100'}`}>{formatRp(s.price)}</td>
-                    <td className="px-5 py-1.5 text-right font-mono text-slate-400 dark:text-slate-500">{listed ? formatRp(listed.price) : '—'}</td>
+                    <td className={`px-2 py-1.5 whitespace-nowrap text-right font-mono ${off ? 'text-amber-700 dark:text-amber-400' : 'text-navy-900 dark:text-slate-100'}`}>{formatRp(s.price)}</td>
+                    <td className="pr-4 pl-2 sm:px-5 py-1.5 whitespace-nowrap text-right font-mono text-slate-500 dark:text-slate-400">{listed ? formatRp(listed.price) : '—'}</td>
                   </tr>
                 )
               })}
@@ -334,30 +334,32 @@ export function ClientItemDetailPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-5">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button onClick={() => navigate(back)} className="btn-secondary !px-2.5 shrink-0" title={t('catalogue.item.backToCatalogue')} aria-label={t('catalogue.item.backToCatalogue')}>
           <ArrowLeft size={14} />
         </button>
         <div className="min-w-0">
-          <p className="text-xs text-slate-400 dark:text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             <Link to={back} className="hover:underline">{client?.client_name ?? t('common.client')}</Link> / {t('catalogue.catalogue')}
           </p>
-          <h2 className="font-display font-semibold text-navy-900 leading-tight dark:text-slate-50">{itemLabel(item)}</h2>
+          <h1 className="font-display font-semibold text-navy-900 leading-tight break-words dark:text-slate-50">{itemLabel(item)}</h1>
         </div>
         {sizes.length > 1 && (
-          <div className="ml-auto flex flex-wrap gap-1">
+          <nav aria-label={t('qOrders.sizes', { name: item.item_name })} className="w-full sm:w-auto sm:ml-auto flex flex-wrap sm:justify-end gap-1">
             {sizes.map(s => (
-              <Link key={s.id} to={`/clients/${clientId}/items/${s.id}`}
-                className={`px-2.5 py-1 rounded-lg text-xs border ${s.id === item.id ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
+              <Link key={s.id} to={`/clients/${clientId}/items/${s.id}`} aria-current={s.id === item.id ? 'page' : undefined}
+                className={`tap-square px-2.5 py-1 rounded-lg text-xs border ${s.id === item.id ? 'bg-navy-900 text-white border-navy-900 dark:bg-gold-500 dark:text-navy-950 dark:border-gold-500' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
                 {s.size || t('catalogue.oneSize')}
               </Link>
             ))}
-          </div>
+          </nav>
         )}
       </div>
 
-      <div className="flex flex-col md:flex-row gap-4 items-stretch">
-        <div className="md:w-64 shrink-0">
+      {/* Photo beside the details at every width: on a phone a full-width
+          empty photo square took the whole first screen. */}
+      <div className="flex flex-row gap-3 md:gap-4 items-stretch">
+        <div className="w-32 sm:w-44 md:w-64 shrink-0">
           <ItemPhotoPanel item={item} />
         </div>
         <ItemDetailsPanel item={item} />

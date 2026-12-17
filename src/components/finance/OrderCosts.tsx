@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { PiggyBank } from 'lucide-react'
+import { ArrowUpRight, PiggyBank } from 'lucide-react'
 import { formatRp } from '@/components/ui'
 import { productionHooks, operationHooks, supplierHooks } from '@/hooks'
 import { formatDateShort } from '@/utils/MonthUtils'
@@ -29,9 +29,11 @@ export function OrderCosts({ orderId, value }: { orderId: string; value: number 
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <PiggyBank size={16} className="text-navy-500" />
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('orderCosts.title')}</h3>
-        <span className="ml-auto flex gap-2">
-          <button className="btn-ghost btn-sm" onClick={() => open('production')}>{t('orderCosts.bahanLines')}</button>
-          <button className="btn-ghost btn-sm" onClick={() => open('operations')}>{t('orderCosts.operationLines')}</button>
+        {/* Open this order's lines in the Kas Bon sheet. Outlined with an
+            arrow, so they read as links out and not as column labels. */}
+        <span className="ml-auto flex flex-wrap gap-2">
+          <button className="btn-secondary btn-sm" onClick={() => open('production')}>{t('orderCosts.bahanLines')} <ArrowUpRight className="w-3.5 h-3.5" aria-hidden /></button>
+          <button className="btn-secondary btn-sm" onClick={() => open('operations')}>{t('orderCosts.operationLines')} <ArrowUpRight className="w-3.5 h-3.5" aria-hidden /></button>
         </span>
       </div>
       {/* Label beside its amount on a phone, where three columns squeezed
@@ -49,13 +51,17 @@ export function OrderCosts({ orderId, value }: { orderId: string; value: number 
       {lines.length ? (
         <ul className="divide-y divide-slate-50 text-sm dark:divide-navy-800">
           {lines.map(l => (
-            <li key={`${l.kind}${l.id}`} className="flex items-center gap-3 py-1.5">
-              <span className="font-mono text-xs text-slate-500 w-16 dark:text-slate-400">{l.header_id}</span>
-              <span className="flex-1 truncate text-slate-700 dark:text-slate-300">
-                {l.name || l.category}
-                <span className="text-xs text-slate-500 dark:text-slate-400"> · {l.kind === 'production' ? `${supplierLabel(suppliers, l.supplier_id)} · ${l.qty.toLocaleString('id-ID')} ${l.unit}` : l.category} · {formatDateShort(l.date)}</span>
+            // Two lines: the Bahan with its amount, then the Kas Bon and the
+            // details under it. On one line a phone cut the Bahan short and
+            // hid the supplier, quantity and date altogether.
+            <li key={`${l.kind}${l.id}`} className="flex items-start gap-3 py-2">
+              <span className="flex-1 min-w-0">
+                <span className="block break-words text-slate-700 dark:text-slate-300">{l.name || l.category}</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">
+                  <span className="font-mono">{l.header_id}</span> · {l.kind === 'production' ? `${supplierLabel(suppliers, l.supplier_id)} · ${l.qty.toLocaleString('id-ID')} ${l.unit}` : l.category} · {formatDateShort(l.date)}
+                </span>
               </span>
-              <span className="font-mono tabular-nums">{formatRp(l.total)}</span>
+              <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(l.total)}</span>
             </li>
           ))}
         </ul>

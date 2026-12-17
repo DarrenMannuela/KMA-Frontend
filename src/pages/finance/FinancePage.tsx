@@ -6,12 +6,14 @@ import { AlertCircle, BarChart3, CheckCircle2, ChevronRight, Download, Hourglass
 import { formatRp } from '@/components/ui'
 import { PageHeader, Card, LoadingState, ErrorState } from '@/components/ui/Page'
 import { ScrollX } from '@/components/ui/ScrollX'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import {
   orderHooks, itemHooks, invoiceHooks, clientHooks, clientContactHooks, supplierHooks, productionHooks, operationHooks, buktiKasHooks, useBudgets, useRecurringCosts,
   billable,
 } from '@/hooks'
 import { waLink, overdueReminderMessage, primaryContactPhone } from '@/utils/whatsapp'
 import { monthLabel, shortMonthLabel } from '@/utils/MonthUtils'
+import { changeLabel } from '@/utils/changeLabel'
 import { CATEGORY_COLORS } from '@/constants/supplierCategories'
 import type { Invoice } from '@/types'
 import { fromProduction, fromOperation, inPeriod, orderLabel, type Period } from '@/components/finance/ledgerModel'
@@ -26,17 +28,19 @@ import type { SheetSpec } from '@/utils/xlsx'
 
 type Breakdown = 'supplier' | 'material' | 'category'
 
-function Kpi({ label, value, sub, icon: Icon, tone = 'default' }: {
-  label: string; value: string; sub?: React.ReactNode; icon: React.ElementType; tone?: 'default' | 'good' | 'bad'
+function Kpi({ label, value, sub, icon: Icon, tone = 'default', className = '' }: {
+  label: string; value: string; sub?: React.ReactNode; icon: React.ElementType; tone?: 'default' | 'good' | 'bad'; className?: string
 }) {
   const color = tone === 'good' ? 'text-green-700 dark:text-green-400' : tone === 'bad' ? 'text-red-600 dark:text-red-400' : 'text-navy-900 dark:text-slate-50'
   return (
-    <div className="card p-4 min-w-0">
+    <div className={`card p-4 min-w-0 ${className}`}>
       <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-        <Icon size={14} className="text-slate-500 dark:text-slate-400" />{label}
+        <Icon size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />{label}
       </div>
       <div className={`mt-1.5 text-xl font-semibold font-mono tabular-nums truncate ${color}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-slate-500 truncate dark:text-slate-400">{sub}</div>}
+      {/* Wraps rather than cutting off: "146 jt diterima · 46% dari tagihan"
+          lost its point at the ellipsis on a phone and in a laptop's fifth column. */}
+      {sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
     </div>
   )
 }
@@ -44,21 +48,44 @@ function Kpi({ label, value, sub, icon: Icon, tone = 'default' }: {
 function Attention({ icon: Icon, tone, children, action, onAction }: {
   icon: React.ElementType; tone: 'bad' | 'warn' | 'info'; children: React.ReactNode; action: string; onAction: () => void
 }) {
-  const color = tone === 'bad' ? 'text-red-600 bg-red-50 dark:bg-red-500/10 dark:text-red-400' : tone === 'warn' ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400' : 'text-navy-600 bg-navy-50'
+  const color = tone === 'bad' ? 'text-red-600 bg-red-50 dark:bg-red-500/10 dark:text-red-400' : tone === 'warn' ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400' : 'text-navy-600 bg-navy-50 dark:bg-white/10 dark:text-slate-300'
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    // The button wraps under the text when both don't fit: beside it on a
+    // phone, it squeezed the sentence into a column six lines tall.
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
       <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${color}`}><Icon size={16} /></span>
-      <span className="flex-1 min-w-0 text-sm text-slate-700 dark:text-slate-300">{children}</span>
-      <button className="btn-ghost btn-sm shrink-0" onClick={onAction}>{action} <ChevronRight size={14} /></button>
+      <span className="flex-1 min-w-[min(14rem,100%)] text-sm text-slate-700 dark:text-slate-300">{children}</span>
+      <button className="btn-ghost btn-sm shrink-0 ml-auto" onClick={onAction}>{action} <ChevronRight size={14} /></button>
+    </li>
+  )
+}
+
+/** Phones: one row of a table that doesn't fit — the name with its amount,
+ *  and the other columns as a line under it. The whole row opens it. */
+function PhoneRow({ title, amount, amountClass = '', sub, aside, onOpen }: {
+  title: React.ReactNode; amount: React.ReactNode; amountClass?: string; sub: React.ReactNode; aside?: React.ReactNode; onOpen?: () => void
+}) {
+  return (
+    <li className="flex items-center gap-1 pr-2">
+      <button type="button" onClick={onOpen} disabled={!onOpen} className="flex-1 min-w-0 pl-5 pr-2 py-2.5 text-left active:bg-slate-50 disabled:cursor-default dark:active:bg-white/5">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 truncate text-sm font-medium text-navy-900 dark:text-slate-50">{title}</span>
+          <span className={`shrink-0 font-mono text-sm tabular-nums ${amountClass || 'text-navy-900 dark:text-slate-50'}`}>{amount}</span>
+        </span>
+        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">{sub}</span>
+      </button>
+      {aside}
     </li>
   )
 }
 
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '—')
+// A jump of three times or more reads as "8×", not "703%" (see changeLabel):
+// against a nearly empty last year, the percentage was alarming noise.
 const delta = (now: number, before: number, t: TFunction) => {
   if (!before) return null
   const d = Math.round(((now - before) / Math.abs(before)) * 100)
-  return t('financeOverview.vsLastYear', { arrow: d > 0 ? '▲' : d < 0 ? '▼' : '', percent: Math.abs(d) })
+  return t('qFinance.overview.vsLastYear', { arrow: d > 0 ? '▲' : d < 0 ? '▼' : '', change: changeLabel(Math.abs(d), d > 0) })
 }
 
 const AGING_KEYS: Record<string, string> = {
@@ -83,6 +110,9 @@ export function FinancePage() {
   const [showAllClients, setShowAllClients] = useState(false)
   const [showAllOrders, setShowAllOrders] = useState(false)
   const [showAllOwed, setShowAllOwed] = useState(false)
+  // Phones get the three tables below as rows that fit the screen: as
+  // tables, everything past the name (the amounts) was off to the right.
+  const isMobile = useIsMobile()
   const ROW_PREVIEW = 5
 
   const ordersQ = orderHooks.useList()
@@ -114,6 +144,16 @@ export function FinancePage() {
   const prevT = useMemo(() => (period.mode === 'year' || period.mode === 'month' ? totals({ ...period, year: period.year - 1 }, invoices, costs, buktiKas) : null), [period, invoices, costs, buktiKas])
   const flow = useMemo(() => cashFlow(period, invoices, costs, [...costs.map(c => c.date.slice(0, 10)), ...invoices.map(i => i.tanggal.slice(0, 10)), ...buktiKas.map(b => b.date.slice(0, 10))], buktiKas), [period, invoices, costs, buktiKas])
   const open = useMemo(() => receivables(invoices, orders, clients), [invoices, orders, clients])
+  // A WhatsApp reminder for a late invoice, to its client's main contact.
+  const reminderLink = (r: (typeof open)[number]) => {
+    if (r.daysLate <= 0) return null
+    const clientId = orders.find(o => o.id === r.invoice.order_id)?.client_id ?? null
+    return waLink(primaryContactPhone(clientId, contacts), overdueReminderMessage({
+      clientName: r.client, invoiceId: r.invoice.id, orderId: r.invoice.order_id,
+      daysLate: r.daysLate, amount: r.amount,
+    }))
+  }
+  const lateClass = (days: number) => days > 30 ? 'text-red-600 font-semibold dark:text-red-400' : days > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
   const inPeriodOrders = useMemo(() => orders.filter(o => inPeriod(o.date, period)), [orders, period])
   const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients), [orders, items, invoices, costs, clients])
   const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(Boolean).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
@@ -257,10 +297,11 @@ export function FinancePage() {
         <Kpi label={t('financeCharts.spent')} icon={Wallet} value={shortRp(tot.cost)} sub={t('financeOverview.spentSub', { production: shortRp(tot.production), operation: shortRp(tot.operation) })} />
         <Kpi label={t('common.profit')} icon={TrendingUp} value={shortRp(tot.profit)} tone={tot.profit < 0 ? 'bad' : 'good'} sub={tot.invoiced ? t('financeOverview.marginSub', { percent: Math.round(margin * 100) }) : undefined} />
         <Kpi label={t('financeOverview.cashInMinusOut')} icon={PiggyBank} value={shortRp(tot.cashIn - tot.cost)} tone={tot.cashIn - tot.cost < 0 ? 'bad' : 'good'} sub={t('financeOverview.cashSub', { paidIn: shortRp(tot.cashIn), share: pct(tot.cashIn, tot.invoiced) })} />
-        <Kpi label={t('financeOverview.owedToYou')} icon={Hourglass} value={shortRp(owed)} tone={overdue > 0 ? 'bad' : 'default'} sub={overdue > 0 ? t('financeOverview.overdueAmount', { amount: shortRp(overdue) }) : t('financeOverview.nothingOverdue')} />
+        {/* Five cards in two columns left this one alone on a half-empty row. */}
+        <Kpi className="col-span-2 lg:col-span-1" label={t('financeOverview.owedToYou')} icon={Hourglass} value={shortRp(owed)} tone={overdue > 0 ? 'bad' : 'default'} sub={overdue > 0 ? t('financeOverview.overdueAmount', { amount: shortRp(overdue) }) : t('financeOverview.nothingOverdue')} />
       </div>
 
-      <Card title={t('financeOverview.monthByMonth', { year })} actions={<><Legend items={trendLegend(t)} /><span className="text-xs text-slate-500 hidden md:inline dark:text-slate-400">{t('financeOverview.clickMonth')}</span></>}>
+      <Card title={t('financeOverview.monthByMonth', { year })} actions={<><Legend items={trendLegend(t)} /><span className="text-xs text-slate-500 hidden md:inline md:border-l md:border-slate-200 md:pl-3 dark:text-slate-400 dark:md:border-navy-700">{t('financeOverview.clickMonth')}</span></>}>
         <TrendChart
           data={months.map((m, i) => ({ label: shortMonthLabel(m.month), invoiced: m.invoiced, cost: m.cost, profit: m.profit, lastYearProfit: lastYear[i].invoiced || lastYear[i].cost ? lastYear[i].profit : undefined }))}
           selected={selectedMonth}
@@ -304,23 +345,47 @@ export function FinancePage() {
         <SplitBar parts={aging} />
         {open.length > 0 && (
           <div className="mt-4">
+            {isMobile ? (
+              <ul className="-mx-5 divide-y divide-slate-100 dark:divide-navy-800">
+                {(showAllOwed ? open : open.slice(0, ROW_PREVIEW)).map((r, _i, shown) => {
+                  const wa = reminderLink(r)
+                  // Rows without a reminder keep its space, so the amounts line up.
+                  const anyWa = shown.some(x => reminderLink(x))
+                  return (
+                    <PhoneRow
+                      key={r.invoice.id}
+                      title={r.client}
+                      amount={formatRp(r.amount)}
+                      onOpen={() => navigate(`/orders/${encodeURIComponent(r.invoice.order_id)}`)}
+                      sub={<>
+                        <span className="font-mono">{r.invoice.id}</span>
+                        <span>{r.invoice.type === 'dp' ? 'DP' : 'pelunasan'}</span>
+                        <span className={`ml-auto ${lateClass(r.daysLate)}`}>{r.daysLate > 0 ? `${t('financeOverview.columns.late')} ${t('financeOverview.daysLate', { days: r.daysLate })}` : t('financeOverview.notDue')}</span>
+                      </>}
+                      aside={wa ? (
+                        <a href={wa} target="_blank" rel="noopener noreferrer" title={t('financeOverview.remindOnWhatsapp')} aria-label={t('financeOverview.remindOnWhatsapp')}
+                          className="inline-flex w-11 h-11 shrink-0 rounded-lg items-center justify-center text-green-600 active:bg-green-50 dark:text-green-400 dark:active:bg-green-500/10">
+                          <MessageCircle className="w-4 h-4" />
+                        </a>
+                      ) : anyWa ? <span className="w-11 shrink-0" aria-hidden /> : null}
+                    />
+                  )
+                })}
+              </ul>
+            ) : (
             <ScrollX>
               <table className="kma-table text-xs [&_td]:!px-2 [&_th]:!px-2 [&_td]:whitespace-nowrap">
               <thead><tr><th>{t('common.client')}</th><th>{t('financeOverview.columns.invoice')}</th><th>{t('financeOverview.columns.order')}</th><th>{t('financeOverview.columns.due')}</th><th className="!text-right">{t('financeOverview.columns.late')}</th><th className="!text-right">{t('financeOverview.columns.amount')}</th><th /></tr></thead>
               <tbody>
                 {(showAllOwed ? open : open.slice(0, ROW_PREVIEW)).map(r => {
-                  const clientId = orders.find(o => o.id === r.invoice.order_id)?.client_id ?? null
-                  const wa = r.daysLate > 0 ? waLink(primaryContactPhone(clientId, contacts), overdueReminderMessage({
-                    clientName: r.client, invoiceId: r.invoice.id, orderId: r.invoice.order_id,
-                    daysLate: r.daysLate, amount: r.amount,
-                  })) : null
+                  const wa = reminderLink(r)
                   return (
                   <tr key={r.invoice.id} className="cursor-pointer" onClick={() => navigate(`/orders/${encodeURIComponent(r.invoice.order_id)}`)}>
                     <td className="font-medium">{r.client}</td>
                     <td><span className="font-mono text-xs">{r.invoice.id}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{r.invoice.type === 'dp' ? 'DP' : 'pelunasan'}</span></td>
                     <td className="font-mono text-xs">{r.invoice.order_id}</td>
                     <td className="text-xs">{dueOn(r.invoice)}</td>
-                    <td className={`!text-right text-xs ${r.daysLate > 30 ? 'text-red-600 font-semibold dark:text-red-400' : r.daysLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{r.daysLate > 0 ? t('financeOverview.daysLate', { days: r.daysLate }) : t('financeOverview.notDue')}</td>
+                    <td className={`!text-right text-xs ${lateClass(r.daysLate)}`}>{r.daysLate > 0 ? t('financeOverview.daysLate', { days: r.daysLate }) : t('financeOverview.notDue')}</td>
                     <td className="!text-right font-mono tabular-nums">{formatRp(r.amount)}</td>
                     <td className="!text-right">
                       {wa && (
@@ -342,6 +407,7 @@ export function FinancePage() {
               </tbody>
             </table>
               </ScrollX>
+            )}
             {open.length > ROW_PREVIEW && (
               <button className="btn-ghost btn-sm mt-2" onClick={() => setShowAllOwed(v => !v)}>
                 {showAllOwed ? t('financeOverview.showLess') : t('financeOverview.showAllUnpaid', { total: open.length })} <ChevronRight size={14} className={`transition-transform ${showAllOwed ? '-rotate-90' : 'rotate-90'}`} />
@@ -357,6 +423,24 @@ export function FinancePage() {
         <Card title={t('financeOverview.clientsInPeriod', { period: periodLabel(period) })} bodyClassName="p-5">
           {!byClient.length ? <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('financeOverview.noOrdersInPeriod')}</p> : (
             <>
+              {isMobile ? (
+                <ul className="-mx-5 divide-y divide-slate-100 dark:divide-navy-800">
+                  {(showAllClients ? byClient : byClient.slice(0, ROW_PREVIEW)).map(c => (
+                    <PhoneRow
+                      key={c.key}
+                      title={c.name}
+                      amount={shortRp(c.value)}
+                      onOpen={c.clientId != null ? () => navigate(`/clients/${c.clientId}`) : undefined}
+                      sub={<>
+                        <span>{c.orders} {t('financeOverview.columns.orders').toLowerCase()}</span>
+                        <span>{t('financeOverview.columns.costs')} <span className="font-mono">{shortRp(c.costs)}</span></span>
+                        <span className={c.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}>{t('common.profit')} <span className="font-mono">{shortRp(c.profit)}</span> {pct(c.profit, c.value)}</span>
+                        {c.outstanding > 0 && <span className="text-amber-600 dark:text-amber-400">{t('financeOverview.columns.owed')} <span className="font-mono">{shortRp(c.outstanding)}</span></span>}
+                      </>}
+                    />
+                  ))}
+                </ul>
+              ) : (
               <ScrollX>
               <table className="kma-table text-xs [&_td]:!px-2 [&_th]:!px-2 [&_td]:whitespace-nowrap">
                 <thead><tr><th>{t('common.client')}</th><th className="!text-right">{t('financeOverview.columns.orders')}</th><th className="!text-right">{t('financeOverview.columns.value')}</th><th className="!text-right">{t('financeOverview.columns.costs')}</th><th className="!text-right">{t('common.profit')}</th><th className="!text-right">{t('financeOverview.columns.owed')}</th></tr></thead>
@@ -374,6 +458,7 @@ export function FinancePage() {
                 </tbody>
               </table>
               </ScrollX>
+              )}
               {byClient.length > ROW_PREVIEW && (
                 <button className="btn-ghost btn-sm mt-2" onClick={() => setShowAllClients(v => !v)}>
                   {showAllClients ? t('financeOverview.showLess') : t('financeOverview.showAllClients', { total: byClient.length })} <ChevronRight size={14} className={`transition-transform ${showAllClients ? '-rotate-90' : 'rotate-90'}`} />
@@ -385,6 +470,23 @@ export function FinancePage() {
         <Card title={t('financeOverview.ordersProfit')} icon={PiggyBank} bodyClassName="p-5">
           {!periodStats.length ? <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('financeOverview.noOrdersInPeriod')}</p> : (
             <>
+              {isMobile ? (
+                <ul className="-mx-5 divide-y divide-slate-100 dark:divide-navy-800">
+                  {(showAllOrders ? periodStats : periodStats.slice(0, ROW_PREVIEW)).map(s => (
+                    <PhoneRow
+                      key={s.order.id}
+                      title={<><span className="font-mono text-xs">{s.order.id}</span> <span className="font-normal text-slate-500 dark:text-slate-400">{s.client}</span></>}
+                      amount={shortRp(s.value)}
+                      onOpen={() => navigate(`/orders/${encodeURIComponent(s.order.id)}`)}
+                      sub={<>
+                        <span>{t('financeOverview.columns.costs')} {s.costs ? <span className="font-mono">{shortRp(s.costs)}</span> : <span className="text-amber-600 dark:text-amber-400">{t('financeOverview.noneLinked')}</span>}</span>
+                        <span className={s.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}>{t('common.profit')} <span className="font-mono">{shortRp(s.profit)}</span> {pct(s.profit, s.value)}</span>
+                        <span className="ml-auto">{t('financeOverview.columns.paid')} {pct(s.paid, s.value)}</span>
+                      </>}
+                    />
+                  ))}
+                </ul>
+              ) : (
               <ScrollX>
               <table className="kma-table text-xs [&_td]:!px-2 [&_th]:!px-2 [&_td]:whitespace-nowrap">
                 <thead><tr><th>{t('financeOverview.columns.order')}</th><th className="!text-right">{t('financeOverview.columns.value')}</th><th className="!text-right">{t('financeOverview.columns.costs')}</th><th className="!text-right">{t('common.profit')}</th><th className="!text-right">{t('financeOverview.columns.paid')}</th></tr></thead>
@@ -401,6 +503,7 @@ export function FinancePage() {
                 </tbody>
               </table>
               </ScrollX>
+              )}
               {periodStats.length > ROW_PREVIEW && (
                 <button className="btn-ghost btn-sm mt-2" onClick={() => setShowAllOrders(v => !v)}>
                   {showAllOrders ? t('financeOverview.showLess') : t('financeOverview.showAllOrders', { total: periodStats.length })} <ChevronRight size={14} className={`transition-transform ${showAllOrders ? '-rotate-90' : 'rotate-90'}`} />

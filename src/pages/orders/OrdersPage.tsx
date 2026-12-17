@@ -12,6 +12,7 @@ import type { Order, CreateOrderRequest } from '@/types'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { todayISODate } from '@/utils/MonthUtils'
 
 // ─── ID auto-numbering ────────────────────────────────────────────────────
 // Order IDs are "NNN/KMA/YY", numbered from 001 each year.
@@ -44,9 +45,9 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
     client_id:  editing?.client_id ?? null,
     company:    editing?.company   ?? '',
     po_number:  editing?.po_number ?? '',
-    // Default new orders to today — almost always correct, and still
-    // fully editable if the order was actually placed on another date.
-    date:       editing?.date ? editing.date.split('T')[0] : new Date().toISOString().split('T')[0],
+    // Default new orders to today (local date: the UTC one is yesterday
+    // before 07:00 in Jakarta), still editable.
+    date:       editing?.date ? editing.date.split('T')[0] : todayISODate(),
   })
 
   // Picking a client fills Company, unless it was typed by hand.
@@ -132,6 +133,7 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
           <UppercaseField
             className="field font-mono"
             placeholder={t('orders.idPlaceholder')}
+            maxLength={40}
             value={form.id ?? ''}
             onChange={setId}
           />
@@ -220,13 +222,17 @@ export function OrdersPage() {
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}
-      searchKeys={['company', 'po_number']}
+      // The order number too: staff look an order up by "015/KMA".
+      searchKeys={['id', 'company', 'po_number']}
       columns={[
         { header: t('orders.columns.orderId'),  key: 'id', card: 'meta',         render: r => <span className="id-chip">{r.id}</span> },
-        { header: t('orders.columns.company'),   key: 'company', card: 'title',     edit: { type: 'text', uppercase: true }, render: r => (
+        { header: t('orders.columns.company'),   key: 'company', card: 'title',     edit: { type: 'text', uppercase: true },
+          // The table cell's minimum width is for the desktop column; on a
+          // phone card it pushed the name under the amount.
+          cardRender: r => r.company ?? '—', render: r => (
           // The client link sits beside the name on desktop, where the Client
           // column is left out to keep the table on screen.
-          <span className="flex items-center gap-1.5 min-w-[8.5rem] xl:min-w-[16rem]">
+          <span className="flex items-center gap-1.5 min-w-[8.5rem] xl:min-w-[11rem]">
             <span className="font-medium text-navy-900 dark:text-slate-50">{r.company ?? '—'}</span>
             {r.client_id != null && !isMobile && (
               <button
@@ -270,7 +276,7 @@ export function OrdersPage() {
         <button
           className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
           onClick={() => navigate(`/orders/${encodeURIComponent(row.id)}`)}
-          title={t('orders.viewItems')} aria-label={t('orders.viewItems')}
+          title={t('qOrders.openOrder')} aria-label={t('qOrders.openOrder')}
         >
           <Eye className="w-3.5 h-3.5" />
         </button>

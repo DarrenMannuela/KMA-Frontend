@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Repeat, Scale, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { formatRp } from '@/components/ui'
@@ -14,6 +14,20 @@ import { Meter } from './FinanceCharts'
 import { budgetUsage, monthKey } from './financeStats'
 import type { LedgerRow } from './ledgerModel'
 
+/** An empty panel: what goes here, and the one button that starts it — the
+ *  small text link in the corner was easy to miss beside a blank card. */
+function EmptyPanel({ icon: Icon, title, body, action, onAction }: {
+  icon: React.ElementType; title: string; body: string; action: React.ReactNode; onAction: () => void
+}) {
+  return (
+    <div className="flex flex-col items-center text-center px-2 py-6">
+      <span className="w-10 h-10 rounded-xl bg-navy-50 text-navy-600 flex items-center justify-center dark:bg-white/10 dark:text-slate-300" aria-hidden><Icon size={18} /></span>
+      <p className="mt-3 text-sm font-semibold text-navy-900 dark:text-slate-50">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{body}</p>
+      <button type="button" className="btn-primary btn-sm mt-4" onClick={onAction}>{action}</button>
+    </div>
+  )
+}
 
 /** This month's spending against the budgets set for it. */
 export function BudgetPanel({ year, month, costs, categories }: { year: number; month: number; costs: LedgerRow[]; categories: string[] }) {
@@ -24,12 +38,14 @@ export function BudgetPanel({ year, month, costs, categories }: { year: number; 
 
   return (
     <div className="card p-5">
-      <div className="flex items-center gap-2 mb-3">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <Scale size={15} className="text-navy-500 dark:text-slate-400" aria-hidden />
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.budgetsHeading', { month: monthLabel(year, month) })}</h3>
-        <button className="ml-auto btn-ghost btn-sm" onClick={() => setEditing(true)}><Pencil size={13} /> {t('finance.budgets.setBudgets')}</button>
+        {lines.length > 0 && <button className="ml-auto btn-ghost btn-sm" onClick={() => setEditing(true)}><Pencil size={13} /> {t('finance.budgets.setBudgets')}</button>}
       </div>
       {!lines.length ? (
-        <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('finance.budgets.noBudgetsYet')}</p>
+        <EmptyPanel icon={Scale} title={t('qFinance.budgets.noBudgetsTitle')} body={t('qFinance.budgets.noBudgetsBody')}
+          action={<><Pencil size={13} aria-hidden /> {t('finance.budgets.setBudgets')}</>} onAction={() => setEditing(true)} />
       ) : (
         <ul className="space-y-3">
           {lines.map(({ b, label, spent: s }) => (
@@ -133,24 +149,28 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
     date: `${key}-${String(now.getDate()).padStart(2, '0')}`,
   })
 
+  const startNew = () => setEditing({ active: true, category: '', description: '', price: 0, last_posted: '' })
   return (
     <div className="card p-5">
-      <div className="flex items-center gap-2 mb-3">
-        <Repeat size={15} className="text-navy-500" />
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <Repeat size={15} className="text-navy-500 dark:text-slate-400" aria-hidden />
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.recurringCosts')}</h3>
-        <span className="text-xs text-slate-500 dark:text-slate-400">{t('finance.budgets.aMonth', { amount: formatRp(monthlyTotal) })}</span>
-        <button className="ml-auto btn-ghost btn-sm" onClick={() => setEditing({ active: true, category: '', description: '', price: 0, last_posted: '' })}><Plus size={13} /> {t('finance.budgets.add')}</button>
+        {costs.length > 0 && <>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{t('finance.budgets.aMonth', { amount: formatRp(monthlyTotal) })}</span>
+          <button className="ml-auto btn-ghost btn-sm" onClick={startNew}><Plus size={13} /> {t('finance.budgets.add')}</button>
+        </>}
       </div>
       {!costs.length ? (
-        <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('finance.budgets.noRecurringYet')}</p>
+        <EmptyPanel icon={Repeat} title={t('qFinance.budgets.noRecurringTitle')} body={t('finance.budgets.noRecurringYet')}
+          action={<><Plus size={13} aria-hidden /> {t('qFinance.budgets.addRecurring')}</>} onAction={startNew} />
       ) : (
-        <ul className="divide-y divide-slate-50 dark:divide-navy-800">
+        <ul className="divide-y divide-slate-100 dark:divide-navy-800">
           {costs.map(c => (
             <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
-              <label className="inline-flex" title={c.active ? t('finance.budgets.active') : t('finance.budgets.paused')}>
-                <input type="checkbox" checked={c.active} onChange={e => save.mutate({ ...c, active: e.target.checked })} />
+              <label className="tap-square -m-2 inline-flex items-center justify-center p-2" title={c.active ? t('finance.budgets.active') : t('finance.budgets.paused')}>
+                <input type="checkbox" checked={c.active} aria-label={t('qFinance.budgets.includeEachMonth', { name: c.description || c.category })} onChange={e => save.mutate({ ...c, active: e.target.checked })} />
               </label>
-              <button className="flex-1 min-w-0 text-left" onClick={() => setEditing(c)}>
+              <button className="flex-1 min-w-0 text-left min-h-[2.75rem] dock:min-h-0" onClick={() => setEditing(c)}>
                 <span className={`block truncate ${c.active ? 'text-slate-700 dark:text-slate-300' : 'text-slate-500 line-through dark:text-slate-400'}`}>{c.description || c.category}</span>
                 <span className="block text-xs text-slate-500 dark:text-slate-400">{c.category}{c.last_posted ? ` ${t('finance.budgets.lastAdded', { date: c.last_posted })}` : ''}</span>
               </button>

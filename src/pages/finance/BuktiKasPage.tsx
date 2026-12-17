@@ -65,43 +65,56 @@ export function BuktiKasPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {headers.map(h => {
+          {headers.map((h, hi) => {
             const total = h.rows.reduce((n, r) => n + r.price, 0)
             return (
               <div key={h.header_id} className="card overflow-hidden">
-                <div className="flex items-center justify-between gap-3 px-4 py-3 bg-navy-50 border-b border-navy-100 flex-wrap dark:bg-navy-800 dark:border-navy-700">
-                  <div className="min-w-0">
-                    <span className="id-chip font-mono">{h.header_id}</span>
-                    <span className="ml-2 text-sm text-navy-900 font-medium dark:text-slate-50">{h.description}</span>
-                    <span className="ml-2 text-xs font-medium text-slate-600 dark:text-slate-300">{formatDateShort(h.date)}</span>
+                {/* Number and date with the total on one line, the description
+                    under them: inline, a long description wrapped the total onto
+                    a line of its own on a phone. The add-line button says what it
+                    does (it was a lone "+") and sits at the card's foot on a phone. */}
+                <div className="flex items-start gap-x-3 gap-y-1 px-4 py-3 bg-navy-50 border-b border-navy-100 dark:bg-navy-800 dark:border-navy-700">
+                  <div className="min-w-0 flex-1 flex flex-col gap-1 dock:flex-row dock:flex-wrap dock:items-center dock:gap-x-2">
+                    <span className="flex items-center gap-2 dock:contents">
+                      <span className="id-chip font-mono">{h.header_id}</span>
+                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300 dock:order-last">{formatDateShort(h.date)}</span>
+                    </span>
+                    <span className="text-sm text-navy-900 font-medium break-words dark:text-slate-50">{h.description}</span>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{formatRp(total)}</span>
-                    <button className="btn-ghost btn-sm !px-2" onClick={() => setFormFor({ headerId: h.header_id })} title={t('buktiKas.addLineTitle')} aria-label={t('buktiKas.addLineTitle')}>
-                      <Plus size={14} />
-                    </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50">{formatRp(total)}</span>
+                    {!isMobile && (
+                      <button className="btn-ghost btn-sm" onClick={() => setFormFor({ headerId: h.header_id })} title={t('buktiKas.addLineTitle')}>
+                        <Plus size={14} aria-hidden /> {t('qFinance.buktiKas.addLine')}
+                      </button>
+                    )}
                   </div>
                 </div>
 
                 {isMobile ? (
-                  <div className="divide-y divide-slate-50 dark:divide-navy-800">
+                  <div className="divide-y divide-slate-100 dark:divide-navy-800">
                     {h.rows.map(r => (
-                      <div key={r.id} className="p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium">{r.item_description}</span>
-                          <span className="font-mono font-semibold shrink-0">{formatRp(r.price)}</span>
+                      <div key={r.id} className="px-4 pt-3 pb-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-medium text-navy-900 break-words dark:text-slate-100">{r.item_description}</span>
+                          <span className="font-mono font-semibold shrink-0 text-navy-900 dark:text-slate-50">{formatRp(r.price)}</span>
                         </div>
                         {r.order_id && <div className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('buktiKas.orderColon', { order: orderLabel(orders, r.order_id) })}</div>}
-                        <div className="flex items-center gap-4 mt-3">
-                          <button className="text-slate-500 hover:text-blue-500 text-xs flex items-center gap-1.5 dark:text-slate-400" onClick={() => setEditingRow(r)}>
-                            <Pencil size={14} /> {t('common.edit')}
+                        {/* The phone left out which invoice this cash pays. */}
+                        {r.invoice_id && <div className="text-xs mt-0.5 font-medium text-green-700 dark:text-green-400">{t('buktiKas.paysInvoice', { id: r.invoice_id })}</div>}
+                        <div className="flex items-center gap-1 mt-1 -ml-2">
+                          <button className="tap gap-1.5 px-2 rounded-lg text-sm text-slate-600 hover:text-navy-700 dark:text-slate-300" onClick={() => setEditingRow(r)} aria-label={t('qFinance.buktiKas.editLine', { name: r.item_description })}>
+                            <Pencil size={14} aria-hidden /> {t('common.edit')}
                           </button>
-                          <button className="text-slate-500 hover:text-red-500 text-xs flex items-center gap-1.5 dark:text-slate-400" onClick={() => setConfirmDeleteRow(r)}>
-                            <Trash2 size={14} /> {t('common.delete')}
+                          <button className="tap gap-1.5 px-2 rounded-lg text-sm text-slate-600 hover:text-red-600 dark:text-slate-300" onClick={() => setConfirmDeleteRow(r)} aria-label={t('qFinance.buktiKas.deleteLine', { name: r.item_description })}>
+                            <Trash2 size={14} aria-hidden /> {t('common.delete')}
                           </button>
                         </div>
                       </div>
                     ))}
+                    <button className="w-full min-h-[2.75rem] flex items-center gap-1.5 px-4 text-sm font-medium text-navy-600 dark:text-navy-300" onClick={() => setFormFor({ headerId: h.header_id })} aria-label={t('buktiKas.addLineTo', { id: h.header_id })}>
+                      <Plus size={14} aria-hidden /> {t('qFinance.buktiKas.addLine')}
+                    </button>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -109,7 +122,10 @@ export function BuktiKasPage() {
                         sit in the same place in every Bukti Kas down the page. */}
                     <table className="kma-table dock:table-fixed">
                       <colgroup><col /><col className="dock:w-[32%]" /><col className="dock:w-44" /><col className="dock:w-24" /></colgroup>
-                      <thead>
+                      {/* The columns line up from card to card (fixed widths), so
+                          their names show once, on the first card; the others
+                          keep them for screen readers only. */}
+                      <thead className={hi > 0 ? 'sr-only' : undefined}>
                         <tr><th>{t('buktiKas.description')}</th><th>{t('buktiKas.order')}</th><th className="!text-right">{t('buktiKas.amount')}</th><th /></tr>
                       </thead>
                       <tbody>
@@ -123,8 +139,8 @@ export function BuktiKasPage() {
                             <td className="text-right font-mono">{formatRp(r.price)}</td>
                             <td className="text-right">
                               <div className="flex items-center justify-end gap-1">
-                                <button className="btn-ghost btn-sm !px-2" onClick={() => setEditingRow(r)}><Pencil className="w-3.5 h-3.5" /></button>
-                                <button className="btn-ghost btn-sm !px-1.5 hover:!text-red-600" onClick={() => setConfirmDeleteRow(r)}><Trash2 className="w-3.5 h-3.5" /></button>
+                                <button className="btn-ghost btn-sm !px-2" onClick={() => setEditingRow(r)} title={t('common.edit')} aria-label={t('qFinance.buktiKas.editLine', { name: r.item_description })}><Pencil className="w-3.5 h-3.5" /></button>
+                                <button className="btn-ghost btn-sm !px-1.5 hover:!text-red-600" onClick={() => setConfirmDeleteRow(r)} title={t('common.delete')} aria-label={t('qFinance.buktiKas.deleteLine', { name: r.item_description })}><Trash2 className="w-3.5 h-3.5" /></button>
                               </div>
                             </td>
                           </tr>
@@ -214,7 +230,7 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label={t('buktiKas.number')} required>
               <input className={`field font-mono ${missing && !id.trim() ? '!border-red-400' : ''}`}
-                value={id} onChange={e => { setId(e.target.value.toUpperCase()); setIdTouched(true) }} />
+                maxLength={40} value={id} onChange={e => { setId(e.target.value.toUpperCase()); setIdTouched(true) }} />
             </FormField>
             <FormField label={t('common.date')} required>
               <input className={`field ${missing && !date ? '!border-red-400' : ''}`} type="date" value={date} onChange={e => changeDate(e.target.value)} />

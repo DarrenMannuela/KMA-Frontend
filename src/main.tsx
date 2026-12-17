@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ApiError } from '@/api'
 import './i18n/config'
 import './styles/globals.css'
 
@@ -27,7 +28,18 @@ window.addEventListener('vite:preloadError', (event) => {
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1 },
+    queries: {
+      staleTime: 30_000,
+      // One more try for a dropped connection or a server hiccup (5xx), but
+      // not for an answer that won't change: a 404 (a record deleted
+      // elsewhere) or a 401/403 showed its error a second later than it
+      // needed to, after asking again for nothing.
+      retry: (failures, error) => {
+        const status = error instanceof ApiError ? error.status : undefined
+        if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) return false
+        return failures < 1
+      },
+    },
   },
 })
 

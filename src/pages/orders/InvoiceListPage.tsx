@@ -106,14 +106,15 @@ export function InvoiceListPage() {
       onRetry={refetch}
       searchKeys={['id', 'kepada_yth', 'order_id']}
       filterBar={
-        <div className="flex gap-1 bg-slate-100 rounded-lg p-1 dark:bg-white/10">
+        <div role="group" aria-label={t('qOrders.invoiceFilter')} className="flex gap-1 bg-slate-100 rounded-lg p-1 dark:bg-white/10">
           {(['unpaid', 'paid', 'all'] as const).map(f => (
             <button
               key={f}
               type="button"
+              aria-pressed={statusFilter === f}
               onClick={() => setStatusFilter(f)}
               className={`tap justify-center min-w-[2.75rem] px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${
-                statusFilter === f ? 'bg-white shadow-sm text-navy-900 dark:bg-navy-900 dark:text-slate-50' : 'text-slate-500 hover:text-navy-700 dark:text-slate-400'
+                statusFilter === f ? 'bg-white shadow-sm text-navy-900 dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 hover:text-navy-700 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               {t(`invoiceList.filters.${f}`)}
@@ -138,6 +139,9 @@ export function InvoiceListPage() {
             )
           }},
         { header: t('dashboard.amountDue'), key: 'total', card: 'amount',
+          // A phone card shows what's due alone: "of total …" beside it took
+          // the client's name down to three lines. The ⋯ details keep it.
+          cardRender: r => <span className="font-mono">{formatRp(invoiceAmount(r, data))}</span>,
           render: r => {
             // The unfiltered list, not filteredData: a Pelunasan's sibling DP
             // invoice may be 'paid' and hidden under the Unpaid filter, but
@@ -148,7 +152,7 @@ export function InvoiceListPage() {
                 <span className="font-mono">{formatRp(due)}</span>
                 {/* The total only when it differs from what's due (a DP or
                     Pelunasan is part of it); a full invoice's would repeat it. */}
-                {due !== r.total && <div className="text-[10px] text-slate-400 dark:text-slate-500">{t('invoiceList.ofTotal', { amount: formatRp(r.total) })}</div>}
+                {due !== r.total && <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('invoiceList.ofTotal', { amount: formatRp(r.total) })}</div>}
               </div>
             )
           }},
@@ -169,6 +173,8 @@ export function InvoiceListPage() {
               onClick={() => toggleStatus(r)}
               disabled={update.isPending}
               title={r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}
+              // The badge is also the button: its name says what a click does.
+              aria-label={`${statusLabel(r)} · ${r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}`}
             >
               {statusLabel(r)}
             </button>

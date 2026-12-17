@@ -60,7 +60,9 @@ export function PeriodPicker({ value, onChange, modes = ['month', 'year', 'all',
          right once the search bar above forced this onto its own line on
          a phone; back to the original compact/auto-sized version from
          `sm:` up, where it sits inline next to other filter controls. */}
-      <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10" role="tablist" aria-label={t('finance.periodPicker.periodLabel')}>
+      {/* A single mode (Budgets: months only) has nothing to switch between:
+          its lone "Month" tab read as a control that did nothing. */}
+      {modes.length > 1 && <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10" role="tablist" aria-label={t('finance.periodPicker.periodLabel')}>
         {MODE_KEYS.filter(m => modes.includes(m.mode)).map(m => (
           <button
             key={m.mode}
@@ -72,7 +74,7 @@ export function PeriodPicker({ value, onChange, modes = ['month', 'year', 'all',
             {t(m.labelKey)}
           </button>
         ))}
-      </div>
+      </div>}
       {(value.mode === 'month' || value.mode === 'year') && (
         <div className="flex items-center justify-center w-full sm:w-auto sm:justify-start">
           <button onClick={() => step(-1)} className="w-11 h-11 dock:w-auto dock:h-auto dock:p-1.5 flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-500 dark:hover:bg-white/10 dark:text-slate-400" aria-label={t('finance.periodPicker.previous')}>

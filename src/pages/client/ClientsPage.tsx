@@ -75,18 +75,22 @@ export function ClientsPage() {
       rowHref={r => `/clients/${r.id}`}
       undoDeletes
       columns={[
-        { header: t('clientsArea.id'), key: 'id', card: 'hide' },
+        // No record-number column: it's the database's own counter, which
+        // means nothing to anyone and took the first column of the table.
         { header: t('clientsArea.clientName'), key: 'client_name', card: 'title', primary: true, edit: { type: 'text', uppercase: true },
           render: r => <span className="font-medium text-navy-900 dark:text-slate-100">{r.client_name}</span> },
         { header: t('clientsArea.address'), key: 'address', card: 'meta', edit: { type: 'text', uppercase: true, value: r => r.address ?? '' },
           render: r => <span className="text-slate-500 dark:text-slate-400">{r.address ?? '—'}</span> },
-        // An actions column; its key must differ from the ID column's.
-        { header: '', key: 'catalogue_link', card: 'hide', render: r => (
+        // The link to the client's page; its key must differ from the ID
+        // column's. Headed (an empty header is unnamed to a screen reader),
+        // so the link itself just says "View".
+        { header: t('clientsArea.cataloguePoc'), key: 'catalogue_link', card: 'hide', render: r => (
           <button
             onClick={(e) => { e.stopPropagation(); navigate(`/clients/${r.id}`) }}
-            className="tap inline-flex items-center gap-1 text-sm font-medium text-navy-600 hover:text-navy-800"
+            aria-label={`${t('common.view')} ${t('clientsArea.cataloguePoc')}: ${r.client_name}`}
+            className="tap inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-navy-600 hover:text-navy-800 dark:text-navy-200 dark:hover:text-white"
           >
-            {t('clientsArea.cataloguePoc')} <ArrowRight size={14} />
+            {t('common.view')} <ArrowRight size={14} aria-hidden />
           </button>
         )},
       ]}

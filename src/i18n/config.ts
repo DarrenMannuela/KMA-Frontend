@@ -49,4 +49,14 @@ i18n
     },
   })
 
+// The page says which language it's in (index.html starts as "en"), so a
+// screen reader reads Indonesian with an Indonesian voice instead of
+// spelling it out in English, and the browser hyphenates and translates
+// correctly.
+const setDocumentLang = (lng: string | undefined) => {
+  if (lng) document.documentElement.lang = lng.startsWith('id') ? 'id' : 'en'
+}
+setDocumentLang(i18n.resolvedLanguage)
+i18n.on('languageChanged', () => setDocumentLang(i18n.resolvedLanguage))
+
 export default i18n

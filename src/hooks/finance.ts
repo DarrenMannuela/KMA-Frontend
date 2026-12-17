@@ -64,6 +64,25 @@ function toBuktiKasRows(headers: BuktiKasHeader[], grouped: Record<string, Bukti
 /** A production line's total in rupiah (quantities can be fractional). */
 export const lineTotal = (row: { price: number; amount: number }) => Math.round(row.price * row.amount)
 
+// The joined rows, worked out once per fetched pair and shared: the top
+// bar's notifications and the page both list production and operations, and
+// each used to flatten every Kas Bon again on its own. Same input objects,
+// same rows (so memos further down see no change either); a refetch brings
+// new objects, and the old entry goes with them (WeakMap).
+const rowCache = new WeakMap<object, WeakMap<object, WeakMap<object, unknown[]>>>()
+const NO_ROWS: unknown[] = []
+function sharedRows<H, I, R>(
+  toRows: (h: H[], g: Record<string, I[]>) => R[], headers: H[], grouped: Record<string, I[]>,
+): R[] {
+  let byHeaders = rowCache.get(toRows)
+  if (!byHeaders) rowCache.set(toRows, byHeaders = new WeakMap())
+  let byItems = byHeaders.get(headers)
+  if (!byItems) byHeaders.set(headers, byItems = new WeakMap())
+  let rows = byItems.get(grouped) as R[] | undefined
+  if (!rows) byItems.set(grouped, rows = toRows(headers, grouped))
+  return rows
+}
+
 // Generic across any header+items pair, not just Kas Bon — Bukti Kas
 // reuses this with its own headersKey/fetchHeaders instead of a second
 // copy of the same loading/error/refetch plumbing.
@@ -75,7 +94,7 @@ function useRows<H extends { id: string }, R, I>(
   const headers = useQuery({ queryKey: headersKey, queryFn: fetchHeaders })
   const items = useQuery({ queryKey: itemsKey, queryFn: fetchItems })
   const data = useMemo(
-    () => (headers.data && items.data) ? toRows(headers.data, items.data) : [],
+    () => (headers.data && items.data) ? sharedRows(toRows, headers.data, items.data) : NO_ROWS as R[],
     [headers.data, items.data, toRows],
   )
   return {

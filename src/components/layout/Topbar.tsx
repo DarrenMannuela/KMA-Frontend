@@ -43,14 +43,18 @@ function titleKeyFor(pathname: string): string | null {
   return best ? TITLE_KEYS[best] : null
 }
 
+// Beside the bell from sm up; on a phone it's in the account menu instead,
+// so the page title has the room (it was cut to "Barang Pes…").
 function ThemeToggle() {
   const { theme, toggleTheme } = useTheme()
   const { t } = useTranslation()
+  const label = theme === 'dark' ? t('topbar.switchToLight') : t('topbar.switchToDark')
   return (
     <button
-      className="btn-ghost !px-2"
+      className="btn-ghost !px-2 hidden sm:inline-flex"
       onClick={toggleTheme}
-      title={theme === 'dark' ? t('topbar.switchToLight') : t('topbar.switchToDark')}
+      title={label}
+      aria-label={label}
     >
       {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
     </button>
@@ -65,12 +69,17 @@ const LIVE_ROUTES = new Set(['/suppliers', '/orders', '/items', '/invoice',
 // Routes still returning stub JSON
 const STUB_ROUTES = new Set()
 
+const MENU_ITEM = 'w-full flex items-center gap-2 px-3.5 py-2 min-h-[2.75rem] sm:min-h-0 text-sm text-left text-navy-700 hover:bg-slate-50 focus-visible:bg-slate-50 outline-none transition-colors dark:text-slate-200 dark:hover:bg-white/5 dark:focus-visible:bg-white/5'
+
 function AccountMenu() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const { i18n, t } = useTranslation()
+  const { theme, toggleTheme } = useTheme()
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const nextLang = i18n.resolvedLanguage?.startsWith('id') ? 'en' : 'id'
   const nextLangLabel = nextLang === 'id' ? t('common.languageIndonesian') : t('common.languageEnglish')
 
@@ -86,6 +95,25 @@ function AccountMenu() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  // A menu's keyboard: focus goes to the first item on opening, ↑ ↓ Home End
+  // move through them, Esc (or Tab away) closes and Esc returns to the button.
+  // (Visible ones only: the phone-only theme item is display:none from sm up.)
+  const items = () => [...(listRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])].filter(el => el.getClientRects().length > 0)
+  useEffect(() => {
+    if (open) listRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+  }, [open])
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    const list = items()
+    const i = list.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length]?.focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length]?.focus() }
+    else if (e.key === 'Home') { e.preventDefault(); list[0]?.focus() }
+    else if (e.key === 'End') { e.preventDefault(); list[list.length - 1]?.focus() }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); buttonRef.current?.focus() }
+    else if (e.key === 'Tab') setOpen(false)
+  }
+  const choose = (run: () => void) => () => { setOpen(false); run() }
+
   const initial = user?.email?.[0]?.toUpperCase() ?? 'A'
 
   async function handleLogout() {
@@ -97,71 +125,72 @@ function AccountMenu() {
   return (
     <div className="relative" ref={menuRef}>
       <button
+        ref={buttonRef}
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1 pl-1 pr-1.5 py-1 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors group"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? 'account-menu' : undefined}
+        title={user?.email ?? t('qShell.topbar.accountMenu')}
+        className="flex items-center gap-1 pl-1 pr-1.5 py-1 min-h-[2.75rem] sm:min-h-0 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors group"
       >
-        <div className="w-8 h-8 rounded-full bg-navy-900 flex items-center justify-center shrink-0 dark:bg-gold-500">
+        {/* Named by text inside it rather than an aria-label that the
+            visible initial isn't part of (axe: label-content-name-mismatch). */}
+        <span className="sr-only">{t('qShell.topbar.accountMenu')}</span>
+        <div aria-hidden className="w-8 h-8 rounded-full bg-navy-900 flex items-center justify-center shrink-0 dark:bg-gold-500">
           <span className="text-white text-xs font-semibold dark:text-navy-950">{initial}</span>
         </div>
-        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+8px)] w-52 bg-white rounded-xl border border-slate-100 shadow-card py-1.5 z-40 dark:bg-navy-900 dark:border-navy-800">
+        <div
+          id="account-menu"
+          ref={listRef}
+          role="menu"
+          aria-label={t('qShell.topbar.accountMenu')}
+          onKeyDown={onMenuKey}
+          className="absolute right-0 top-[calc(100%+8px)] w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-100 shadow-card py-1.5 z-40 dark:bg-navy-900 dark:border-navy-800"
+        >
           {user?.email && (
-            <div className="px-3.5 py-2 border-b border-slate-100 mb-1 dark:border-navy-800">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-navy-900 truncate dark:text-slate-100">
-                <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                {user.email}
+            <div className="px-3.5 py-2 border-b border-slate-100 mb-1 dark:border-navy-800" role="presentation">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-navy-900 min-w-0 dark:text-slate-100">
+                <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden />
+                <span className="truncate">{user.email}</span>
               </p>
             </div>
           )}
-          <button
-            onClick={() => {
-              i18n.changeLanguage(nextLang)
-              setOpen(false)
-            }}
-            className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-navy-700 hover:bg-slate-50 transition-colors dark:text-slate-200 dark:hover:bg-white/5"
-          >
-            <Languages className="w-4 h-4" />
-            {t('common.switchToLanguage', { language: nextLangLabel })}
+          <button role="menuitem" tabIndex={-1} onClick={choose(() => i18n.changeLanguage(nextLang))} className={MENU_ITEM}>
+            <Languages className="w-4 h-4 shrink-0" aria-hidden />
+            <span className="flex-1">{t('common.switchToLanguage', { language: nextLangLabel })}</span>
           </button>
-          <button
-            onClick={() => { setOpen(false); openShortcutsHelp() }}
-            className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-navy-700 hover:bg-slate-50 transition-colors dark:text-slate-200 dark:hover:bg-white/5"
-          >
-            <Keyboard className="w-4 h-4" />
-            <span className="flex-1 text-left">{t('shortcuts.title')}</span>
+          {/* On a phone the theme toggle lives here (see ThemeToggle). */}
+          <button role="menuitem" tabIndex={-1} onClick={choose(toggleTheme)} className={`${MENU_ITEM} sm:hidden`}>
+            {theme === 'dark' ? <Sun className="w-4 h-4 shrink-0" aria-hidden /> : <Moon className="w-4 h-4 shrink-0" aria-hidden />}
+            <span className="flex-1">{theme === 'dark' ? t('topbar.switchToLight') : t('topbar.switchToDark')}</span>
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={choose(openShortcutsHelp)} className={MENU_ITEM}>
+            <Keyboard className="w-4 h-4 shrink-0" aria-hidden />
+            <span className="flex-1">{t('shortcuts.title')}</span>
             <Kbd>?</Kbd>
           </button>
-          <div className="border-t border-slate-100 my-1 dark:border-navy-800" />
-          <button
-            onClick={() => {
-              setOpen(false)
-              navigate('/change-password')
-            }}
-            className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-navy-700 hover:bg-slate-50 transition-colors dark:text-slate-200 dark:hover:bg-white/5"
-          >
-            <KeyRound className="w-4 h-4" />
-            {t('topbar.changePassword')}
+          <div className="border-t border-slate-100 my-1 dark:border-navy-800" role="separator" />
+          <button role="menuitem" tabIndex={-1} onClick={choose(() => navigate('/change-password'))} className={MENU_ITEM}>
+            <KeyRound className="w-4 h-4 shrink-0" aria-hidden />
+            <span className="flex-1">{t('topbar.changePassword')}</span>
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={choose(() => navigate('/two-factor'))} className={MENU_ITEM}>
+            <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden />
+            <span className="flex-1">{t('topbar.twoFactor')}</span>
+            {user?.totp_enabled && <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" title={t('qShell.topbar.twoFactorOn')} aria-label={t('qShell.topbar.twoFactorOn')} />}
           </button>
           <button
-            onClick={() => {
-              setOpen(false)
-              navigate('/two-factor')
-            }}
-            className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-navy-700 hover:bg-slate-50 transition-colors dark:text-slate-200 dark:hover:bg-white/5"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            {t('topbar.twoFactor')}
-            {user?.totp_enabled && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-green-500" />}
-          </button>
-          <button
+            role="menuitem"
+            tabIndex={-1}
             onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors dark:text-red-400 dark:hover:bg-red-500/10"
+            className="w-full flex items-center gap-2 px-3.5 py-2 min-h-[2.75rem] sm:min-h-0 text-sm text-left text-red-600 hover:bg-red-50 focus-visible:bg-red-50 outline-none transition-colors dark:text-red-400 dark:hover:bg-red-500/10 dark:focus-visible:bg-red-500/10"
           >
-            <LogOut className="w-4 h-4" />
-            {t('topbar.logOut')}
+            <LogOut className="w-4 h-4 shrink-0" aria-hidden />
+            <span className="flex-1">{t('topbar.logOut')}</span>
           </button>
         </div>
       )}
@@ -200,19 +229,22 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
           {/* A full 44px tap target, not just the icon's own size — the one
               control that opens the entire nav on mobile is worth the extra
               padding so a slightly-off tap still lands. */}
-          <button onClick={onMenuClick} className="dock:hidden btn-ghost !p-3.5 shrink-0" title={t('topbar.openMenu')} aria-label={t('topbar.openMenu')}>
+          {/* aria-expanded is kept in step by the Sidebar (AppShell owns the
+              open state and only hands this button a callback). */}
+          <button onClick={onMenuClick} className="dock:hidden btn-ghost !p-3.5 shrink-0" title={t('topbar.openMenu')} aria-label={t('topbar.openMenu')} aria-controls="app-sidebar" aria-haspopup="dialog" data-drawer-button>
             <Menu className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="font-display font-semibold text-navy-900 text-base truncate dark:text-slate-50">{title}</h2>
-            <p className="text-slate-500 text-xs font-mono truncate dark:text-slate-400">
-              {/* Short on phones, where the full date was cut off. */}
-              <span className="sm:hidden">{format(new Date(), 'EEE, d MMM', { locale: dateLocale })}</span>
-              <span className="hidden sm:inline">{format(new Date(), 'EEEE, d MMMM yyyy', { locale: dateLocale })}</span>
+            {/* The page's one <h1>: every screen's name lives here. */}
+            <h1 className="font-display font-semibold text-navy-900 text-base truncate dark:text-slate-50">{title}</h1>
+            {/* Not on a phone held upright: there the title needs the room
+                (both were being cut off), and the phone shows the date. */}
+            <p className="hidden sm:block text-slate-500 text-xs font-mono truncate dark:text-slate-400">
+              {format(new Date(), 'EEEE, d MMMM yyyy', { locale: dateLocale })}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-3 shrink-0">
           {/* Only while something's wrong (offline, or still connecting): a
               working server isn't news. Below sm only the dot shows. */}
           {isUp !== true && <div role="status" className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
@@ -234,12 +266,15 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
             onClick={openJumpTo}
             aria-keyshortcuts="Control+K Meta+K"
             title={t('jumpTo.title')}
-            aria-label={t('jumpTo.title')}
             className="btn-ghost !px-2 min-w-[2.75rem] justify-center md:!px-3 md:w-56 md:justify-start md:gap-2 md:border md:border-slate-200 md:bg-slate-50 md:text-slate-500 md:hover:border-slate-300 dark:md:border-navy-700 dark:md:bg-navy-950/40 dark:md:text-slate-400"
           >
-            <Search className="w-4 h-4 shrink-0" />
-            <span className="hidden md:inline flex-1 text-left text-sm font-normal">{t('jumpTo.button')}</span>
-            <span className="hidden md:flex items-center gap-0.5"><Kbd>{MOD}</Kbd><Kbd>K</Kbd></span>
+            {/* Named by its own words, not an aria-label that differed from
+                them (axe: label-content-name-mismatch); on a phone, where
+                only the icon shows, by screen-reader-only text. The key hint
+                is left out of the name (aria-keyshortcuts says it). */}
+            <Search className="w-4 h-4 shrink-0" aria-hidden />
+            <span className="sr-only md:not-sr-only md:flex-1 md:text-left md:text-sm md:font-normal">{t('jumpTo.button')}</span>
+            <span className="hidden md:flex items-center gap-0.5" aria-hidden><Kbd>{MOD}</Kbd><Kbd>K</Kbd></span>
           </button>
 
           <NotificationBell />

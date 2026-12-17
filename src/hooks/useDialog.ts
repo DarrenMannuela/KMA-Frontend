@@ -26,16 +26,22 @@ export function useDialog(
     const token = {}
     stack.push(token)
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const panel = panelRef.current
+    const opened = panelRef.current
     // A field with autoFocus has already taken focus by now; leave it there.
-    if (panel && !panel.contains(document.activeElement)) {
-      (initialFocus?.current ?? panel).focus({ preventScroll: true })
+    if (opened && !opened.contains(document.activeElement)) {
+      (initialFocus?.current ?? opened).focus({ preventScroll: true })
     }
 
     const onKey = (e: KeyboardEvent) => {
+      // The panel as it is now, not as it was on open: a Modal turned from a
+      // centred dialog into a bottom sheet (a phone rotated, a window
+      // resized) renders a new panel element, and the old one is gone.
+      const panel = panelRef.current
       if (stack[stack.length - 1] !== token || !panel) return
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return
+        // An IME composing a word (Escape cancels the composition) or a
+        // field inside that handled it already.
+        if (e.defaultPrevented || e.isComposing) return
         e.preventDefault()
         onEscapeRef.current()
         return

@@ -152,7 +152,7 @@ export function PhotoColorPicker({ supplierId, colourLabel, onPick, onClose }: {
         {!src ? (
           <div className="flex flex-col items-center text-center gap-2 py-10 text-slate-500 dark:text-slate-400">
             <ImageOff size={28} className="opacity-50" aria-hidden />
-            <p className="text-sm">{t('photoColour.noPhotos')}</p>
+            <p className="text-sm">{t('qFinance.suppliers.noPhotos')}</p>
           </div>
         ) : loadError ? (
           <p className="text-sm text-red-600 py-6 text-center dark:text-red-400">{t('photoColour.loadError')}</p>

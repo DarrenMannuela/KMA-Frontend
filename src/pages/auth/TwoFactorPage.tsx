@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { authApi, AuthApiError } from '@/api/authApi'
 import { useAuth } from '@/contexts/AuthContext'
+import { useDialog } from '@/hooks/useDialog'
 
 // Groups a raw otpauth secret into 4-char chunks for the manual-entry
 // fallback — same thing most authenticator apps show when scanning isn't
@@ -122,13 +123,13 @@ export function TwoFactorPage() {
             </div>
             <button
               onClick={handleDownloadCodes}
-              className="w-full mt-4 flex items-center justify-center gap-2 py-2 rounded-lg border border-slate-200 text-sm text-navy-700 hover:bg-slate-50 transition-colors dark:border-navy-700 dark:text-slate-200 dark:hover:bg-white/5"
+              className="w-full mt-4 flex items-center justify-center gap-2 py-2.5 rounded-lg border border-slate-200 text-sm text-navy-700 hover:bg-slate-50 transition-colors dark:border-navy-700 dark:text-slate-200 dark:hover:bg-white/5"
             >
               <Download className="w-4 h-4" /> {t('auth.twoFactor.downloadAsText')}
             </button>
 
-            <label className="flex items-start gap-2 mt-5 text-sm text-slate-600 dark:text-slate-300">
-              <input type="checkbox" checked={savedConfirmed} onChange={e => setSavedConfirmed(e.target.checked)} className="mt-0.5" />
+            <label className="flex items-start gap-2.5 mt-5 py-1 text-sm text-slate-600 cursor-pointer dark:text-slate-300">
+              <input type="checkbox" checked={savedConfirmed} onChange={e => setSavedConfirmed(e.target.checked)} className="mt-0.5 w-4 h-4 shrink-0" />
               {t('auth.twoFactor.savedConfirm')}
             </label>
 
@@ -197,7 +198,7 @@ export function TwoFactorPage() {
 
           <button
             onClick={() => { setStep('status'); setError(null) }}
-            className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-navy-700 dark:text-slate-500 dark:hover:text-slate-200 transition-colors mt-6 mx-auto"
+            className="tap flex items-center gap-1.5 px-2 text-sm text-slate-500 hover:text-navy-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mt-4 mx-auto"
           >
             <ArrowLeft className="w-4 h-4" /> {t('auth.cancel')}
           </button>
@@ -236,7 +237,7 @@ export function TwoFactorPage() {
                              focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
                   placeholder="••••••••••••"
                 />
-                <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md text-slate-500 hover:text-navy-700 transition-colors dark:text-slate-400 dark:hover:text-slate-400" tabIndex={-1}>
+                <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md text-slate-500 hover:text-navy-700 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400 dark:text-slate-400 dark:hover:text-slate-200" aria-label={showPassword ? t('qShell.auth.hidePassword') : t('qShell.auth.showPassword')} aria-pressed={showPassword}>
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -254,7 +255,7 @@ export function TwoFactorPage() {
 
           <button
             onClick={() => { setStep('status'); setCurrentPassword(''); setError(null) }}
-            className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-navy-700 dark:text-slate-500 dark:hover:text-slate-200 transition-colors mt-6 mx-auto"
+            className="tap flex items-center gap-1.5 px-2 text-sm text-slate-500 hover:text-navy-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mt-4 mx-auto"
           >
             <ArrowLeft className="w-4 h-4" /> {t('auth.cancel')}
           </button>
@@ -269,7 +270,7 @@ export function TwoFactorPage() {
       <div className="w-full max-w-sm">
         <button
           onClick={() => navigate('/')}
-          className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-navy-700 dark:text-slate-500 dark:hover:text-slate-200 transition-colors mb-6"
+          className="tap flex items-center gap-1.5 -ml-2 px-2 text-sm text-slate-500 hover:text-navy-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mb-4"
         >
           <ArrowLeft className="w-4 h-4" /> {t('auth.back')}
         </button>
@@ -317,6 +318,9 @@ function DisableConfirm({ onConfirm, onCancel }: { onConfirm: (password: string)
   const { t } = useTranslation()
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const panelRef = useRef<HTMLFormElement>(null)
+  // Esc cancels, Tab stays inside, focus returns to Turn off afterwards.
+  useDialog(panelRef, onCancel)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -327,13 +331,15 @@ function DisableConfirm({ onConfirm, onCancel }: { onConfirm: (password: string)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/50 backdrop-blur-sm" onClick={e => e.target === e.currentTarget && onCancel()}>
-      <form onSubmit={handleSubmit} className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 flex flex-col gap-4 dark:bg-navy-900">
+      <form ref={panelRef} onSubmit={handleSubmit} role="dialog" aria-modal="true" aria-labelledby="disable-2fa-warning" tabIndex={-1} className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 flex flex-col gap-4 outline-none dark:bg-navy-900">
         <div className="flex gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5 dark:text-red-400" />
-          <p className="text-sm text-slate-700 dark:text-slate-300">{t('auth.twoFactor.disableWarning')}</p>
+          <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5 dark:text-red-400" aria-hidden />
+          <p id="disable-2fa-warning" className="text-sm text-slate-700 dark:text-slate-300">{t('auth.twoFactor.disableWarning')}</p>
         </div>
         <input
           type="password"
+          aria-label={t('auth.twoFactor.yourPassword')}
+          autoComplete="current-password"
           autoFocus
           required
           value={password}

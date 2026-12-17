@@ -113,7 +113,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
     discount:       existingInvoice?.discount       ?? 0,
     tanggal:        existingInvoice?.tanggal
                       ? new Date(existingInvoice.tanggal).toISOString().split('T')[0]
-                      : new Date().toISOString().split('T')[0],
+                      : todayISODate(),
     due_date:       existingInvoice?.due_date
                       ? new Date(existingInvoice.due_date).toISOString().split('T')[0]
                       : '',
@@ -343,7 +343,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FormField label={t('common.invoiceNo')} required>
           <div className="flex items-center gap-2">
-            <UppercaseField className="field font-mono" placeholder="076/KMA/26"
+            <UppercaseField className="field font-mono" placeholder="076/KMA/26" maxLength={40}
               value={form.id} onChange={setId} />
             {!existingInvoice && (
               <button
@@ -423,14 +423,14 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
         <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide dark:text-slate-500">{t('invoiceForm.clientDetails')}</p>
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">{t('invoiceForm.clientDetails')}</p>
           {client && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 text-xs font-medium text-navy-600 hover:text-navy-800"
+              className="tap inline-flex items-center gap-1 text-xs font-medium text-navy-600 hover:text-navy-800 dark:text-navy-200 dark:hover:text-white"
               onClick={() => navigate(`/clients/${client.id}`)}
             >
-              <Building2 size={12} /> {t('invoiceForm.viewRecord', { name: client.client_name })}
+              <Building2 size={12} aria-hidden /> {t('invoiceForm.viewRecord', { name: client.client_name })}
             </button>
           )}
         </div>
@@ -466,7 +466,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             {client?.address && client.address.toUpperCase() !== form.alamat && (
               <button
                 type="button"
-                className="text-xs text-navy-600 hover:underline mt-1"
+                className="tap text-left text-xs text-navy-600 hover:underline mt-1 dark:text-navy-200"
                 onClick={() => setForm(p => ({ ...p, alamat: client.address!.toUpperCase() }))}
               >
                 {t('invoiceForm.useClientAddress', { address: client.address.toUpperCase() })}
@@ -486,7 +486,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 dark:text-slate-500">{t('invoiceForm.productionInfo')}</p>
+        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 dark:text-slate-400">{t('invoiceForm.productionInfo')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Start Produksi">
             <UppercaseField className="field" value={form.start_produksi ?? ''}
@@ -500,7 +500,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 dark:text-slate-500">{t('invoiceForm.financials')}</p>
+        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 dark:text-slate-400">{t('invoiceForm.financials')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Total (Rp)">
             <input className="field font-mono" type="text" inputMode="numeric"
@@ -539,7 +539,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 dark:text-slate-500">{t('invoiceForm.dates')}</p>
+        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 dark:text-slate-400">{t('invoiceForm.dates')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <FormField label="Tanggal Invoice">
             <input className="field" type="date" value={form.tanggal} onChange={set('tanggal')} />
@@ -558,7 +558,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 dark:text-slate-500">
+        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 dark:text-slate-400">
           {t('invoiceForm.itemsOnInvoice', { count: items.length })}
         </p>
         {/* overflow-x-auto, not overflow-hidden: a long item name at phone
@@ -567,7 +567,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         <div className="rounded-lg border border-slate-100 overflow-x-auto text-xs dark:border-navy-800">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-navy-950">
-              <tr className="text-xs font-semibold text-slate-400 uppercase tracking-wider dark:text-slate-500">
+              <tr className="text-xs font-semibold text-slate-500 uppercase tracking-wider dark:text-slate-400">
                 <th className="text-left p-2">{t('orders.detail.item')}</th>
                 <th className="text-center p-2">{t('orders.detail.size')}</th>
                 <th className="text-right p-2">{t('orders.detail.qty')}</th>

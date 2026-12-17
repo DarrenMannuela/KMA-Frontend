@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -7,6 +8,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useDialog } from '@/hooks/useDialog'
 
 type RouteStatus = 'live' | 'stub'
 
@@ -96,9 +99,36 @@ interface SidebarProps {
   onToggleCollapsed: () => void
 }
 
+/** While the phone drawer is open it behaves as a dialog: focus moves in,
+ *  Tab stays inside, Esc closes it and focus goes back to the menu button
+ *  (and the app's single-key shortcuts pause, as over any dialog). */
+function DrawerKeys({ panelRef, initialFocus, onClose }: { panelRef: React.RefObject<HTMLElement>; initialFocus: React.RefObject<HTMLElement>; onClose: () => void }) {
+  useDialog(panelRef, onClose, initialFocus)
+  return null
+}
+
 export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: SidebarProps) {
   const { user } = useAuth()
   const { t } = useTranslation()
+  // A drawer (not docked: a phone, upright or sideways) rather than the
+  // permanent sidebar.
+  const isDrawer = useIsMobile()
+  const asideRef = useRef<HTMLElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const drawerOpen = isDrawer && open
+  // A closed drawer is only slid off screen, so its links were still in the
+  // Tab order (and read out) on a phone: inert takes them out until it opens.
+  const hidden = isDrawer && !open
+  // The menu button (Topbar) only gets a callback from AppShell, not the
+  // state, so its aria-expanded is kept in step from here.
+  useEffect(() => {
+    document.querySelectorAll('[data-drawer-button]').forEach(b => {
+      if (isDrawer) b.setAttribute('aria-expanded', String(open))
+      else b.removeAttribute('aria-expanded')
+    })
+  }, [open, isDrawer])
+  // Collapsed (an icon rail) only applies once docked.
+  const rail = collapsed && !isDrawer
 
   return (
     <>
@@ -114,8 +144,16 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: Sidebar
           aria-hidden="true"
         />
       )}
+      {drawerOpen && <DrawerKeys panelRef={asideRef} initialFocus={closeRef} onClose={onClose} />}
       <aside
-        className={`fixed top-0 left-0 h-screen w-[240px] bg-navy-950 sidebar-pattern flex flex-col z-50 dock:shadow-sidebar
+        id="app-sidebar"
+        ref={asideRef}
+        tabIndex={-1}
+        // Named only as the open drawer (a dialog); otherwise the <nav>
+        // inside carries the name, so there aren't two landmarks called "Menu".
+        {...(drawerOpen ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('qShell.sidebar.label') } : {})}
+        {...(hidden ? { inert: '' } : {})}
+        className={`fixed top-0 outline-none left-0 h-screen w-[240px] bg-navy-950 sidebar-pattern flex flex-col z-50 dock:shadow-sidebar
                     transition-[transform,width] duration-200 dock:translate-x-0 ${open ? 'translate-x-0 shadow-sidebar' : '-translate-x-full'} ${collapsed ? 'dock:w-[72px]' : 'dock:w-[240px]'}`}
       >
         {/* Logo */}
@@ -131,18 +169,20 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: Sidebar
               sidebar isn't dismissible, so this has nothing to do there. */}
           {/* Same reasoning as Topbar's menu button: a full 44px tap target
               for the control that closes the whole nav drawer. */}
-          <button onClick={onClose} className="dock:hidden p-3.5 -m-2 rounded-lg text-navy-400 hover:bg-white/5 hover:text-white transition-colors" title={t('shell.closeMenu')} aria-label={t('shell.closeMenu')}>
+          <button ref={closeRef} onClick={onClose} className="dock:hidden p-3.5 -m-2 rounded-lg text-navy-400 hover:bg-white/5 hover:text-white transition-colors" title={t('shell.closeMenu')} aria-label={t('shell.closeMenu')}>
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-0.5">
+        <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-0.5" aria-label={t('qShell.sidebar.label')}>
           {/* Dashboard first */}
           <NavItemLink item={STANDALONE[0]} onNavigate={onClose} collapsed={collapsed} />
 
-          {/* Orders, Delivery, Finance: one link each (see STANDALONE). */}
-          <div className="pt-2 space-y-0.5">
+          {/* Orders, Delivery, Finance: one link each (see STANDALONE). As an
+              icon rail the gap above them was too slight to read as a group,
+              so a rule separates them, like Users below. */}
+          <div className={`pt-2 space-y-0.5 ${rail ? 'mt-2 border-t border-navy-800' : ''}`}>
             {STANDALONE.slice(1).map(item => (
               <NavItemLink key={item.path} item={item} onNavigate={onClose} collapsed={collapsed} />
             ))}
@@ -165,11 +205,14 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: Sidebar
         <div className="hidden dock:block border-t border-navy-800 px-3 py-2">
           <button
             onClick={onToggleCollapsed}
+            aria-controls="app-sidebar"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-navy-300 hover:bg-white/5 hover:text-white transition-colors ${collapsed ? 'justify-center' : ''}`}
             title={collapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')}
           >
             {collapsed ? <ChevronsRight className="w-4 h-4 shrink-0" /> : <ChevronsLeft className="w-4 h-4 shrink-0" />}
-            <span className={collapsed ? 'hidden' : ''}>{t('shell.collapse')}</span>
+            <span className={collapsed ? 'hidden' : ''} aria-hidden>{t('shell.collapse')}</span>
           </button>
         </div>
 

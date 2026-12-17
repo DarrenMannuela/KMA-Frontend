@@ -1,0 +1,15 @@
+import i18n from '@/i18n/config'
+
+/** The backend's limits on an order item (see the KMA backend's helper.go),
+ *  checked here too so a slip shows under the field instead of after
+ *  saving. Under them every total stays exact in the browser. */
+export const MAX_QTY = 1_000_000
+export const MAX_UNIT_PRICE = 1_000_000_000
+
+/** Why an item's quantity and price can't be saved, or null. Worded like the
+ *  server's own message, translated the same way. */
+export function itemNumbersProblem(amount: number, price: number): string | null {
+  if (!(amount >= 1 && amount <= MAX_QTY)) return i18n.t('serverErrors.badQty')
+  if (!(price >= 0 && price <= MAX_UNIT_PRICE)) return i18n.t('serverErrors.badPrice')
+  return null
+}

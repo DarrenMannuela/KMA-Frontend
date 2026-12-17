@@ -39,18 +39,18 @@ export function MoveDialog({ rows, headers, saving, onApply, onClose }: {
       <div className="space-y-3">
         <label className="block">
           <span className="field-label">{t('ledger.toKasBon')}</span>
-          <input autoFocus className="field font-mono" list="move-kasbon" value={id} placeholder={suggestNextKasBonId(headers)}
+          <input autoFocus className="field font-mono" list="move-kasbon" maxLength={40} value={id} placeholder={suggestNextKasBonId(headers)}
             onChange={e => setId(e.target.value.toUpperCase())} onKeyDown={e => e.key === 'Enter' && apply()} />
           <datalist id="move-kasbon">{headers.slice(-300).reverse().map(h => <option key={h.id} value={h.id}>{h.description}</option>)}</datalist>
         </label>
         {id.trim() && !target && (
           <div className="rounded-lg bg-amber-50 p-3 space-y-2 dark:bg-amber-500/10">
             <p className="text-xs text-amber-700 dark:text-amber-400">{t('ledger.isNewWillBeCreated', { id: id.trim() })}</p>
-            <input type="date" className="field" value={date} onChange={e => setDate(e.target.value)} />
-            <input className="field" placeholder={t('ledger.columns.description')} value={description} onChange={e => setDescription(e.target.value.toUpperCase())} />
+            <input type="date" className="field" aria-label={t('common.date')} value={date} onChange={e => setDate(e.target.value)} />
+            <input className="field" aria-label={t('ledger.columns.description')} placeholder={t('ledger.columns.description')} value={description} onChange={e => setDescription(e.target.value.toUpperCase())} />
           </div>
         )}
-        <button className="text-xs text-navy-600 hover:underline dark:text-navy-300" onClick={() => setId(suggestNextKasBonId(headers))}>
+        <button className="tap text-xs text-navy-600 hover:underline dark:text-navy-300" onClick={() => setId(suggestNextKasBonId(headers))}>
           {t('ledger.useNextNumber')}
         </button>
         <div className="flex justify-end gap-2">
@@ -94,18 +94,19 @@ export function SetFieldDialog({ rows, field, suppliers, orders, categories, sav
     <Modal title={t(titleKey, { count: rows.length })} onClose={onClose} size="sm">
       <div className="space-y-3">
         {field === 'supplier_id' ? (
-          <select autoFocus className="field" value={value} onChange={e => setValue(e.target.value)}>
+          <select autoFocus className="field" aria-label={t('ledger.columns.supplier')} value={value} onChange={e => setValue(e.target.value)}>
             <option value="">{t('ledger.supplierPlaceholder')}</option>
             {suppliers.map(s => <option key={s.id} value={s.id}>{supplierWithCategory(s)}</option>)}
           </select>
         ) : (
           <>
             <input autoFocus className="field font-mono" list="set-field-options" value={value}
+              aria-label={field === 'order_id' ? t('ledger.columns.order') : t('ledger.columns.category')}
               placeholder={field === 'order_id' ? t('ledger.orderIdPlaceholder') : t('ledger.categoryPlaceholder')}
               onChange={e => { setValue(e.target.value.toUpperCase()); setError('') }} onKeyDown={e => e.key === 'Enter' && apply()} />
             <datalist id="set-field-options">
               {field === 'order_id'
-                ? orders.slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)
+                ? orders.filter(o => !o.cancelled_at).slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)
                 : categories.map(c => <option key={c} value={c} />)}
             </datalist>
           </>
@@ -251,7 +252,7 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
                   {catMatch.widthCm != null && catMatch.rollYards != null && <> {t('ledger.rollInfo', { width: catMatch.widthCm, yards: catMatch.rollYards })}</>}
                 </p>
                 {catColors.length === 0 ? (
-                  <p className="mt-1 text-[11px] text-slate-400 italic dark:text-navy-600">{t('ledger.noColourList')}</p>
+                  <p className="mt-1 text-[11px] text-slate-500 italic dark:text-slate-400">{t('ledger.noColourList')}</p>
                 ) : (
                   <MaterialColorPicker
                     material={catMatch}
@@ -269,7 +270,7 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
                   {[...new Set([...SI_UNITS, v.unit])].map(u => <option key={u}>{u}</option>)}
                 </select>
               </label>
-              <label><span className="field-label">{t('ledger.columns.price')}</span><input className="field" inputMode="numeric" value={v.price} onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} /></label>
+              <label><span className="field-label">{t('ledger.columns.price')}</span><input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} /></label>
             </div>
           </>
         ) : (
@@ -279,12 +280,12 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
               <datalist id="line-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
             </label>
             <label className="block"><span className="field-label">{t('ledger.columns.item')}</span><input className="field" value={v.name} onChange={e => set({ name: e.target.value.toUpperCase() })} /></label>
-            <label className="block"><span className="field-label">{t('ledger.columns.price')}</span><input className="field" inputMode="numeric" value={v.price} onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} /></label>
+            <label className="block"><span className="field-label">{t('ledger.columns.price')}</span><input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} /></label>
           </>
         )}
         <label className="block"><span className="field-label">{t('ledger.orderOptional')}</span>
           <input className="field font-mono" list="line-orders" value={v.order_id} onChange={e => set({ order_id: e.target.value.toUpperCase() })} />
-          <datalist id="line-orders">{orders.slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)}</datalist>
+          <datalist id="line-orders">{orders.filter(o => !o.cancelled_at).slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)}</datalist>
         </label>
         <p className="text-sm text-slate-500 dark:text-slate-400">{t('ledger.columns.total')} <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{formatRp(total)}</span></p>
         {error && <p className="text-xs text-red-500 dark:text-red-400">{error}</p>}

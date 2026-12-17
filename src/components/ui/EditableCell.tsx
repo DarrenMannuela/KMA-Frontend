@@ -255,12 +255,12 @@ export function EditableCell({
     >
       {isEmpty
         ? placeholder != null
-          ? <span className="text-slate-400 italic whitespace-nowrap dark:text-slate-500">{placeholder}</span>
+          ? <span className="text-slate-500 italic whitespace-nowrap dark:text-slate-400">{placeholder}</span>
           // No placeholder of its own: a faint dash at rest (a column of
           // "click to fill" read as clutter), the hint on hover or focus.
           : <>
               <span aria-hidden className="text-slate-300 group-hover/cell:hidden group-focus/cell:hidden dark:text-navy-600">—</span>
-              <span className="hidden group-hover/cell:inline group-focus/cell:inline text-slate-400 italic whitespace-nowrap dark:text-slate-500">{t('cells.clickToFill')}</span>
+              <span className="hidden group-hover/cell:inline group-focus/cell:inline text-slate-500 italic whitespace-nowrap dark:text-slate-400">{t('cells.clickToFill')}</span>
             </>
         : (format ? format(initialValue) : initialValue)}
     </div>

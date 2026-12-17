@@ -1,0 +1,32 @@
+{
+  "qShell": {
+    "topbar": {
+      "accountMenu": "Account menu",
+      "twoFactorOn": "On"
+    },
+    "sidebar": {
+      "label": "Main menu"
+    },
+    "dashboard": {
+      "noneYet": "None yet this month · {{month}}: {{before}}",
+      "earlyMonth": "Month just started · {{month}} 1–{{day}}: {{before}}",
+      "moreThan": "{{arrow}} {{count}} more than {{month}}",
+      "fewerThan": "{{arrow}} {{count}} fewer than {{month}}",
+      "noneYetShort": "None yet · {{month}}: {{before}}"
+    },
+    "delivery": {
+      "type": "Type",
+      "idPlaceholder": "e.g. {{id}}",
+      "partialDocs": "Only added {{added}} of {{total}} documents to {{id}} — add the rest from its page.",
+      "actions": "Actions"
+    },
+    "users": {
+      "you": "you",
+      "actions": "Actions"
+    },
+    "auth": {
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
+    }
+  }
+}

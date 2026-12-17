@@ -182,6 +182,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
             <input
               className={`field font-mono ${showErrors && !id.trim() ? 'border-red-300' : ''}`}
               value={id}
+              maxLength={40}
               disabled={!!existing}
               onChange={e => { setId(e.target.value.toUpperCase()); setIdTouched(true) }}
               list="kasbon-ids"
@@ -205,7 +206,9 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
         </div>
 
         <div className="rounded-xl border border-slate-100 overflow-hidden dark:border-navy-800">
-          <div className="hidden md:grid grid-cols-[1.5rem_minmax(0,1.3fr)_minmax(0,1.6fr)_4.5rem_5.5rem_7rem_7rem_minmax(0,1fr)_2rem] gap-2 px-3 py-2 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-navy-950 dark:text-slate-400">
+          {/* The table layout from `dock` up: on a phone held sideways (md wide,
+              but short) nine columns squeezed every field to a few letters. */}
+          <div className="hidden dock:grid grid-cols-[1.5rem_minmax(0,1.3fr)_minmax(0,1.6fr)_4.5rem_5.5rem_7rem_7rem_minmax(0,1fr)_2rem] gap-2 px-3 py-2 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-navy-950 dark:text-slate-400">
             <span />
             <span>{t('kasBon.supplierCategory')}</span>
             <span>{t('kasBon.bahanItem')}</span>
@@ -216,7 +219,9 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
             <span>{t('ledger.columns.order')}</span>
             <span />
           </div>
-          <div className="divide-y divide-slate-100 max-h-[45vh] overflow-y-auto dark:divide-navy-800">
+          {/* Own scroll on a computer; on a phone the sheet itself scrolls (45vh
+              of a sideways phone was room for about one line). */}
+          <div className="divide-y divide-slate-100 dock:max-h-[45vh] dock:overflow-y-auto dark:divide-navy-800">
             {lines.map((l, i) => {
               const problem = showErrors && !isBlank(l) ? draftProblem(l, supplierIds) : null
               const keys = { onKeyDown: (e: React.KeyboardEvent) => onLineKey(e, i), onPaste: (e: React.ClipboardEvent) => onLinePaste(e, i) }
@@ -231,14 +236,24 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
               const design = lineDesigns.length ? designFromText(lineDesigns, l.supplier_id, l.name) : undefined
               return (
                 <div key={l.key} className={`px-3 py-2 ${problem ? 'bg-red-50/50 dark:bg-red-500/10' : ''}`}>
-                  <div className="grid grid-cols-2 md:grid-cols-[1.5rem_minmax(0,1.3fr)_minmax(0,1.6fr)_4.5rem_5.5rem_7rem_7rem_minmax(0,1fr)_2rem] gap-2 items-center">
-                    <span className="hidden md:flex text-slate-300 dark:text-navy-700" title={prod ? t('kasBon.productionLine') : t('kasBon.operationCost')}>
+                  {/* Phones: each line is a block of unlabelled fields, so it gets a
+                      heading saying which line and what kind, with its delete. */}
+                  <div className="dock:hidden flex items-center gap-1.5 -mt-0.5 mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {prod ? <Factory size={13} aria-hidden /> : <Wrench size={13} aria-hidden />}
+                    <span>{t('qFinance.ledger.lineN', { n: i + 1 })} · {prod ? 'Bahan' : t('common.operations')}</span>
+                    <button type="button" onClick={() => removeLine(l.key)} className="ml-auto w-11 h-11 -my-2 -mr-2 flex items-center justify-center rounded-md text-slate-500 hover:text-red-500 dark:text-slate-400" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 dock:grid-cols-[1.5rem_minmax(0,1.3fr)_minmax(0,1.6fr)_4.5rem_5.5rem_7rem_7rem_minmax(0,1fr)_2rem] gap-2 items-center">
+                    <span className="hidden dock:flex text-slate-400 dark:text-slate-500" title={prod ? t('kasBon.productionLine') : t('kasBon.operationCost')}>
                       {prod ? <Factory size={14} /> : <Wrench size={14} />}
                     </span>
                     {prod ? (
                       <select
                         data-line-first
-                        className="field col-span-2 md:col-span-1 !py-1.5"
+                        className="field col-span-2 dock:col-span-1 !py-1.5"
+                        aria-label={t('ledger.columns.supplier')}
                         value={l.supplier_id || ''}
                         onChange={e => setLine(l.key, { supplier_id: Number(e.target.value) })}
                         {...keys}
@@ -249,7 +264,8 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                     ) : (
                       <input
                         data-line-first
-                        className="field col-span-2 md:col-span-1 !py-1.5"
+                        className="field col-span-2 dock:col-span-1 !py-1.5"
+                        aria-label={t('ledger.columns.category')}
                         placeholder={t('kasBon.categoryPlaceholder')}
                         list={categoryListId}
                         value={l.category}
@@ -258,7 +274,8 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                       />
                     )}
                     <input
-                      className="field col-span-2 md:col-span-1 !py-1.5"
+                      className="field col-span-2 dock:col-span-1 !py-1.5"
+                      aria-label={prod ? t('ledger.columns.bahan') : t('ledger.columns.item')}
                       placeholder={catalogue ? t('kasBon.namePlaceholderCatalogue') : prod ? t('kasBon.namePlaceholderProduction') : t('kasBon.namePlaceholderOperation')}
                       value={l.name}
                       list={catalogue ? `material-catalogue-${catalogue.id}` : lineDesigns.length ? `designs-${l.supplier_id}` : undefined}
@@ -294,19 +311,20 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                         </select>
                       </>
                     ) : (
-                      <span className="hidden md:block md:col-span-2" />
+                      <span className="hidden dock:block dock:col-span-2" />
                     )}
                     <input
                       className="field !py-1.5 text-right font-mono"
                       inputMode="numeric"
+                      aria-label={t('ledger.columns.price')}
                       placeholder={t('ledger.columns.price')}
                       value={l.price ? Number(l.price).toLocaleString('id-ID') : ''}
                       onChange={e => setLine(l.key, { price: e.target.value.replace(/\D/g, '') })}
                       {...keys}
                     />
-                    <span className="text-right font-mono text-sm text-slate-700 tabular-nums dark:text-slate-300">{formatRp(draftTotal(l))}</span>
+                    <span className="text-right font-mono text-sm text-slate-700 tabular-nums dark:text-slate-300" aria-label={t('ledger.columns.total')}>{formatRp(draftTotal(l))}</span>
                     <input
-                      className="field !py-1.5 font-mono text-xs"
+                      className="field col-span-2 dock:col-span-1 !py-1.5 font-mono text-xs"
                       placeholder={t('ledger.columns.order')}
                       aria-label={t('ledger.orderOptional')}
                       list={orderListId}
@@ -314,7 +332,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                       onChange={e => setLine(l.key, { order_id: e.target.value.toUpperCase() })}
                       {...keys}
                     />
-                    <button type="button" onClick={() => removeLine(l.key)} className="justify-self-end p-2 -m-1 rounded-md text-slate-400 hover:text-red-500 dark:text-slate-500" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
+                    <button type="button" onClick={() => removeLine(l.key)} className="hidden dock:block justify-self-end p-2 -m-1 rounded-md text-slate-400 hover:text-red-500 dark:text-slate-500" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
                       <Trash2 size={14} />
                     </button>
                   </div>
@@ -349,7 +367,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                         // Series") — say so, rather than silently showing
                         // nothing where the picker usually sits, which
                         // reads as broken instead of "no data yet".
-                        <p className="mt-1 text-[11px] text-slate-400 italic dark:text-navy-600">{t('ledger.noColourList')}</p>
+                        <p className="mt-1 text-[11px] text-slate-500 italic dark:text-slate-400">{t('ledger.noColourList')}</p>
                       )}
                     </>
                   )}
@@ -401,7 +419,8 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
           </datalist>
         ))}
 
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        {/* Keyboard tips: nothing to act on from a phone. */}
+        <p className="hidden dock:block text-xs text-slate-500 dark:text-slate-400">
           {t('kasBon.hint')}
         </p>
         {showErrors && !filled.length && <p className="text-sm text-red-500 dark:text-red-400">{t('kasBon.addAtLeastOne')}</p>}

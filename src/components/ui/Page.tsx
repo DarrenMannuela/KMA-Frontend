@@ -3,21 +3,23 @@ import type { LucideIcon } from 'lucide-react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-/** The top of every page: icon, title, a line under it, and the page's actions. */
-export function PageHeader({ icon: Icon, title, subtitle, actions }: {
-  icon: LucideIcon
+/** The top of a page: the line saying what's on it, and the page's actions.
+ *  The top bar and the section tab already name the page, so the title is
+ *  for screen readers only (as on the list pages), and the decorative icon
+ *  tile is gone: the same name three times over, with a navy badge, was
+ *  the busiest part of these pages. `icon` is still accepted, unused. */
+export function PageHeader({ title, subtitle, actions }: {
+  icon?: LucideIcon
   title: string
   subtitle?: ReactNode
   actions?: ReactNode
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3 mb-5 fade-up">
-      <div className="w-9 h-9 rounded-xl bg-navy-900 flex items-center justify-center shrink-0">
-        <Icon className="w-4 h-4 text-gold-400" />
-      </div>
-      <div className="min-w-0">
-        <h2 className="font-display font-semibold text-navy-900 leading-tight dark:text-slate-50">{title}</h2>
-        {subtitle && <p className="text-slate-500 text-xs truncate dark:text-slate-400">{subtitle}</p>}
+      <h2 className="sr-only">{title}</h2>
+      {/* Takes the rest of the row and wraps, so nothing is cut off. */}
+      <div className="flex-1 basis-48 min-w-0">
+        {subtitle && <p className="text-slate-500 text-sm dark:text-slate-400">{subtitle}</p>}
       </div>
       {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -51,8 +53,8 @@ export function Card({ id, title, icon: Icon, actions, children, className = '',
 export function LoadingState({ label }: { label?: string }) {
   const { t } = useTranslation()
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500 dark:text-slate-400">
-      <Loader2 className="w-5 h-5 text-navy-400 animate-spin" /> {label ?? t('common.loading')}
+    <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500 dark:text-slate-400">
+      <Loader2 className="w-5 h-5 text-navy-400 animate-spin" aria-hidden /> {label ?? t('common.loading')}
     </div>
   )
 }
@@ -61,8 +63,8 @@ export function LoadingState({ label }: { label?: string }) {
 export function ErrorState({ what, onRetry }: { what: string; onRetry?: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <AlertTriangle className="w-9 h-9 mb-3 text-red-300" />
+    <div role="alert" className="flex flex-col items-center justify-center py-16 text-center">
+      <AlertTriangle className="w-9 h-9 mb-3 text-red-300 dark:text-red-400/70" aria-hidden />
       <p className="font-medium text-slate-600 text-sm dark:text-slate-300">{t('common.couldntLoad', { what })}</p>
       <p className="text-xs text-slate-500 mt-1 mb-4 dark:text-slate-400">{t('common.checkConnection')}</p>
       {onRetry && <button className="btn-secondary btn-sm" onClick={onRetry}>{t('common.retry')}</button>}

@@ -9,10 +9,15 @@ import { ConfirmDialog } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { PageHeader, LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useAuth } from '@/contexts/AuthContext'
 
 export function UsersPage() {
   const isMobile = useIsMobile()
   const { t } = useTranslation()
+  const { user: me } = useAuth()
+  // Your own account: marked, and without Deactivate / Delete, which would
+  // lock you out of the page you're on.
+  const isMe = (u: AdminUser) => !!me && (me.id === u.id || me.email === u.email)
   const [users, setUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
   // A failed fetch shows an error, not an empty list.
@@ -122,7 +127,10 @@ export function UsersPage() {
           <div className="divide-y divide-slate-50 dark:divide-navy-800/60">
             {users.map(u => (
               <div key={u.id} className="p-4">
-                <div className="font-medium text-navy-900 dark:text-slate-100">{u.name}</div>
+                <div className="font-medium text-navy-900 dark:text-slate-100">
+                  {u.name}
+                  {isMe(u) && <span className="ml-2 align-middle badge bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200">{t('qShell.users.you')}</span>}
+                </div>
                 <div className="text-sm text-slate-500 break-all dark:text-slate-400">{u.email}</div>
                 <div className="flex items-center gap-2 mt-2">
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -130,58 +138,64 @@ export function UsersPage() {
                   }`}>
                     {t(`usersAdmin.roles.${u.role}`, { defaultValue: u.role })}
                   </span>
-                  <span className={`flex items-center gap-1.5 text-xs font-medium ${u.active ? 'text-green-700 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                  <span className={`flex items-center gap-1.5 text-xs font-medium ${u.active ? 'text-green-700 dark:text-green-400' : 'text-slate-500 dark:text-slate-400'}`}>
                     <Circle className={`w-2 h-2 ${u.active ? 'fill-green-400 text-green-400' : 'fill-slate-300 text-slate-300 dark:text-navy-700'}`} />
                     {u.active ? t('usersAdmin.active') : t('usersAdmin.deactivated')}
                   </span>
                 </div>
-                <div className="flex items-center gap-4 mt-3">
-                  {u.active ? (
+                {!isMe(u) && (
+                  // 44px tall: these were bare 12px words on a phone.
+                  <div className="flex items-center gap-2 mt-1 -ml-2">
+                    {u.active ? (
+                      <button
+                        onClick={() => setConfirmDeactivate(u)}
+                        disabled={pendingId === u.id}
+                        className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-red-600 active:bg-red-50 dark:text-red-400 dark:active:bg-red-500/10 disabled:opacity-50"
+                      >
+                        <UserX className="w-4 h-4" aria-hidden />
+                        {t('usersAdmin.deactivate')}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleReactivate(u)}
+                        disabled={pendingId === u.id}
+                        className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-green-700 active:bg-green-50 dark:text-green-400 dark:active:bg-green-500/10 disabled:opacity-50"
+                      >
+                        <UserCheck className="w-4 h-4" aria-hidden />
+                        {t('usersAdmin.reactivate')}
+                      </button>
+                    )}
                     <button
-                      onClick={() => setConfirmDeactivate(u)}
+                      onClick={() => setConfirmDelete(u)}
                       disabled={pendingId === u.id}
-                      className="flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 disabled:opacity-50"
+                      className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-slate-500 active:bg-red-50 active:text-red-700 dark:text-slate-400 dark:active:bg-red-500/10 disabled:opacity-50"
                     >
-                      <UserX className="w-3.5 h-3.5" />
-                      {t('usersAdmin.deactivate')}
+                      <Trash2 className="w-4 h-4" aria-hidden />
+                      {t('common.delete')}
                     </button>
-                  ) : (
-                    <button
-                      onClick={() => handleReactivate(u)}
-                      disabled={pendingId === u.id}
-                      className="flex items-center gap-1.5 text-xs font-medium text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300 disabled:opacity-50"
-                    >
-                      <UserCheck className="w-3.5 h-3.5" />
-                      {t('usersAdmin.reactivate')}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setConfirmDelete(u)}
-                    disabled={pendingId === u.id}
-                    className="flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-red-700 dark:text-slate-500 dark:hover:text-red-400 disabled:opacity-50"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    {t('common.delete')}
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-widest text-slate-400 dark:border-navy-800 dark:text-slate-500">
+              <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-widest text-slate-500 dark:border-navy-800 dark:text-slate-400">
                 <th className="px-5 py-3">{t('usersAdmin.name')}</th>
                 <th className="px-5 py-3">{t('usersAdmin.email')}</th>
                 <th className="px-5 py-3">{t('usersAdmin.role')}</th>
                 <th className="px-5 py-3">{t('common.status')}</th>
-                <th className="px-5 py-3" />
+                <th className="px-5 py-3"><span className="sr-only">{t('qShell.users.actions')}</span></th>
               </tr>
             </thead>
             <tbody>
               {users.map(u => (
                 <tr key={u.id} className="group border-b border-slate-50 last:border-0 hover:bg-slate-50/60 dark:border-navy-800/60 dark:hover:bg-white/5">
-                  <td className="px-5 py-3 font-medium text-navy-900 dark:text-slate-100">{u.name}</td>
+                  <td className="px-5 py-3 font-medium text-navy-900 dark:text-slate-100">
+                    {u.name}
+                    {isMe(u) && <span className="ml-2 badge bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200">{t('qShell.users.you')}</span>}
+                  </td>
                   <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{u.email}</td>
                   <td className="px-5 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -191,13 +205,13 @@ export function UsersPage() {
                     </span>
                   </td>
                   <td className="px-5 py-3">
-                    <span className={`flex items-center gap-1.5 text-xs font-medium ${u.active ? 'text-green-700 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                    <span className={`flex items-center gap-1.5 text-xs font-medium ${u.active ? 'text-green-700 dark:text-green-400' : 'text-slate-500 dark:text-slate-400'}`}>
                       <Circle className={`w-2 h-2 ${u.active ? 'fill-green-400 text-green-400' : 'fill-slate-300 text-slate-300 dark:text-navy-700'}`} />
                       {u.active ? t('usersAdmin.active') : t('usersAdmin.deactivated')}
                     </span>
                   </td>
                   <td className="px-5 py-3 text-right">
-                    <div className="flex items-center justify-end gap-3 can-hover:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                    {!isMe(u) && <div className="flex items-center justify-end gap-3 can-hover:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                       {u.active ? (
                         <button
                           onClick={() => setConfirmDeactivate(u)}
@@ -221,12 +235,12 @@ export function UsersPage() {
                         onClick={() => setConfirmDelete(u)}
                         disabled={pendingId === u.id}
                         title={t('usersAdmin.permanentlyDeleteTitle', { name: u.name })}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-red-700 dark:text-slate-500 dark:hover:text-red-400 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-red-700 dark:text-slate-400 dark:hover:text-red-400 disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         {t('common.delete')}
                       </button>
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               ))}
@@ -284,27 +298,31 @@ function AddUserForm({ onCreated }: { onCreated: (u: AdminUser) => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* Labels tied to their fields, in the app's own field style. */}
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-widest text-slate-400 mb-1.5 dark:text-slate-500">{t('usersAdmin.name')}</label>
+        <label htmlFor="new-user-name" className="field-label">{t('usersAdmin.name')}</label>
         <input
+          id="new-user-name" autoComplete="off"
           required value={name} onChange={e => setName(e.target.value)}
-          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 dark:border-navy-700 dark:text-slate-100"
+          className="field"
           placeholder={t('usersAdmin.fullNamePlaceholder')}
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-widest text-slate-400 mb-1.5 dark:text-slate-500">{t('usersAdmin.email')}</label>
+        <label htmlFor="new-user-email" className="field-label">{t('usersAdmin.email')}</label>
         <input
+          id="new-user-email" autoComplete="off"
           required type="email" value={email} onChange={e => setEmail(e.target.value)}
-          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 dark:border-navy-700 dark:text-slate-100"
+          className="field"
           placeholder={t('usersAdmin.emailPlaceholder')}
         />
       </div>
       <div className="col-span-1 sm:col-span-2">
-        <label className="block text-xs font-semibold uppercase tracking-widest text-slate-400 mb-1.5 dark:text-slate-500">{t('usersAdmin.role')}</label>
+        <label htmlFor="new-user-role" className="field-label">{t('usersAdmin.role')}</label>
         <select
+          id="new-user-role"
           value={role} onChange={e => setRole(e.target.value as 'admin' | 'staff')}
-          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 dark:border-navy-700 dark:text-slate-100"
+          className="field"
         >
           <option value="staff">{t('usersAdmin.roleOptions.staff')}</option>
           <option value="admin">{t('usersAdmin.roleOptions.admin')}</option>
@@ -312,11 +330,11 @@ function AddUserForm({ onCreated }: { onCreated: (u: AdminUser) => void }) {
       </div>
 
       {/* No password here: the new user gets an email link to set their own. */}
-      <p className="col-span-1 sm:col-span-2 text-xs text-slate-400 -mt-2 dark:text-slate-500">
+      <p className="col-span-1 sm:col-span-2 text-xs text-slate-500 -mt-2 dark:text-slate-400">
         {t('usersAdmin.inviteHint')}
       </p>
 
-      {error && <p className="col-span-1 sm:col-span-2 text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="col-span-1 sm:col-span-2 text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400">{error}</p>}
 
       <button
         type="submit"

@@ -373,13 +373,26 @@ export function DashboardPage() {
   const lastMonthShort = format(lastMonth, 'MMM', { locale: dateLocale })
   const sameDaysTitle = t('dashboardKpi.sameDays', { month: format(lastMonth, 'MMMM', { locale: dateLocale }) })
   // Rising is good news for orders, bad news for costs: the colour follows that.
-  const delta = (nowAmt: number, before: number, risingIs: 'good' | 'bad', text = 'dashboardKpi.vsMonth', title = sameDaysTitle): Delta => {
+  // Small numbers read as noise as percentages ("▼ 100% vs Nov" on the 1st,
+  // "▲ 300%" for 1 order against 0.25…), so:
+  // - nothing yet this month: says so, with last month's figure, in grey
+  //   (a cost not entered yet isn't good news, an order not taken yet not bad);
+  // - counts (orders, deliveries): the difference itself, "▲ 2 more than Nov";
+  // - the month's first three days: too early to compare, last month's figure.
+  const delta = (nowAmt: number, before: number, risingIs: 'good' | 'bad', opts: { text?: string; title?: string; count?: boolean; fmt?: (n: number) => string; sameDays?: boolean; short?: boolean } = {}): Delta => {
+    const { text = 'dashboardKpi.vsMonth', title = sameDaysTitle, count = false, fmt = String, sameDays = true, short = false } = opts
     if (!before) return { text: t('dashboardKpi.noComparison', { month: lastMonthShort }), tone: 'neutral', title }
+    if (sameDays && nowAmt === 0) return { text: t(short ? 'qShell.dashboard.noneYetShort' : 'qShell.dashboard.noneYet', { month: lastMonthShort, before: fmt(before) }), tone: 'neutral', title }
+    if (sameDays && now.getDate() <= 3) return { text: t('qShell.dashboard.earlyMonth', { month: lastMonthShort, day: now.getDate(), before: fmt(before) }), tone: 'neutral', title }
     const d = Math.round(((nowAmt - before) / before) * 100)
-    if (d === 0) return { text: t('dashboardKpi.unchanged', { month: lastMonthShort }), tone: 'neutral', title }
-    const up = d > 0
-    return { text: t(text, { arrow: up ? '▲' : '▼', change: changeLabel(Math.abs(d), up), month: lastMonthShort }), tone: up === (risingIs === 'good') ? 'good' : 'bad', title }
+    if (d === 0 || nowAmt === before) return { text: t('dashboardKpi.unchanged', { month: lastMonthShort }), tone: 'neutral', title }
+    const up = nowAmt > before
+    const tone: Tone = up === (risingIs === 'good') ? 'good' : 'bad'
+    if (count) return { text: t(up ? 'qShell.dashboard.moreThan' : 'qShell.dashboard.fewerThan', { arrow: up ? '▲' : '▼', count: Math.abs(nowAmt - before), month: lastMonthShort }), tone, title }
+    return { text: t(text, { arrow: up ? '▲' : '▼', change: changeLabel(Math.abs(d), up), month: lastMonthShort }), tone, title }
   }
+  // "Rp" never on a line of its own in the narrow cost card.
+  const rpNoBreak = (n: number) => formatRp(n).replace(/\s/g, '\u00A0')
   const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1))
   const perMonth = <T,>(rows: T[], date: (r: T) => string | null | undefined, value: (r: T) => number) =>
     months.map(m => rows.filter(r => isInMonth(date(r), m.getFullYear(), m.getMonth())).reduce((n, r) => n + value(r), 0))
@@ -448,6 +461,41 @@ export function DashboardPage() {
     )
   }
 
+  // This month's orders, deliveries and costs. On a phone they come after
+  // the unpaid invoices and latest orders (the day's to-dos), so opening the
+  // app shows who owes what without scrolling past three charts.
+  const secondaryKpis = (
+    <>
+          <Kpi
+            label={t('dashboard.ordersThisMonth')}
+            value={ordersThisMonth}
+            trend={perMonth(liveOrders, o => o.date, () => 1)}
+            months={months}
+            kind="bars"
+            format={String}
+            delta={delta(ordersThisMonth, ordersLastMonth, 'good', { count: true })}
+            sub={t('common.inAllCount', { count: orders.length })}
+          />
+          <Kpi
+            label={t('dashboard.deliveriesThisMonth')}
+            value={deliveriesThisMonth}
+            trend={perMonth(deliveries, d => d.date, () => 1)}
+            months={months}
+            kind="bars"
+            format={String}
+            delta={delta(deliveriesThisMonth, deliveriesLastMonth, 'good', { count: true })}
+            sub={t('common.inAllCount', { count: deliveries.length })}
+          />
+          {/* Two columns wide below xl, so it never sits alone beside an empty slot. */}
+          <div className="sm:col-span-2 xl:col-span-1 h-full">
+            <CostKpis rows={[
+              { label: t('common.production'), value: formatRp(prodCostThisMonth), trend: perMonth(safeProductions as ProductionRow[], p => p.date, p => p.price * p.amount), months, kind: 'bars', format: formatRp, delta: delta(prodCostThisMonth, prodLastMonth, 'bad', { fmt: rpNoBreak, short: true }) },
+              { label: t('common.operations'), value: formatRp(opsCostThisMonth), trend: perMonth(safeOperations as OperationRow[], o => o.date, o => o.price), months, kind: 'bars', format: formatRp, delta: delta(opsCostThisMonth, opsLastMonth, 'bad', { fmt: rpNoBreak, short: true }) },
+            ]} />
+          </div>
+    </>
+  )
+
   if (isLoading) return <LoadingState label={t('dashboard.loading')} />
   if (isError) return <div className="p-4 md:p-6"><div className="card"><ErrorState what={t('dashboard.errorWhat')} onRetry={retryAll} /></div></div>
 
@@ -467,7 +515,7 @@ export function DashboardPage() {
             months={months}
             kind="line"
             format={formatRp}
-            delta={delta(totalAR, arEndOfLastMonth, 'bad', 'dashboardKpi.arVsEnd', t('dashboardKpi.arVsEndTitle', { month: format(lastMonth, 'MMMM', { locale: dateLocale }) }))}
+            delta={delta(totalAR, arEndOfLastMonth, 'bad', { text: 'dashboardKpi.arVsEnd', title: t('dashboardKpi.arVsEndTitle', { month: format(lastMonth, 'MMMM', { locale: dateLocale }) }), sameDays: false })}
             sub={<>
               {t('dashboardKpi.unpaidInvoices', { count: unpaidInvoices.length })}
               {' · '}
@@ -477,33 +525,7 @@ export function DashboardPage() {
             </>}
           />
         </div>
-        <Kpi
-          label={t('dashboard.ordersThisMonth')}
-          value={ordersThisMonth}
-          trend={perMonth(liveOrders, o => o.date, () => 1)}
-          months={months}
-          kind="bars"
-          format={String}
-          delta={delta(ordersThisMonth, ordersLastMonth, 'good')}
-          sub={t('common.inAllCount', { count: orders.length })}
-        />
-        <Kpi
-          label={t('dashboard.deliveriesThisMonth')}
-          value={deliveriesThisMonth}
-          trend={perMonth(deliveries, d => d.date, () => 1)}
-          months={months}
-          kind="bars"
-          format={String}
-          delta={delta(deliveriesThisMonth, deliveriesLastMonth, 'good')}
-          sub={t('common.inAllCount', { count: deliveries.length })}
-        />
-        {/* Two columns wide below xl, so it never sits alone beside an empty slot. */}
-        <div className="sm:col-span-2 xl:col-span-1 h-full">
-          <CostKpis rows={[
-            { label: t('common.production'), value: formatRp(prodCostThisMonth), trend: perMonth(safeProductions as ProductionRow[], p => p.date, p => p.price * p.amount), months, kind: 'bars', format: formatRp, delta: delta(prodCostThisMonth, prodLastMonth, 'bad') },
-            { label: t('common.operations'), value: formatRp(opsCostThisMonth), trend: perMonth(safeOperations as OperationRow[], o => o.date, o => o.price), months, kind: 'bars', format: formatRp, delta: delta(opsCostThisMonth, opsLastMonth, 'bad') },
-          ]} />
-        </div>
+        {!isMobile && secondaryKpis}
       </div>
 
       {/* ── Below the KPIs: what's owed and the latest orders on the wide
@@ -517,9 +539,11 @@ export function DashboardPage() {
               repeated the same invoices. */}
           <section className="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 dark:border-navy-800">
-              <div className="flex items-center gap-2 min-w-0">
+              {/* The count badge wraps under the title on a phone instead of
+                  folding the title onto three lines. */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                 <Receipt className="w-4 h-4 text-navy-400 shrink-0" />
-                <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('dashboard.unpaidTitle')}</h3>
+                <h2 className="font-semibold text-navy-900 text-sm whitespace-nowrap dark:text-slate-50">{t('dashboard.unpaidTitle')}</h2>
                 {overdueInvoices.length > 0 && (
                   <span className="badge bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400">{t('dashboard.overdueCount', { count: overdueInvoices.length })}</span>
                 )}
@@ -581,7 +605,9 @@ export function DashboardPage() {
                         <td>
                           <Link to={`/invoice/${encodeURIComponent(inv.id)}`} onClick={e => e.stopPropagation()} className="id-chip font-mono hover:ring-1 hover:ring-navy-300">{inv.id}</Link>
                         </td>
-                        <td className="font-medium text-navy-900 dark:text-slate-50">{inv.kepada_yth}</td>
+                        {/* A floor on its width: auto layout gave it the least and
+                            folded names onto three lines beside an empty Type column. */}
+                        <td className="font-medium text-navy-900 dark:text-slate-50"><span className="block min-w-[13rem]">{inv.kepada_yth}</span></td>
                         <td>
                           <span className={`badge ${TYPE_BADGE[inv.type] ?? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
                             {inv.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
@@ -597,8 +623,8 @@ export function DashboardPage() {
               </div>
             )}
             {arBreakdown.length > 6 && (
-              <Link to="/invoice" className="block px-5 py-2.5 text-xs text-slate-500 hover:text-navy-700 border-t border-slate-100 dark:border-navy-800 dark:text-slate-400 dark:hover:text-slate-200">
-                {t('common.moreCount', { count: arBreakdown.length - 6 })}
+              <Link to="/invoice" className="tap flex w-full items-center gap-1 px-5 py-2.5 text-xs font-medium text-slate-600 hover:text-navy-700 hover:bg-slate-50 border-t border-slate-100 dark:border-navy-800 dark:text-slate-300 dark:hover:text-slate-100 dark:hover:bg-white/5">
+                {t('common.moreCount', { count: arBreakdown.length - 6 })} <ArrowUpRight className="w-3 h-3" aria-hidden />
               </Link>
             )}
           </section>
@@ -608,7 +634,7 @@ export function DashboardPage() {
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between dark:border-navy-800">
               <div className="flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-navy-400" />
-                <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('dashboard.recentOrders')}</h3>
+                <h2 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('dashboard.recentOrders')}</h2>
               </div>
               <Link to="/orders" className="tap flex items-center gap-1 -my-2 py-2 text-xs text-navy-600 hover:text-navy-800 dark:text-navy-300 dark:hover:text-slate-100 transition-colors font-medium">
                 {t('common.viewAll')} <ArrowUpRight className="w-3 h-3" />
@@ -681,6 +707,7 @@ export function DashboardPage() {
               </div>
             )}
           </section>
+          {isMobile && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{secondaryKpis}</div>}
         </div>
 
         {/* Right column: this month in one chart, then shortcuts */}
@@ -688,7 +715,7 @@ export function DashboardPage() {
           <section className="bg-white rounded-2xl border border-slate-100 shadow-card p-5 fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
             <div className="flex items-center gap-2 mb-1">
               <BarChart3 className="w-4 h-4 text-navy-400 shrink-0" />
-              <h3 className="font-semibold text-navy-900 text-sm truncate dark:text-slate-50">{t('dashboardChart.title')}</h3>
+              <h2 className="font-semibold text-navy-900 text-sm truncate dark:text-slate-50">{t('dashboardChart.title')}</h2>
               <Link to="/finance" className="tap ml-auto flex items-center gap-1 -my-2 py-2 text-xs text-navy-600 hover:text-navy-800 dark:text-navy-300 dark:hover:text-slate-100 transition-colors font-medium shrink-0">
                 {t('dashboard.yearly')} <ArrowUpRight className="w-3 h-3" />
               </Link>
@@ -705,7 +732,7 @@ export function DashboardPage() {
           </section>
 
           <section className="bg-white rounded-2xl border border-slate-100 shadow-card p-5 fade-up delay-2 dark:bg-navy-900 dark:border-navy-800">
-            <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-500 mb-3 dark:text-slate-400">{t('dashboard.quickActions')}</h3>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500 mb-3 dark:text-slate-400">{t('dashboard.quickActions')}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-1.5">
               {[
                 // Finance isn't listed: it's already a direct Sidebar entry.
@@ -718,8 +745,8 @@ export function DashboardPage() {
                   key={href}
                   to={href}
                   state={CREATE_STATE}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-slate-600 dark:text-slate-300
-                             hover:bg-navy-900 hover:text-white transition-all duration-150 group"
+                  className="flex items-center gap-2.5 px-3 py-2.5 min-h-[2.75rem] rounded-lg text-sm text-slate-600 dark:text-slate-300
+                             hover:bg-navy-900 hover:text-white dark:hover:bg-white/10 focus-visible:bg-navy-900 focus-visible:text-white dark:focus-visible:bg-white/10 outline-none transition-all duration-150 group"
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400 group-hover:text-gold-400 transition-colors" />
                   <span className="truncate">{label}</span>

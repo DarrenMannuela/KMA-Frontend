@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
@@ -211,7 +211,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
                   added++
                 }
               } catch {
-                toast.error(`Only added ${added} of ${docs.length} documents to ${newDelivery.id} — add the rest from its page.`)
+                toast.error(t('qShell.delivery.partialDocs', { added, total: docs.length, id: newDelivery.id }))
               }
             }
             onClose()
@@ -293,8 +293,9 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
         <div className="flex items-center gap-2">
           <UppercaseField
             className="field font-mono"
-            placeholder={`e.g. ${idPlaceholder}`}
+            placeholder={t('qShell.delivery.idPlaceholder', { id: idPlaceholder })}
             readOnly={!!editing}
+            maxLength={40}
             value={form.id}
             onChange={v => { setIdTouched(true); setForm(p => ({ ...p, id: v })) }}
           />
@@ -414,19 +415,31 @@ export function DeliveryPage() {
   const { data, isLoading, isError, refetch } = deliveryHooks.useList()
   const del = deliveryHooks.useDelete()
   const navigate = useNavigate()
+  // Newest first, like Orders: the list came oldest first, so the delivery
+  // just made was at the very bottom (past "Show more" once there are 100).
+  const rows = useMemo(() => data && [...data].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
 
   return (
     <CrudPage<Delivery>
       title={t('delivery.title')}
       icon={Truck}
-      data={data}
+      data={rows}
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}
-      searchKeys={['company', 'address', 'contact_person', 'po_number']}
+      // The number too ("SJ", "05/KMA/DO"): it's what's on the paper.
+      searchKeys={['id', 'company', 'address', 'contact_person', 'po_number']}
       columns={[
         { header: t('delivery.columns.deliveryId'),     key: 'id', card: 'meta',             render: r => <span className="id-chip">{r.id}</span> },
-        { header: t('delivery.columns.company'),         key: 'company', card: 'title',        render: r => <span className="block font-semibold text-navy-900 xl:min-w-[13.5rem] dark:text-slate-50">{r.company ?? '—'}</span> },
+        // Phone cards only: whether it's a DO or a Surat Jalan, at a glance
+        // beside the company (on a computer the number column says it).
+        { header: t('qShell.delivery.type'), key: 'type', card: 'badge', mobileOnly: true, render: r => (
+            <span className={`badge ${r.type === 'SJ' ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400' : 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400'}`}
+              title={r.type === 'SJ' ? t('delivery.suratJalan') : t('delivery.deliveryOrder')}>
+              {r.type === 'SJ' ? 'SJ' : 'DO'}
+            </span>
+          ) },
+        { header: t('delivery.columns.company'),         key: 'company', card: 'title',        render: r => <span className="block font-semibold text-navy-900 xl:min-w-[12rem] dark:text-slate-50">{r.company ?? '—'}</span> },
         { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, render: r => r.client_id ? (
             <button
               onClick={(e) => { e.stopPropagation(); navigate(`/clients/${r.client_id}`) }}
@@ -438,8 +451,8 @@ export function DeliveryPage() {
             >
               <Building2 size={14} />
             </button>
-          ) : <span className="text-slate-300 text-xs dark:text-navy-700">{t('delivery.notLinked')}</span> },
-        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet',        render: r => <span className="block font-medium xl:min-w-[12rem]">{r.address}</span> },
+          ) : <span className="text-slate-500 text-xs dark:text-slate-400">{t('delivery.notLinked')}</span> },
+        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet',        render: r => <span className="block font-medium xl:min-w-[11rem]">{r.address}</span> },
         { header: t('delivery.columns.contact'),         key: 'contact_person', secondary: true, render: r => r.contact_person || r.phone_number ? (
             <div className="leading-tight">
               {r.contact_person && <div className="whitespace-nowrap">{r.contact_person}</div>}

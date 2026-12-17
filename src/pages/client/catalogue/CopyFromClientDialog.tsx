@@ -97,7 +97,7 @@ export function CopyFromClientDialog({ clientId, catalogue, allPrices, year, onC
                   )}
                   {rows.map(({ item, latest, next, there }) => (
                     <tr key={item.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => toggle(item.id)}>
-                      <td className="px-3 py-1.5"><input type="checkbox" checked={picked.has(item.id)} readOnly /></td>
+                      <td className="px-3 py-1.5"><input type="checkbox" checked={picked.has(item.id)} readOnly aria-label={t('qOrders.pickItem', { name: itemLabel(item) })} /></td>
                       <td className="px-3 py-1.5">
                         {itemLabel(item)}
                         {there && <span className="ml-2 badge-amber text-[10px]">{t('catalogue.copy.alreadyHere')}</span>}

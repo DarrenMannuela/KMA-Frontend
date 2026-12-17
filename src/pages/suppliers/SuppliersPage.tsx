@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { Users, BookOpen } from 'lucide-react'
@@ -67,9 +67,19 @@ function SupplierForm({ editing, onClose }: { editing: Supplier | null; onClose:
   )
 }
 
+// A supplier with its category's name in the current language, so the
+// search finds "seragam" or "bordir", not only the stored "uniform_supplier".
+type SupplierRow = Supplier & { category_label: string }
+
 export function SuppliersPage() {
-  const { t } = useTranslation()
-  const { data, isLoading, isError, refetch } = supplierHooks.useList()
+  const { t, i18n } = useTranslation()
+  const { data: suppliers, isLoading, isError, refetch } = supplierHooks.useList()
+  const data = useMemo<SupplierRow[] | undefined>(
+    () => suppliers?.map(s => ({ ...s, category_label: CATEGORY_LABELS[s.supplier_category] ?? s.supplier_category })),
+    // CATEGORY_LABELS reads the language when called, so a language switch re-labels.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [suppliers, i18n.resolvedLanguage],
+  )
   const del = supplierHooks.useDelete()
   const update = supplierHooks.useUpdate()
   // The supplier whose catalogue (materials, colours, prices) is open —
@@ -79,14 +89,14 @@ export function SuppliersPage() {
 
   return (
     <>
-    <CrudPage<Supplier>
+    <CrudPage<SupplierRow>
       title={t('topbar.titles.suppliers')}
       icon={Users}
       data={data}
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}
-      searchKeys={['supplier_name', 'supplier_category']}
+      searchKeys={['supplier_name', 'category_label', 'supplier_category']}
       undoDeletes
       rowActions={r => (
         <button onClick={() => setCatalogueFor(r)} className="btn-ghost btn-sm !px-2" title={t('suppliersArea.catalogueButton')} aria-label={t('suppliersArea.catalogueButton')}>
@@ -94,7 +104,8 @@ export function SuppliersPage() {
         </button>
       )}
       columns={[
-        { header: t('orders.id'), key: 'id', card: 'hide' },
+        // No record-number column: it's the database's own counter, which
+        // means nothing to anyone and took the first column of the table.
         { header: t('suppliersArea.name'), key: 'supplier_name', card: 'title',     primary: true, edit: { type: 'text', uppercase: true },
           render: r => <span className="font-medium text-navy-900 dark:text-slate-100">{r.supplier_name}</span> },
         { header: t('suppliersArea.category'), key: 'supplier_category', card: 'badge', edit: { type: 'select', options: SUPPLIER_CATEGORIES.map(c => ({ value: c, label: CATEGORY_LABELS[c] })) },

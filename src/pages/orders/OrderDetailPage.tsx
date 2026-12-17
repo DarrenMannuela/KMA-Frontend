@@ -1,8 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useRef, Fragment } from 'react'
+import { itemNumbersProblem } from '@/utils/limits'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Plus, FileText, Copy, Pencil, Building2, PackageSearch, ChevronDown, ChevronRight, Ban, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, Ban, RotateCcw } from 'lucide-react'
 import { format, differenceInCalendarDays } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, FormField, formatRp, UppercaseField } from '@/components/ui'
@@ -108,6 +109,9 @@ function ItemForm({
   }
 
   const subTotal = form.amount * form.price
+  // Out of range (a quantity of 0, a price with a few zeros too many): said
+  // under the fields, and Save waits.
+  const numbersProblem = itemNumbersProblem(form.amount, form.price)
   const priceField = useFormattedNumberField(form.price, price => setForm(p => ({ ...p, price })))
 
   const handleSubmit = () => {
@@ -144,7 +148,7 @@ function ItemForm({
               ))}
             </select>
           </div>
-          <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
             {t('orders.itemForm.catalogueHint')}
           </p>
         </FormField>
@@ -167,7 +171,7 @@ function ItemForm({
             pattern="[0-9]*"
             value={form.amount || ''}
             onChange={e => {
-              const digits = e.target.value.replace(/\D/g, '')
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 7)
               setForm(p => ({ ...p, amount: digits === '' ? 0 : Math.trunc(Number(digits)) }))
             }}
           />
@@ -183,12 +187,45 @@ function ItemForm({
         <span className="text-sm text-slate-500 dark:text-slate-400">{t('orders.itemForm.subtotal')}</span>
         <span className="font-mono font-semibold">{formatRp(subTotal)}</span>
       </div>
+      {numbersProblem && form.amount > 0 && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{numbersProblem}</p>}
       <div className="flex gap-2">
-        <button className="btn-primary" disabled={busy} onClick={handleSubmit}>
+        <button className="btn-primary" disabled={busy || !!numbersProblem} onClick={handleSubmit}>
           {busy ? t('common.saving') : editing ? t('orders.itemForm.updateItem') : t('orders.itemForm.addItem')}
         </button>
         <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
+    </div>
+  )
+}
+
+// Copy / Edit / Delete on an item line. Each names its item for a screen
+// reader ("Ubah KEMEJA SERVER (M)"): a list of identical "Ubah" buttons
+// didn't say which line they were for.
+function ItemActions({ item, disabled, onCopy, onEdit, onDelete, className = '' }: {
+  item: Item
+  disabled: boolean
+  onCopy: (item: Item) => void
+  onEdit: (item: Item) => void
+  onDelete: (item: Item) => void
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const name = `${item.item_name}${item.size ? ` (${item.size})` : ''}`
+  const btn = 'tap px-2 dock:px-1.5 dock:py-1 rounded-lg text-slate-600 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'
+  return (
+    <div className={`flex items-center ${className}`} onClick={e => e.stopPropagation()}>
+      <button type="button" className={`${btn} hover:text-gold-600`} onClick={() => onCopy(item)}
+        title={t('orders.detail.duplicateTooltip')} aria-label={`${t('orders.detail.copy')} ${name}`}>
+        <Copy size={12} aria-hidden /> {t('orders.detail.copy')}
+      </button>
+      <button type="button" className={`${btn} hover:text-blue-600`} onClick={() => onEdit(item)}
+        title={t('orders.detail.editTooltip')} aria-label={`${t('orders.detail.edit')} ${name}`}>
+        <Pencil size={12} aria-hidden /> {t('orders.detail.edit')}
+      </button>
+      <button type="button" className={`${btn} hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400`} onClick={() => onDelete(item)}
+        disabled={disabled} aria-label={`${t('orders.detail.delete')} ${name}`}>
+        <Trash2 size={12} aria-hidden /> {t('orders.detail.delete')}
+      </button>
     </div>
   )
 }
@@ -226,7 +263,9 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
   }
 
   return (
-    <div className={`rounded-xl border p-3 sm:p-4 flex flex-col gap-2 sm:gap-3 min-w-0 ${invoice ? 'border-slate-200 dark:border-navy-700' : 'border-dashed border-slate-300 dark:border-navy-700'}`}>
+    // No box of its own: the Payment card already is one, and a box inside
+    // a box was noise. The two invoices are split by a line instead.
+    <div className="py-3 first:pt-0 last:pb-0 sm:py-0 sm:px-5 sm:first:pl-0 sm:last:pr-0 flex flex-col gap-2 sm:gap-3 min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
@@ -243,11 +282,9 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
             <p className="text-sm text-slate-500 dark:text-slate-400">{t('orders.detail.payment.notYet')}</p>
           )}
         </div>
-        {invoice && (
-          <span className={invoice.status === 'cancelled' ? 'badge-slate line-through decoration-slate-400' : invoice.status === 'paid' ? 'badge-green' : isPastDue(invoice) ? 'badge-red' : 'badge-blue'}>
-            {invoice.status === 'cancelled' ? t('dashboardKpi.paymentStatus.cancelled') : invoice.status === 'paid' ? t('common.paid') : t('common.unpaid')}
-          </span>
-        )}
+        {/* No paid/unpaid badge here: the line under the amount already
+            says paid on, overdue, due or cancelled, and the card's own
+            badge says where the order stands. */}
       </div>
       {/* Amount on the left, its button on the right; they stack only when
           the tile is too narrow for both. */}
@@ -286,7 +323,20 @@ function OrderPayment({ orderId, cancelled, dpInvoice, pelunasanInvoice, allInvo
         <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.payment.title')}</h2>
         <span className={status.className}>{status.label}</span>
       </div>
-      {!dpInvoice && cancelled ? (
+      {!dpInvoice && pelunasanInvoice ? (
+        // Billed with a Pelunasan only (no DP): it said "no invoice yet"
+        // while the journey above showed the Pelunasan.
+        <div className="grid">
+          <InvoiceTile
+            label="Pelunasan"
+            invoice={pelunasanInvoice}
+            allInvoices={allInvoices}
+            actionLabel={t('orders.detail.updatePelunasanInvoice')}
+            onAction={() => onOpenForm('pelunasan')}
+            locked={cancelled}
+          />
+        </div>
+      ) : !dpInvoice && cancelled ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">{t('orders.detail.cancel.neverInvoiced')}</p>
       ) : !dpInvoice ? (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -301,7 +351,7 @@ function OrderPayment({ orderId, cancelled, dpInvoice, pelunasanInvoice, allInvo
           </div>
         </div>
       ) : (
-        <div className={`grid gap-3 ${full ? '' : 'sm:grid-cols-2'}`}>
+        <div className={`grid divide-y divide-slate-100 sm:divide-y-0 sm:divide-x dark:divide-navy-800 ${full ? '' : 'sm:grid-cols-2'}`}>
           <InvoiceTile
             label={full ? t('orders.detail.payment.fullInvoice') : 'DP'}
             invoice={dpInvoice}
@@ -470,20 +520,20 @@ export function OrderDetailPage() {
           <ArrowLeft size={14} />
         </button>
         <div className="min-w-0">
-          <h1 className="font-display font-semibold text-navy-900 leading-tight dark:text-slate-50">{order.id}</h1>
+          <h1 className="font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{order.id}</h1>
           {/* Wraps on a phone (it used to be cut off, hiding the PO number
               and the client link); one line from dock up. */}
-          <p className="text-slate-500 text-xs dock:truncate dark:text-slate-400">
+          <p className="text-slate-500 text-xs [overflow-wrap:anywhere] dock:truncate dark:text-slate-400">
             {order.company} · {order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}
             {order.po_number && <> · PO <span className="font-mono">{order.po_number}</span></>}
             {order.client_id && (
               <>
                 {' · '}
                 <button
-                  className="tap inline-flex items-center gap-1 text-navy-500 hover:underline"
+                  className="tap inline-flex items-center gap-1 text-navy-600 hover:underline dark:text-navy-200"
                   onClick={() => navigate(`/clients/${order.client_id}`)}
                 >
-                  <Building2 size={11} /> {t('common.clientRecord')}
+                  <Building2 size={11} aria-hidden /> {t('common.clientRecord')}
                 </button>
               </>
             )}
@@ -571,34 +621,11 @@ export function OrderDetailPage() {
         {isMobile ? (
           <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-50 dark:divide-navy-800/60">
             {orderItems.length === 0 ? (
-              <p className="text-center text-slate-400 py-8 dark:text-slate-500">{t('orders.detail.noItemsYetAddOne')}</p>
+              <p className="text-center text-slate-500 py-8 dark:text-slate-400">{t('orders.detail.noItemsYetAddOne')}</p>
             ) : itemGroups.map(group => {
-              const rowActions = (item: Item) => (
-                <div className="flex items-center gap-1 dock:gap-3 mt-2 -ml-2 dock:ml-0" onClick={e => e.stopPropagation()}>
-                  {!locked && <>
-                  <button
-                    className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-gold-500 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 dark:text-slate-400"
-                    onClick={() => openDuplicate(item)}
-                    title={t('orders.detail.duplicateTooltip')}
-                  >
-                    <Copy size={12} /> {t('orders.detail.copy')}
-                  </button>
-                  <button
-                    className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-blue-500 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 dark:text-slate-400"
-                    onClick={() => openEdit(item)}
-                    title={t('orders.detail.editTooltip')}
-                  >
-                    <Pencil size={12} /> {t('orders.detail.edit')}
-                  </button>
-                  <button
-                    className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-red-500 text-sm dock:text-xs disabled:opacity-50 dark:text-slate-400"
-                    onClick={() => setConfirmDeleteItem(item)}
-                    disabled={del.isPending}
-                  >
-                    {t('orders.detail.delete')}
-                  </button>
-                  </>}
-                </div>
+              const rowActions = (item: Item) => locked ? null : (
+                <ItemActions item={item} disabled={del.isPending} className="gap-1 mt-2 -ml-2"
+                  onCopy={openDuplicate} onEdit={openEdit} onDelete={setConfirmDeleteItem} />
               )
 
               if (group.items.length === 1) {
@@ -609,7 +636,7 @@ export function OrderDetailPage() {
                       <span className="font-medium">{item.item_name}{item.size ? ` · ${item.size}` : ''}</span>
                       <span className="font-mono font-semibold shrink-0">{formatRp(item.sub_total)}</span>
                     </div>
-                    <div className="text-xs text-slate-400 mt-0.5 dark:text-slate-500">
+                    <div className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                       {item.amount} × {formatRp(item.price)}
                     </div>
                     {rowActions(item)}
@@ -626,17 +653,22 @@ export function OrderDetailPage() {
                 <div key={group.name}>
                   <button
                     type="button"
-                    className="w-full text-left p-4 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5"
+                    aria-expanded={expanded}
+                    className="w-full text-left p-4 flex items-start justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5"
                     onClick={() => toggleGroup(group.name)}
                   >
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      {expanded ? <ChevronDown size={14} className="text-slate-400 shrink-0 dark:text-slate-500" /> : <ChevronRight size={14} className="text-slate-400 shrink-0 dark:text-slate-500" />}
-                      <span className="font-medium truncate">{group.name}</span>
-                      <span className="text-xs text-slate-400 shrink-0 dark:text-slate-500">({t('orders.detail.sizesCount', { count: group.items.length })})</span>
+                    {/* The name wraps, with the size count under it: on one
+                        line beside the amount it was cut to "KEMEJA SE…". */}
+                    <span className="flex items-start gap-1.5 min-w-0">
+                      {expanded ? <ChevronDown size={14} aria-hidden className="mt-1 text-slate-500 shrink-0 dark:text-slate-400" /> : <ChevronRight size={14} aria-hidden className="mt-1 text-slate-500 shrink-0 dark:text-slate-400" />}
+                      <span className="min-w-0">
+                        <span className="block font-medium break-words">{group.name}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</span>
+                      </span>
                     </span>
                     <span className="text-right shrink-0">
                       <div className="font-mono font-semibold">{formatRp(groupSubtotal)}</div>
-                      <div className="text-xs text-slate-400 dark:text-slate-500">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         {t('common.pcs', { count: groupQty })}{uniquePrices.size === 1 ? ` · ${formatRp(group.items[0].price)}` : ''}
                       </div>
                     </span>
@@ -647,7 +679,7 @@ export function OrderDetailPage() {
                         <span className="text-sm">{item.size ?? '—'}</span>
                         <span className="font-mono font-semibold shrink-0">{formatRp(item.sub_total)}</span>
                       </div>
-                      <div className="text-xs text-slate-400 mt-0.5 dark:text-slate-500">
+                      <div className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                         {item.amount} × {formatRp(item.price)}
                       </div>
                       {rowActions(item)}
@@ -661,18 +693,18 @@ export function OrderDetailPage() {
         <div className="max-h-[420px] overflow-y-auto overflow-x-auto">
           <table className="w-full text-sm min-w-[560px]">
             <thead>
-              <tr className="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100 sticky top-0 bg-white z-10 dark:text-slate-500 dark:border-navy-800 dark:bg-navy-900">
+              <tr className="text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100 sticky top-0 bg-white z-10 dark:text-slate-400 dark:border-navy-800 dark:bg-navy-900">
                 <th className="text-left p-4">{t('orders.detail.item')}</th>
                 <th className="text-left p-4">{t('orders.detail.size')}</th>
                 <th className="text-right p-4">{t('orders.detail.qty')}</th>
                 <th className="text-right p-4">{t('orders.detail.price')}</th>
                 <th className="text-right p-4">{t('orders.detail.subtotal')}</th>
-                <th className="p-4" />
+                <th className="p-4"><span className="sr-only">{t('common.actions')}</span></th>
               </tr>
             </thead>
             <tbody>
               {orderItems.length === 0 ? (
-                <tr><td colSpan={6} className="text-center text-slate-400 py-8 dark:text-slate-500">{t('orders.detail.noItemsYetAddOne')}</td></tr>
+                <tr><td colSpan={6} className="text-center text-slate-500 py-8 dark:text-slate-400">{t('orders.detail.noItemsYetAddOne')}</td></tr>
               ) : itemGroups.map(group => {
                 // A single-size item (the common case for one-off items) —
                 // no size variants to collapse, so it's just a plain row,
@@ -687,31 +719,8 @@ export function OrderDetailPage() {
                       <td className="p-4 text-right font-mono">{formatRp(item.price)}</td>
                       <td className="p-4 text-right font-mono font-semibold">{formatRp(item.sub_total)}</td>
                       <td className="p-4 text-right">
-                        <div className="flex items-center justify-end gap-3">
-                          {!locked && <>
-                          <button
-                            className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-gold-500 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 dark:text-slate-400"
-                            onClick={() => openDuplicate(item)}
-                            title={t('orders.detail.duplicateTooltip')}
-                          >
-                            <Copy size={12} /> {t('orders.detail.copy')}
-                          </button>
-                          <button
-                            className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-blue-500 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 dark:text-slate-400"
-                            onClick={() => openEdit(item)}
-                            title={t('orders.detail.editTooltip')}
-                          >
-                            <Pencil size={12} /> {t('orders.detail.edit')}
-                          </button>
-                          <button
-                            className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-red-500 text-sm dock:text-xs disabled:opacity-50 dark:text-slate-400"
-                            onClick={() => setConfirmDeleteItem(item)}
-                            disabled={del.isPending}
-                          >
-                            {t('orders.detail.delete')}
-                          </button>
-                          </>}
-                        </div>
+                        {!locked && <ItemActions item={item} disabled={del.isPending} className="justify-end gap-1"
+                          onCopy={openDuplicate} onEdit={openEdit} onDelete={setConfirmDeleteItem} />}
                       </td>
                     </tr>
                   )
@@ -731,12 +740,16 @@ export function OrderDetailPage() {
                       onClick={() => toggleGroup(group.name)}
                     >
                       <td className="p-4 font-medium">
-                        <div className="flex items-center gap-1.5">
-                          {expanded ? <ChevronDown size={14} className="text-slate-400 shrink-0 dark:text-slate-500" /> : <ChevronRight size={14} className="text-slate-400 shrink-0 dark:text-slate-500" />}
+                        {/* The row toggles on a click anywhere; this button is
+                            how a keyboard (and a screen reader) gets at it. */}
+                        <button type="button" aria-expanded={expanded}
+                          onClick={e => { e.stopPropagation(); toggleGroup(group.name) }}
+                          className="flex items-center gap-1.5 text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400">
+                          {expanded ? <ChevronDown size={14} aria-hidden className="text-slate-500 shrink-0 dark:text-slate-400" /> : <ChevronRight size={14} aria-hidden className="text-slate-500 shrink-0 dark:text-slate-400" />}
                           {group.name}
-                        </div>
+                        </button>
                       </td>
-                      <td className="p-4 text-slate-400 text-xs dark:text-slate-500">{t('orders.detail.sizesCount', { count: group.items.length })}</td>
+                      <td className="p-4 text-slate-500 text-xs dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</td>
                       <td className="p-4 text-right">{groupQty}</td>
                       <td className="p-4 text-right font-mono">{uniquePrices.size === 1 ? formatRp(group.items[0].price) : '—'}</td>
                       <td className="p-4 text-right font-mono font-semibold">{formatRp(groupSubtotal)}</td>
@@ -744,37 +757,14 @@ export function OrderDetailPage() {
                     </tr>
                     {expanded && group.items.map(item => (
                       <tr key={item.id} className="border-b border-slate-50 bg-slate-50/60 hover:bg-slate-100 dark:border-navy-800/60 dark:bg-white/5 dark:hover:bg-white/10">
-                        <td className="p-4 pl-9 text-slate-400 text-xs dark:text-slate-500">↳</td>
+                        <td className="p-4 pl-9 text-slate-500 text-xs dark:text-slate-400">↳</td>
                         <td className="p-4">{item.size ?? '—'}</td>
                         <td className="p-4 text-right">{item.amount}</td>
                         <td className="p-4 text-right font-mono">{formatRp(item.price)}</td>
                         <td className="p-4 text-right font-mono font-semibold">{formatRp(item.sub_total)}</td>
                         <td className="p-4 text-right">
-                          <div className="flex items-center justify-end gap-3" onClick={e => e.stopPropagation()}>
-                            {!locked && <>
-                            <button
-                              className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-gold-500 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 dark:text-slate-400"
-                              onClick={() => openDuplicate(item)}
-                              title={t('orders.detail.duplicateTooltip')}
-                            >
-                              <Copy size={12} /> {t('orders.detail.copy')}
-                            </button>
-                            <button
-                              className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-blue-500 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 dark:text-slate-400"
-                              onClick={() => openEdit(item)}
-                              title={t('orders.detail.editTooltip')}
-                            >
-                              <Pencil size={12} /> {t('orders.detail.edit')}
-                            </button>
-                            <button
-                              className="tap px-2 dock:px-0 rounded-lg text-slate-500 hover:text-red-500 text-sm dock:text-xs disabled:opacity-50 dark:text-slate-400"
-                              onClick={() => setConfirmDeleteItem(item)}
-                              disabled={del.isPending}
-                            >
-                              {t('orders.detail.delete')}
-                            </button>
-                            </>}
-                          </div>
+                          {!locked && <ItemActions item={item} disabled={del.isPending} className="justify-end gap-1"
+                            onCopy={openDuplicate} onEdit={openEdit} onDelete={setConfirmDeleteItem} />}
                         </td>
                       </tr>
                     ))}

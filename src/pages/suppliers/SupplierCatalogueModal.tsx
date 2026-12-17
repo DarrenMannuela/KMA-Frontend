@@ -39,7 +39,7 @@ function AvailableSwitch({ color, onToggle, large = false }: { color: SupplierMa
       type="button"
       role="switch"
       aria-checked={!off}
-      aria-label={t('supplierCatalogue.availableLabel', { code: color.code })}
+      aria-label={t('qFinance.suppliers.availableLabel', { code: color.code })}
       onClick={onToggle}
       className={`inline-flex items-center gap-1.5 whitespace-nowrap ${large ? 'min-h-[2.75rem] text-sm' : 'text-xs'}`}
     >
@@ -99,13 +99,13 @@ function DocumentList({ supplier, readColours = true }: { supplier: Supplier; re
 
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-1.5 dark:text-slate-500">
-        <FileText size={11} /> {t('supplierCatalogue.documentsHeading')}
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5 dark:text-slate-400">
+        <FileText size={11} aria-hidden /> {t('supplierCatalogue.documentsHeading')}
       </p>
       {isLoading ? (
-        <p className="text-xs text-slate-400 italic dark:text-navy-600">{t('common.loading')}</p>
+        <p className="text-xs text-slate-500 italic dark:text-slate-400">{t('common.loading')}</p>
       ) : docs.length === 0 ? (
-        <p className="text-xs text-slate-400 italic dark:text-navy-600">{t('supplierCatalogue.noDocuments')}</p>
+        <p className="text-xs text-slate-500 italic dark:text-slate-400">{t('supplierCatalogue.noDocuments')}</p>
       ) : (
         <div className="space-y-1">
           {docs.map(d => (
@@ -115,7 +115,7 @@ function DocumentList({ supplier, readColours = true }: { supplier: Supplier; re
               {isImage(d.file_name) ? (
                 <img src={d.file_path} alt="" className="w-7 h-7 rounded object-cover shrink-0 border border-slate-200 dark:border-navy-800" />
               ) : (
-                <FileText size={14} className="text-slate-400 shrink-0" />
+                <FileText size={14} className="text-slate-500 shrink-0 dark:text-slate-400" aria-hidden />
               )}
               <div className="flex-1 min-w-0 flex flex-col dock:flex-row dock:items-center dock:gap-2">
                 <a
@@ -124,7 +124,7 @@ function DocumentList({ supplier, readColours = true }: { supplier: Supplier; re
                 >
                   {d.file_name}
                 </a>
-                <span className="text-xs text-slate-400 shrink-0 dark:text-navy-600">
+                <span className="text-xs text-slate-500 shrink-0 dark:text-slate-400">
                   {format(new Date(d.uploaded_at), 'd MMM yyyy', { locale: dateLocale })}
                 </span>
               </div>
@@ -132,7 +132,7 @@ function DocumentList({ supplier, readColours = true }: { supplier: Supplier; re
                 {readColours && <button type="button" onClick={() => setReading(d)} className="btn-ghost btn-sm min-h-[2.75rem] !px-3 dock:min-h-0 dock:!px-2 text-navy-700 dark:text-slate-200" title={t('colourReader.readColoursHint')}>
                   <ScanSearch size={14} aria-hidden /> <span>{t('colourReader.readColours')}</span>
                 </button>}
-                <button onClick={() => setConfirmDelete(d)} className="w-11 h-11 dock:w-8 dock:h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-navy-600 dark:hover:bg-red-500/10" title={t('supplierCatalogue.deleteDocument')} aria-label={t('supplierCatalogue.deleteDocument')}>
+                <button onClick={() => setConfirmDelete(d)} className="w-11 h-11 dock:w-8 dock:h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 dark:text-slate-400 dark:hover:bg-red-500/10" title={t('supplierCatalogue.deleteDocument')} aria-label={t('supplierCatalogue.deleteDocument')}>
                   <Trash2 size={15} />
                 </button>
               </div>
@@ -232,7 +232,7 @@ function ColorList({ material }: { material: SupplierMaterial }) {
                 <button type="button" onClick={() => setPhotoFor(c)} className="btn-secondary btn-sm min-h-[2.75rem] !px-3" aria-label={`${t('photoColour.pickFromPhoto')}: ${c.code}`}>
                   <Pipette size={15} aria-hidden /> {t('photoColour.pickFromPhoto')}
                 </button>
-                <button onClick={() => setConfirmDelete(c)} className="w-11 h-11 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-navy-600 dark:hover:bg-red-500/10" aria-label={`${t('supplierCatalogue.deleteColour')}: ${c.code}`}>
+                <button onClick={() => setConfirmDelete(c)} className="w-11 h-11 flex items-center justify-center rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 dark:text-slate-400 dark:hover:bg-red-500/10" aria-label={`${t('supplierCatalogue.deleteColour')}: ${c.code}`}>
                   <Trash2 size={17} />
                 </button>
               </div>
@@ -242,7 +242,7 @@ function ColorList({ material }: { material: SupplierMaterial }) {
         <div className="rounded-xl border border-dashed border-slate-300 p-2.5 space-y-2 dark:border-navy-700">
           <div className="flex items-center gap-3">
             <SwatchPicker hex={newHex} label={t('supplierCatalogue.pickColour')} onChange={setNewHex} />
-            <UppercaseField className="field flex-1 !text-base !py-2.5" placeholder={t('supplierCatalogue.code')} value={newCode} onChange={setNewCode} onKeyDown={e => e.key === 'Enter' && addColor()} />
+            <UppercaseField className="field flex-1 !text-base !py-2.5" aria-label={t('supplierCatalogue.code')} placeholder={t('supplierCatalogue.code')} value={newCode} onChange={setNewCode} onKeyDown={e => e.key === 'Enter' && addColor()} />
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => setPhotoFor('new')} className="btn-secondary flex-1 min-h-[2.75rem] justify-center">
@@ -260,7 +260,7 @@ function ColorList({ material }: { material: SupplierMaterial }) {
 
   return (
     <div className="pl-6 pr-2 pb-2 space-y-1.5">
-      {colors.length === 0 && <p className="text-xs text-slate-400 italic dark:text-navy-600">{t('supplierCatalogue.noColours')}</p>}
+      {colors.length === 0 && <p className="text-xs text-slate-500 italic dark:text-slate-400">{t('supplierCatalogue.noColours')}</p>}
       {colors.map(c => (
         <div key={c.id} className={`grid grid-cols-[1.5rem_minmax(5rem,1.2fr)_minmax(0,1fr)_5.5rem_2rem_auto_2rem] gap-2 items-center text-sm ${c.unavailable ? '[&>*:nth-child(-n+4)]:opacity-45' : ''}`}>
           <input
@@ -269,6 +269,7 @@ function ColorList({ material }: { material: SupplierMaterial }) {
             onChange={e => update.mutate({ id: c.id, body: { hex: e.target.value } })}
             className="w-6 h-6 rounded-full border-0 p-0 cursor-pointer"
             title={t('supplierCatalogue.pickColour')}
+            aria-label={t('qFinance.suppliers.colourOf', { code: c.code })}
           />
           <EditableCell
             value={c.code} uppercase placeholder={t('supplierCatalogue.code')}
@@ -288,14 +289,14 @@ function ColorList({ material }: { material: SupplierMaterial }) {
           {/* On = the supplier still has it. Off keeps it in the catalogue
               (old lines name it) but it can't be picked for a new line. */}
           <AvailableSwitch color={c} onToggle={() => update.mutate({ id: c.id, body: { unavailable: !c.unavailable } })} />
-          <button onClick={() => setConfirmDelete(c)} className="text-slate-300 hover:text-red-500 dark:text-navy-700" title={t('supplierCatalogue.deleteColour')} aria-label={t('supplierCatalogue.deleteColour')}>
+          <button onClick={() => setConfirmDelete(c)} className="text-slate-400 hover:text-red-500 dark:text-slate-500" title={t('supplierCatalogue.deleteColour')} aria-label={`${t('supplierCatalogue.deleteColour')}: ${c.code}`}>
             <Trash2 size={13} />
           </button>
         </div>
       ))}
       <div className="grid grid-cols-[1.5rem_minmax(5rem,1.2fr)_minmax(0,1fr)_5.5rem_2rem_auto_2rem] gap-2 items-center pt-1">
-        <input type="color" value={newHex} onChange={e => setNewHex(e.target.value)} className="w-6 h-6 rounded-full border-0 p-0 cursor-pointer" />
-        <UppercaseField className="field !py-1 !text-xs" placeholder={t('supplierCatalogue.code')} value={newCode} onChange={setNewCode} onKeyDown={e => e.key === 'Enter' && addColor()} />
+        <input type="color" value={newHex} onChange={e => setNewHex(e.target.value)} className="w-6 h-6 rounded-full border-0 p-0 cursor-pointer" aria-label={t('qFinance.suppliers.newColour')} title={t('qFinance.suppliers.newColour')} />
+        <UppercaseField className="field !py-1 !text-xs" aria-label={t('supplierCatalogue.code')} placeholder={t('supplierCatalogue.code')} value={newCode} onChange={setNewCode} onKeyDown={e => e.key === 'Enter' && addColor()} />
         <span />
         <span />
         <button type="button" onClick={() => setPhotoFor('new')} className="w-8 h-8 -m-1 flex items-center justify-center rounded text-slate-400 hover:text-navy-700 hover:bg-slate-100 dark:hover:bg-white/5 dark:hover:text-slate-200" title={t('photoColour.pickFromPhoto')} aria-label={t('photoColour.pickFromPhoto')}>
@@ -386,7 +387,7 @@ function MaterialRow({ material }: { material: SupplierMaterial }) {
   return (
     <div className="border-b border-slate-100 last:border-0 dark:border-navy-800">
       <div className="grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_7rem_1.5rem] gap-2 items-center px-1 py-1.5">
-        <button onClick={() => setOpen(o => !o)} className="text-slate-400 hover:text-slate-600 dark:text-slate-500" aria-label={open ? t('supplierCatalogue.collapse') : t('supplierCatalogue.expand')}>
+        <button onClick={() => setOpen(o => !o)} className="text-slate-500 hover:text-slate-700 dark:text-slate-400" aria-expanded={open} aria-label={`${open ? t('supplierCatalogue.collapse') : t('supplierCatalogue.expand')}: ${material.name}`}>
           <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
         </button>
         <EditableCell value={material.name} uppercase placeholder={t('supplierCatalogue.materialName')} onSave={v => save({ name: String(v) })} />
@@ -396,7 +397,7 @@ function MaterialRow({ material }: { material: SupplierMaterial }) {
           format={v => <span className="font-mono tabular-nums">{formatRp(Number(v))}</span>}
           onSave={v => save({ price: Number(v) || 0 })}
         />
-        <button onClick={() => setConfirmDelete(true)} className="text-slate-300 hover:text-red-500 dark:text-navy-700" title={t('supplierCatalogue.deleteMaterial')} aria-label={t('supplierCatalogue.deleteMaterial')}>
+        <button onClick={() => setConfirmDelete(true)} className="text-slate-400 hover:text-red-500 dark:text-slate-500" title={t('supplierCatalogue.deleteMaterial')} aria-label={`${t('supplierCatalogue.deleteMaterial')}: ${material.name}`}>
           <Trash2 size={14} />
         </button>
       </div>
@@ -420,7 +421,7 @@ function MaterialRow({ material }: { material: SupplierMaterial }) {
               <EditableCell type="number" value={material.roll_yards ?? ''} placeholder="—" onSave={v => save({ roll_yards: Number(v) || null })} />
             </label>
           </div>
-          <p className="pl-6 pr-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-1 flex items-center gap-1.5 dark:text-slate-500">
+          <p className="pl-6 pr-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1 flex items-center gap-1.5 dark:text-slate-400">
             <Palette size={11} /> {t('supplierCatalogue.colours')}
           </p>
           <ColorList material={material} />
@@ -457,7 +458,7 @@ export function SupplierCatalogueModal({ supplier, onClose }: { supplier: Suppli
     <Modal title={t('supplierCatalogue.title', { name: supplier.supplier_name })} onClose={onClose} size="xl" guard={false}>
       <div className="space-y-3">
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {designMode ? t('designs.intro') : t('supplierCatalogue.intro')}
+          {designMode ? t('qFinance.suppliers.designsIntro') : t('qFinance.suppliers.catalogueIntro')}
         </p>
         {designMode && <DesignGallery supplier={supplier} />}
         {designMode && <hr className="border-slate-100 dark:border-navy-800" />}
@@ -483,11 +484,22 @@ export function SupplierCatalogueModal({ supplier, onClose }: { supplier: Suppli
             its own scroll on a computer. */}
         <div className="space-y-2 dock:space-y-0 dock:border dock:border-slate-100 dock:rounded-lg dock:max-h-[50vh] dock:overflow-y-auto dark:dock:border-navy-800">
           {isLoading ? (
-            <p className="p-4 text-sm text-slate-400 text-center">{t('common.loading')}</p>
+            <p className="p-4 text-sm text-slate-500 text-center dark:text-slate-400">{t('common.loading')}</p>
           ) : materials.length === 0 ? (
-            <p className="p-6 text-sm text-slate-400 text-center">{t('supplierCatalogue.noMaterials')}</p>
+            <p className="p-6 text-sm text-slate-500 text-center dark:text-slate-400">{t('supplierCatalogue.noMaterials')}</p>
           ) : (
-            materials.map(m => <MaterialRow key={m.id} material={m} />)
+            <>
+              {/* Computer: the columns are named once, like the sheet's own
+                  headings, instead of only by a placeholder in an empty cell. */}
+              <div aria-hidden className="hidden dock:grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_7rem_1.5rem] gap-2 px-1 py-1.5 sticky top-0 z-[1] bg-slate-50 border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-navy-950 dark:border-navy-800 dark:text-slate-400">
+                <span />
+                <span className="px-2.5">{t('qFinance.suppliers.materialColumns.name')}</span>
+                <span className="px-2.5">{t('qFinance.suppliers.materialColumns.brand')}</span>
+                <span className="px-2.5">{t('qFinance.suppliers.materialColumns.price')}</span>
+                <span />
+              </div>
+              {materials.map(m => <MaterialRow key={m.id} material={m} />)}
+            </>
           )}
         </div>
         </>}

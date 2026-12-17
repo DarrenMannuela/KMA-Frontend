@@ -1,0 +1,39 @@
+{
+  "qFinance": {
+    "overview": {
+      "vsLastYear": "{{arrow}} {{change}} vs last year"
+    },
+    "ledger": {
+      "noLinesInPeriod": "No lines in {{period}} yet.",
+      "showPeriod": "Show {{period}}",
+      "lineN": "Line {{n}}",
+      "pasteTipTouch": "On a computer you can also paste rows copied from Excel."
+    },
+    "budgets": {
+      "noBudgetsTitle": "No budgets yet",
+      "noBudgetsBody": "Set a monthly limit for production, operations or one category, and see how much of it is used as each month goes.",
+      "noRecurringTitle": "No recurring costs yet",
+      "addRecurring": "Add a recurring cost",
+      "includeEachMonth": "Add {{name}} each month"
+    },
+    "buktiKas": {
+      "addLine": "Add line",
+      "editLine": "Edit {{name}}",
+      "deleteLine": "Delete {{name}}"
+    },
+    "suppliers": {
+      "catalogueIntro": "Materials, colours and the current price for this supplier — picked up automatically by the Kas Bon colour picker and the Ledger's own swatch.",
+      "availableLabel": "{{code}} available from the supplier",
+      "designsIntro": "This supplier works from designs: each logo or slogan it makes for KMA, with a photo, where it goes, its size and the price per piece. A Kas Bon line picks one of these the way a fabric line picks a colour.",
+      "designsEmpty": "No designs yet. Add each logo or slogan this supplier makes, with a photo of the stitched or printed sample.",
+      "noPhotos": "This supplier has no photos yet. Upload one above, or use a photo from this device.",
+      "colourOf": "Colour of {{code}}",
+      "newColour": "Colour of the new code",
+      "materialColumns": {
+        "name": "Material",
+        "brand": "Brand",
+        "price": "Price"
+      }
+    }
+  }
+}

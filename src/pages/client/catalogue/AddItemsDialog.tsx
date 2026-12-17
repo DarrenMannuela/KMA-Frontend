@@ -70,17 +70,17 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
           <span className="field-label">{t('catalogue.add.sizes')}</span>
           <div className="flex flex-wrap gap-1.5 mt-1">
             {[...new Set([...PRESET_SIZES, ...sizes])].map(s => (
-              <button key={s} type="button" onClick={() => toggle(s)}
-                className={`px-3 py-1 rounded-lg text-sm border ${sizes.includes(s) ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
+              <button key={s} type="button" onClick={() => toggle(s)} aria-pressed={sizes.includes(s)}
+                className={`tap justify-center min-w-[2.75rem] px-3 py-1 rounded-lg text-sm border ${sizes.includes(s) ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
                 {s}
               </button>
             ))}
-            <input className="field !w-32 !py-1 text-sm" placeholder={t('catalogue.add.otherSizes')} value={custom}
+            <input className="field !w-32 !py-1 text-sm" placeholder={t('catalogue.add.otherSizes')} aria-label={t('catalogue.add.otherSizes')} value={custom}
               onChange={e => setCustom(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }}
               onBlur={addCustom} />
           </div>
-          {!sizes.length && <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">{t('catalogue.add.noSizePicked')}</p>}
+          {!sizes.length && <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('catalogue.add.noSizePicked')}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -98,12 +98,12 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
             {sizes.map(s => (
               <div key={s} className="flex items-center gap-3 px-3 py-1.5 text-sm">
                 <span className="w-14 font-medium text-navy-900 dark:text-slate-100">{s}</span>
-                <input className="field !py-1 font-mono flex-1" inputMode="numeric" placeholder={allPrice ? formatThousands(allPrice) : t('catalogue.item.pricePlaceholder')}
+                <input className="field !py-1 font-mono flex-1 min-w-0" inputMode="numeric" aria-label={t('qOrders.priceForSize', { size: s })} placeholder={allPrice ? formatThousands(allPrice) : t('catalogue.item.pricePlaceholder')}
                   value={own[s] != null ? formatThousands(own[s]) : ''}
                   onChange={e => { const v = stripCommas(e.target.value); setOwn(p => ({ ...p, [s]: v })) }}
                   onBlur={() => setOwn(p => { const n = { ...p }; if (!n[s]) delete n[s]; return n })} />
                 {existing.has(exact(name, s)) && <span className="badge-amber text-[10px]">{t('catalogue.add.alreadyThere')}</span>}
-                <button className="btn-ghost !p-1" title={t('catalogue.add.leaveOut')} aria-label={t('catalogue.add.leaveOut')} onClick={() => toggle(s)}><X size={13} /></button>
+                <button type="button" className="btn-ghost !p-1" title={t('catalogue.add.leaveOut')} aria-label={`${t('catalogue.add.leaveOut')}: ${s}`} onClick={() => toggle(s)}><X size={13} aria-hidden /></button>
               </div>
             ))}
           </div>

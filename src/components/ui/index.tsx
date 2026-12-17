@@ -8,9 +8,13 @@ import { useDialog } from '@/hooks/useDialog'
 
 // ─── Spinner ──────────────────────────────────────────────────────────────────
 export function Spinner({ className = '' }: { className?: string }) {
+  const { t } = useTranslation()
+  // role=status + a hidden word: a screen reader hears "Loading…" instead of
+  // nothing while the icon spins.
   return (
-    <div className={`flex items-center justify-center py-16 ${className}`}>
-      <Loader2 className="w-6 h-6 text-navy-400 animate-spin" />
+    <div role="status" className={`flex items-center justify-center py-16 ${className}`}>
+      <Loader2 className="w-6 h-6 text-navy-400 animate-spin" aria-hidden />
+      <span className="sr-only">{t('common.loading')}</span>
     </div>
   )
 }
@@ -24,8 +28,8 @@ export function EmptyState({ icon: Icon, title, subtitle, action }: {
   action?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-slate-300 dark:text-navy-700">
-      <Icon className="w-12 h-12 mb-3 opacity-40" />
+    <div className="flex flex-col items-center justify-center py-16 px-4 text-center text-slate-300 dark:text-navy-500">
+      <Icon className="w-12 h-12 mb-3 opacity-40" aria-hidden />
       <p className="font-medium text-slate-600 text-sm dark:text-slate-300">{title}</p>
       {subtitle && <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{subtitle}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -87,11 +91,13 @@ export function ConfirmDialog({ message, onConfirm, onCancel, confirmLabel, focu
   const confirmRef = useRef<HTMLButtonElement>(null)
   useDialog(panelRef, onCancel, focusConfirm ? confirmRef : cancelRef)
 
+  // The message is the dialog's name: there's no title above it, and a
+  // screen reader then says it once, as the dialog opens.
   const panelProps = {
     ref: panelRef,
     role: 'alertdialog',
     'aria-modal': true,
-    'aria-describedby': messageId,
+    'aria-labelledby': messageId,
     tabIndex: -1,
   } as const
 
@@ -148,9 +154,26 @@ export function FormField({ label, children, required }: {
   children: React.ReactNode
   required?: boolean
 }) {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const labelRef = useRef<HTMLLabelElement>(null)
+  const fallbackId = useId()
+  // Ties the label to the field under it, so a screen reader names the field
+  // and tapping the label focuses it. Done on the DOM, after render, because
+  // the field is whatever the caller passed in (an input, a select, a
+  // custom picker with one inside); fields that already have a name of
+  // their own are left alone.
+  useEffect(() => {
+    const field = wrapRef.current?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')
+    const labelEl = labelRef.current
+    if (!field || !labelEl) return
+    if (field.labels?.length || field.hasAttribute('aria-label') || field.hasAttribute('aria-labelledby')) return
+    if (!field.id) field.id = fallbackId
+    labelEl.htmlFor = field.id
+  })
   return (
-    <div>
-      <label className="field-label">
+    <div ref={wrapRef}>
+      <label ref={labelRef} className="field-label">
         {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
       {children}

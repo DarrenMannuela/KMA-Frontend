@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { authApi, AuthApiError } from '@/api/authApi'
 import { endClosedSession, forgetTab, markTabSignedIn, visitIsStillOpen } from '@/utils/tabSession'
@@ -104,8 +104,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // One object per change, not per render: every useAuth() caller (route
+  // guards, the top bar, pages) re-rendered whenever this provider did.
+  const value = useMemo(
+    () => ({ user, status, login, mfaLogin, acceptInvite, logout, retryMe }),
+    [user, status, login, mfaLogin, acceptInvite, logout, retryMe],
+  )
+
   return (
-    <AuthContext.Provider value={{ user, status, login, mfaLogin, acceptInvite, logout, retryMe }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   )

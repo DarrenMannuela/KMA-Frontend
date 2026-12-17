@@ -22,11 +22,13 @@ export function primaryContactPhone(clientId: number | null, contacts: ClientCon
  *  and a bare national number with neither gets 62 prepended. */
 export function waLink(phoneNumber: string | null | undefined, message: string): string | null {
   if (!phoneNumber) return null
-  let digits = phoneNumber.replace(/[^\d+]/g, '')
+  // Only a leading + means "country code follows"; any other + is noise.
+  let digits = phoneNumber.trim().replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '')
   if (digits.startsWith('+')) digits = digits.slice(1)
   else if (digits.startsWith('0')) digits = '62' + digits.slice(1)
   else if (!digits.startsWith('62')) digits = '62' + digits
-  if (digits.length < 10) return null
+  // Real numbers are 10–15 digits with the country code (E.164).
+  if (digits.length < 10 || digits.length > 15) return null
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
 }
 

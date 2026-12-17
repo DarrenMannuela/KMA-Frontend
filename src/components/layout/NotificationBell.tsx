@@ -50,16 +50,23 @@ export function NotificationBell() {
 
   const panel = (
     <>
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-navy-800">
-        <h2 className="text-sm font-semibold text-navy-900 dark:text-slate-50">{t('notifications.title')}</h2>
-        {count > 0 && <span className="text-xs text-slate-500 dark:text-slate-400">{t('notifications.unreadCount', { count })}</span>}
+      {/* One line even on a phone: the count is a small pill by the title
+          and "Mark all as read" doesn't wrap (both used to fold onto two
+          lines each). */}
+      <div className="flex items-center gap-2 pl-4 pr-2 py-1.5 min-h-[3.25rem] border-b border-slate-100 dark:border-navy-800">
+        <h2 className="text-sm font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50">{t('notifications.title')}</h2>
+        {count > 0 && (
+          <span className="rounded-full bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-red-700 dark:bg-red-500/10 dark:text-red-300" title={t('notifications.unreadCount', { count })}>
+            <span aria-hidden>{count}</span><span className="sr-only">{t('notifications.unreadCount', { count })}</span>
+          </span>
+        )}
         {count > 0 && (
           <button type="button" onClick={() => markRead(unread.map(n => n.id))}
-            className="tap ml-auto inline-flex items-center gap-1 text-xs font-medium text-navy-600 hover:text-navy-800 dark:text-navy-300 dark:hover:text-slate-100">
+            className="tap ml-auto inline-flex items-center gap-1 px-2 rounded-lg whitespace-nowrap text-xs font-medium text-navy-600 hover:text-navy-800 hover:bg-slate-50 dark:text-navy-300 dark:hover:text-slate-100 dark:hover:bg-white/5">
             <CheckCheck size={14} aria-hidden /> {t('notifications.markAllRead')}
           </button>
         )}
-        {isMobile && <button type="button" onClick={() => setOpen(false)} className={`btn-ghost !px-0 ${count > 0 ? '' : 'ml-auto'}`} aria-label={t('common.close')}><X size={18} /></button>}
+        {isMobile && <button type="button" onClick={() => setOpen(false)} className={`btn-ghost !px-0 shrink-0 ${count > 0 ? '' : 'ml-auto'}`} aria-label={t('common.close')}><X size={18} /></button>}
       </div>
       {sorted.length === 0 ? (
         <div className="px-6 py-10 text-center">
@@ -97,19 +104,24 @@ export function NotificationBell() {
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        aria-label={count ? t('notifications.bellLabelCount', { count }) : t('notifications.title')}
+        aria-haspopup="dialog"
         title={t('notifications.title')}
-        className="btn-ghost !px-2 relative"
+        className="btn-ghost tap-square !px-2 relative"
       >
-        <Bell className="w-4 h-4" />
+        {/* Named by text inside, not an aria-label: the visible count must be
+            part of the name (axe: label-content-name-mismatch). */}
+        <span className="sr-only">{count ? t('notifications.bellLabelCount', { count }) : t('notifications.title')}</span>
+        <Bell className="w-4 h-4" aria-hidden />
         {count > 0 && (
-          <span className="absolute top-0.5 right-0.5 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold leading-[1.05rem] text-center tabular-nums">
-            {count > 9 ? '9+' : count}
+          // The real number (it was capped at "9+", which with a dozen
+          // overdue invoices was all it ever showed); 99+ past that.
+          <span aria-hidden className="absolute top-0.5 right-0 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold leading-[1.05rem] text-center tabular-nums ring-2 ring-white dark:ring-navy-900">
+            {count > 99 ? '99+' : count}
           </span>
         )}
       </button>
       {open && !isMobile && (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-40 w-[24rem] max-h-[70vh] overflow-y-auto bg-white rounded-xl border border-slate-100 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:bg-navy-900 dark:border-navy-800">
+        <div role="dialog" aria-label={t('notifications.title')} className="absolute right-0 top-[calc(100%+8px)] z-40 w-[24rem] max-h-[70vh] overflow-y-auto bg-white rounded-xl border border-slate-100 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:bg-navy-900 dark:border-navy-800">
           {panel}
         </div>
       )}

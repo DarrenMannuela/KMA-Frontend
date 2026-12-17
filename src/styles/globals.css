@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+/* The fonts (Sora, DM Mono) load from index.html's <link>, with a
+   preconnect, not from an @import here: an @import is only found once this
+   whole stylesheet has arrived, which held back the first paint. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -35,6 +37,9 @@
   html { scroll-behavior: smooth; }
 
   body {
+    /* A word too long for its line (a pasted link, a code with no spaces)
+       wraps instead of running out of its box. */
+    overflow-wrap: break-word;
     font-family: 'Sora', sans-serif;
     background: #f1f5f9;
     color: #0f172a;
@@ -57,9 +62,14 @@
 
 @layer components {
   /* ── Buttons ── */
+  /* A keyboard user's focus shows as a ring around the button, navy (gold
+     in dark mode, where navy disappears into the page). The colour is set
+     at rest too, so the ring doesn't fade in from white with transition-all. */
   .btn {
     @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg font-body font-medium text-sm
-           transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+           transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed
+           outline-navy-500 dark:outline-gold-400
+           focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2;
   }
   /* Primary action buttons flip to gold in dark mode for the same reason
      the mobile override below does: navy-900 stops reading as "the accent
@@ -111,8 +121,11 @@
   .kma-table tbody td { @apply px-3 py-3 text-slate-700 dark:text-slate-300; }
 
   /* ── ID chip ── */
+  /* A document number (order, invoice, DO/SJ): told apart by its mono face
+     and navy ink alone. A bordered box around the number on every row of
+     every list was a column of boxes competing with the data. */
   .id-chip {
-    @apply font-mono text-xs whitespace-nowrap bg-navy-50 text-navy-700 px-2 py-0.5 rounded border border-navy-100 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700;
+    @apply font-mono text-xs whitespace-nowrap text-navy-700 dark:text-navy-200;
   }
 
   /* ── Currency ── */
@@ -156,6 +169,9 @@
        h-8 icon buttons) are for a mouse; on a phone they were easy to miss
        and easy to hit the neighbour of. */
     .btn, .btn-primary, .btn-gold, .btn-secondary, .btn-ghost, .btn-danger { min-height: 2.75rem; }
+    /* Text boxes and dropdowns too: a toolbar's compact search or filter
+       (py-1.5, py-2) came out 34-38px tall. Not textareas, which size by rows. */
+    input.field:not([type=checkbox]):not([type=radio]), select.field { min-height: 2.75rem; }
     /* The same for a link or small text button that isn't a .btn (a "View
        all", a filter pill, an icon link): add `tap`. */
     .tap { min-height: 2.75rem; display: inline-flex; align-items: center; }
@@ -228,6 +244,14 @@ table[data-density='compact'] tr.group\/gh > td { padding-top: 0.375rem; padding
 .delay-2  { animation-delay: 0.10s; }
 .delay-3  { animation-delay: 0.15s; }
 .delay-4  { animation-delay: 0.20s; }
+
+/* Someone who has asked their device for less motion gets none of the
+   entrance animations (fade, nudge, sheet sliding up) or smooth scrolling;
+   everything simply appears where it ends up. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .fade-up, .fade-in, .slide-up { animation: none; }
+}
 
 /* Notices never print (see App.tsx). */
 @media print {

@@ -22,8 +22,8 @@ export function ChangeFields({ change, onChange }: { change: Change & { text: st
       <FormField label={t('catalogue.raise.changeBy')}>
         <div className="flex rounded-xl border border-slate-200 overflow-hidden text-sm dark:border-navy-700">
           {(['pct', 'rp'] as const).map(m => (
-            <button key={m} type="button" onClick={() => onChange({ ...change, mode: m, text: '', amount: 0 })}
-              className={`flex-1 py-2 ${change.mode === m ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-white/5'}`}>
+            <button key={m} type="button" aria-pressed={change.mode === m} onClick={() => onChange({ ...change, mode: m, text: '', amount: 0 })}
+              className={`tap justify-center flex-1 py-2 ${change.mode === m ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-white/5'}`}>
               {m === 'pct' ? t('catalogue.raise.percent') : t('catalogue.raise.rupiah')}
             </button>
           ))}

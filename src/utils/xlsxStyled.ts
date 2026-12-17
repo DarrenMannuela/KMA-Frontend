@@ -180,7 +180,7 @@ export function buildStyledXlsx(sheet: StyledSheet): Blob {
   const enc = new TextEncoder()
   const styles = new Styles()
   const sheetText = sheetXml(sheet, styles) // registers the styles it uses
-  const name = esc(sheet.name.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || 'Sheet1')
+  const name = esc(sheet.name.replace(/[[\]:*?/\\]/g, ' ').replace(/^'+|'+$/g, '').trim().slice(0, 31) || 'Sheet1')
   const hasImage = !!sheet.image
   const text = (n: string, t: string) => ({ name: n, data: enc.encode(t) })
   const files: { name: string; data: Uint8Array }[] = [

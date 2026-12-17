@@ -1,5 +1,6 @@
 import { ErrorState } from './Page'
-import { useDeferredValue, useEffect, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Kbd } from '@/components/shortcuts/Kbd'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -253,25 +254,28 @@ export function CrudPage<T extends { id: string | number }>({
                     open()
                   }}
                 >
-                  {/* Left: the title and the muted line (id, date…), wrapping
-                      as a whole; right: the amount over the status badge. */}
+                  {/* Two lines: the title with the amount beside it, then the
+                      muted line (id, date…) with the status badge at its end.
+                      The badge used to stack under the amount, and a long one
+                      ("Menunggu pembayaran") squeezed the title to half the
+                      card; on the second line it only wraps when it must. */}
                   <div className="flex-1 min-w-0">
-                    <div className="text-[15px] font-medium leading-snug text-navy-900 break-words dark:text-slate-50">
-                      {titleCol ? cell(titleCol) : String(row.id)}
+                    <div className="flex items-start gap-3">
+                      <div className="flex-1 min-w-0 text-[15px] font-medium leading-snug text-navy-900 break-words dark:text-slate-50">
+                        {titleCol ? cell(titleCol) : String(row.id)}
+                      </div>
+                      {amountCol && <div className="shrink-0 pt-px font-mono font-semibold text-sm tabular-nums text-navy-900 text-right dark:text-slate-50 [&_*]:whitespace-nowrap">{cell(amountCol)}</div>}
+                      {/* No amount (a supplier's category): the badge takes its place. */}
+                      {!amountCol && badgeCol && <div className="shrink-0">{cell(badgeCol)}</div>}
                     </div>
-                    {metaCols.length > 0 && (
+                    {(metaCols.length > 0 || (badgeCol && amountCol)) && (
                       <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                         {/* An empty value (a bare "—") is left off the line. */}
-                        {metaCols.map(c => [c, cell(c)] as const).filter(([, v]) => v !== '—' && v !== '' && v != null).map(([c, v]) => <span key={String(c.key)} className="min-w-0 truncate">{v}</span>)}
+                        {metaCols.map(c => [c, cell(c)] as const).filter(([, v]) => v !== '—' && v !== '' && v != null).map(([c, v]) => <span key={String(c.key)} className="min-w-0 max-w-full truncate">{v}</span>)}
+                        {badgeCol && amountCol && <span className="ml-auto shrink-0">{cell(badgeCol)}</span>}
                       </div>
                     )}
                   </div>
-                  {(amountCol || badgeCol) && (
-                    <div className="shrink-0 flex flex-col items-end gap-1.5 pl-2">
-                      {amountCol && <div className="font-mono font-semibold text-sm tabular-nums text-navy-900 whitespace-nowrap text-right dark:text-slate-50">{cell(amountCol)}</div>}
-                      {badgeCol && <div>{cell(badgeCol)}</div>}
-                    </div>
-                  )}
                   <button
                     type="button"
                     onClick={() => setSheetRow(row)}
@@ -334,7 +338,7 @@ export function CrudPage<T extends { id: string | number }>({
                       <div
                         ref={setCellRef(`${row.id}:${ci}`)}
                         tabIndex={-1}
-                        className="px-2.5 py-1.5 min-h-[2rem] flex items-center focus:outline-none focus:bg-navy-50/50 dark:focus:bg-navy-800/50 rounded-sm"
+                        className="px-2.5 py-1.5 min-h-[2rem] flex items-center focus:outline-none focus:bg-navy-50/50 focus:ring-1 focus:ring-inset focus:ring-navy-400 dark:focus:bg-navy-800/50 rounded-sm"
                         onKeyDown={e => {
                           const d = arrowDeltas[e.key]
                           if (d) { e.preventDefault(); moveFocus(row.id, ci, d[0], d[1]) }
@@ -433,13 +437,16 @@ function RowSheet({ title, details, actions, onEdit, onDelete, onClose }: {
 }) {
   const { t } = useTranslation()
   const panelRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
   useDialog(panelRef, onClose)
-  return (
+  // At the end of <body>, like Modal: a list inside an animated (transformed)
+  // ancestor would otherwise pin the sheet to that ancestor, not the screen.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end bg-navy-950/30 backdrop-blur-sm fade-in" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div ref={panelRef} role="dialog" aria-modal="true" tabIndex={-1}
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         className="w-full max-h-[85vh] overflow-y-auto bg-white rounded-t-2xl shadow-2xl slide-up outline-none pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:bg-navy-900">
         <div className="sticky top-0 z-[1] flex items-start gap-3 bg-white px-4 pt-4 pb-3 border-b border-slate-100 dark:bg-navy-900 dark:border-navy-800">
-          <div className="flex-1 min-w-0 text-base font-semibold text-navy-900 break-words dark:text-slate-50">{title}</div>
+          <div id={titleId} className="flex-1 min-w-0 text-base font-semibold text-navy-900 break-words dark:text-slate-50">{title}</div>
           <button type="button" onClick={onClose} className="btn-ghost !px-0 -mt-2 -mr-1" aria-label={t('common.close')}><X className="w-5 h-5" /></button>
         </div>
         {details.length > 0 && (
@@ -462,6 +469,7 @@ function RowSheet({ title, details, actions, onEdit, onDelete, onClose }: {
           <button type="button" className="btn-ghost !text-red-600 dark:!text-red-400" onClick={onDelete}><Trash2 className="w-4 h-4" /> {t('common.delete')}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

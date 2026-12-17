@@ -1,0 +1,32 @@
+{
+  "qShell": {
+    "topbar": {
+      "accountMenu": "Menu akun",
+      "twoFactorOn": "Aktif"
+    },
+    "sidebar": {
+      "label": "Menu utama"
+    },
+    "dashboard": {
+      "noneYet": "Belum ada bulan ini · {{month}}: {{before}}",
+      "earlyMonth": "Bulan baru mulai · {{month}} tgl 1–{{day}}: {{before}}",
+      "moreThan": "{{arrow}} {{count}} lebih banyak dari {{month}}",
+      "fewerThan": "{{arrow}} {{count}} lebih sedikit dari {{month}}",
+      "noneYetShort": "Belum ada · {{month}}: {{before}}"
+    },
+    "delivery": {
+      "type": "Jenis",
+      "idPlaceholder": "cth. {{id}}",
+      "partialDocs": "Baru {{added}} dari {{total}} dokumen yang ditambahkan ke {{id}} — tambahkan sisanya dari halamannya.",
+      "actions": "Aksi"
+    },
+    "users": {
+      "you": "Anda",
+      "actions": "Aksi"
+    },
+    "auth": {
+      "showPassword": "Tampilkan kata sandi",
+      "hidePassword": "Sembunyikan kata sandi"
+    }
+  }
+}

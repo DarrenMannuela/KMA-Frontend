@@ -63,7 +63,7 @@ export function SetPasswordPage() {
           </p>
           <button
             onClick={() => navigate('/login')}
-            className="mt-6 text-sm font-semibold text-navy-700 hover:text-navy-900 transition-colors dark:text-slate-200 dark:hover:text-slate-50"
+            className="tap mt-4 px-2 text-sm font-semibold text-navy-700 hover:text-navy-900 transition-colors dark:text-slate-200 dark:hover:text-slate-50"
           >
             {t('auth.setPassword.goToSignIn')}
           </button>
@@ -109,8 +109,9 @@ export function SetPasswordPage() {
               <button
                 type="button"
                 onClick={() => setShowPasswords(v => !v)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md text-slate-500 hover:text-navy-700 transition-colors dark:text-slate-400 dark:hover:text-slate-400"
-                tabIndex={-1}
+                className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400 text-slate-500 hover:text-navy-700 transition-colors dark:text-slate-400 dark:hover:text-slate-200"
+                aria-label={showPasswords ? t('qShell.auth.hidePassword') : t('qShell.auth.showPassword')}
+                aria-pressed={showPasswords}
               >
                 {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -138,7 +139,7 @@ export function SetPasswordPage() {
           </div>
 
           {error && (
-            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400">{error}</p>
+            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>
           )}
 
           <button
