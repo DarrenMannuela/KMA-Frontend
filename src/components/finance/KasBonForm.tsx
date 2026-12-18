@@ -30,13 +30,15 @@ interface KasBonFormProps {
   headerId?: string
   lines?: DraftLine[]
   defaultSupplierId?: number
+  /** Opened from an order's page: the first line is for that order. */
+  orderId?: string
   onClose: () => void
 }
 
 const isBlank = (d: DraftLine) => !d.name.trim() && !d.category.trim() && !d.price.trim()
 
 /** A Kas Bon with all its lines, entered in one go. */
-export function KasBonForm({ kind, headers, suppliers, orders, categories, headerId: existingId, lines: initialLines, defaultSupplierId, onClose }: KasBonFormProps) {
+export function KasBonForm({ kind, headers, suppliers, orders, categories, headerId: existingId, lines: initialLines, defaultSupplierId, orderId, onClose }: KasBonFormProps) {
   const { t } = useTranslation()
   const existing = existingId ? headers.find(h => h.id === existingId) : undefined
   const defaults = (k: Kind): Partial<DraftLine> => (k === 'production' ? { supplier_id: defaultSupplierId ?? suppliers[0]?.id ?? 0 } : {})
@@ -45,7 +47,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
   const [idTouched, setIdTouched] = useState(!!existing)
   const [description, setDescription] = useState(existing?.description ?? '')
   const [lines, setLines] = useState<DraftLine[]>(() =>
-    initialLines?.length ? initialLines.map(l => ({ ...defaults(l.kind), ...l })) : [newDraft(kind, defaults(kind))])
+    initialLines?.length ? initialLines.map(l => ({ ...defaults(l.kind), ...l })) : [newDraft(kind, { ...defaults(kind), order_id: orderId ?? '' })])
   const [showErrors, setShowErrors] = useState(false)
   const save = useFinanceBatch()
   // SAI's static catalogue plus every database-backed supplier's own.
@@ -138,8 +140,15 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
   const submit = () => {
     setShowErrors(true)
     const headerId = id.trim().toUpperCase()
-    if (!headerId || !date) return
-    if (!filled.length || problems.some(Boolean)) return
+    // As the other forms do: the cursor goes to the first thing to fix, and
+    // each says what's wrong under itself.
+    if (!headerId || !date) {
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(!headerId ? '#kasbon-id' : '#kasbon-date')?.focus())
+      return
+    }
+    if (!filled.length) return focusLine(0)
+    const firstProblem = problems.findIndex(Boolean)
+    if (firstProblem >= 0) return focusLine(lines.indexOf(filled[firstProblem]))
     const desc = description.trim().toUpperCase() ||
       (filled[0].kind === 'production' ? filled[0].name : filled[0].category).trim().toUpperCase()
     let batch: FinanceBatch
@@ -178,9 +187,12 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
       >
         <div className="grid grid-cols-1 sm:grid-cols-[10rem_10rem_1fr] gap-3">
           <label className="block">
-            <span className="field-label">{t('kasBon.kasBonId')}</span>
+            <span className="field-label">{t('kasBon.kasBonId')}<span className="text-red-500 ml-0.5">*</span></span>
             <input
-              className={`field font-mono ${showErrors && !id.trim() ? 'border-red-300' : ''}`}
+              id="kasbon-id"
+              className="field font-mono"
+              aria-invalid={showErrors && !id.trim() ? true : undefined}
+              aria-describedby={showErrors && !id.trim() ? 'kasbon-id-error' : undefined}
               value={id}
               maxLength={40}
               disabled={!!existing}
@@ -188,11 +200,15 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
               list="kasbon-ids"
             />
             <datalist id="kasbon-ids">{headers.slice(-200).map(h => <option key={h.id} value={h.id} />)}</datalist>
-            {!existing && target && <span className="text-[11px] text-amber-600 dark:text-amber-400">{t('kasBon.existsWillAdd')}</span>}
+            {!existing && target && <span className="text-[11px] text-amber-700 dark:text-amber-400">{t('kasBon.existsWillAdd')}</span>}
+            {showErrors && !id.trim() && <span id="kasbon-id-error" className="block mt-1 text-xs font-medium text-red-600 dark:text-red-400">{t('formCheck.required', { field: t('kasBon.kasBonId') })}</span>}
           </label>
           <label className="block">
-            <span className="field-label">{t('common.date')}</span>
-            <input type="date" className="field" value={date} onChange={e => changeDate(e.target.value)} />
+            <span className="field-label">{t('common.date')}<span className="text-red-500 ml-0.5">*</span></span>
+            <input id="kasbon-date" type="date" className="field" value={date} onChange={e => changeDate(e.target.value)}
+              aria-invalid={showErrors && !date ? true : undefined}
+              aria-describedby={showErrors && !date ? 'kasbon-date-error' : undefined} />
+            {showErrors && !date && <span id="kasbon-date-error" className="block mt-1 text-xs font-medium text-red-600 dark:text-red-400">{t('formCheck.required', { field: t('common.date') })}</span>}
           </label>
           <label className="block">
             <span className="field-label">{t('ledger.columns.description')}</span>
@@ -303,6 +319,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                           aria-label={t('ledger.columns.qty')}
                           placeholder={t('ledger.columns.qty')}
                           value={l.qty}
+                          maxLength={10}
                           onChange={e => setLine(l.key, { qty: e.target.value.replace(/[^\d.,]/g, '') })}
                           {...keys}
                         />
@@ -319,7 +336,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                       aria-label={t('ledger.columns.price')}
                       placeholder={t('ledger.columns.price')}
                       value={l.price ? Number(l.price).toLocaleString('id-ID') : ''}
-                      onChange={e => setLine(l.key, { price: e.target.value.replace(/\D/g, '') })}
+                      onChange={e => setLine(l.key, { price: e.target.value.replace(/\D/g, '').slice(0, 12) })}
                       {...keys}
                     />
                     <span className="text-right font-mono text-sm text-slate-700 tabular-nums dark:text-slate-300" aria-label={t('ledger.columns.total')}>{formatRp(draftTotal(l))}</span>
@@ -336,7 +353,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                       <Trash2 size={14} />
                     </button>
                   </div>
-                  {problem && <p className="mt-1 text-[11px] text-red-500 dark:text-red-400">{problem}</p>}
+                  {problem && <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{problem}</p>}
                   {!problem && lineDesigns.length > 0 && !catMatch && (
                     <button type="button"
                       onClick={() => setDesignPick({ key: l.key, designs: lineDesigns, supplierName: supplierName ?? '', price: Number(l.price) || 0, selectedId: design?.id })}
@@ -423,8 +440,8 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
         <p className="hidden dock:block text-xs text-slate-500 dark:text-slate-400">
           {t('kasBon.hint')}
         </p>
-        {showErrors && !filled.length && <p className="text-sm text-red-500 dark:text-red-400">{t('kasBon.addAtLeastOne')}</p>}
-        <div className="flex justify-end gap-2 pt-1">
+        {showErrors && !filled.length && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t('kasBon.addAtLeastOne')}</p>}
+        <div className="form-actions flex justify-end gap-2 pt-1">
           <button type="button" className="btn-secondary" onClick={close}>{t('common.cancel')}</button>
           <button type="button" className="btn-primary" onClick={submit} disabled={save.isPending}>
             {save.isPending ? t('common.saving') : t('kasBon.saveLines', { count: filled.length, n: filled.length || '' })}

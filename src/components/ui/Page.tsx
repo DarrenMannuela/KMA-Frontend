@@ -27,11 +27,14 @@ export function PageHeader({ title, subtitle, actions }: {
 }
 
 /** A white card, optionally with a title row (and actions on its right). */
-export function Card({ id, title, icon: Icon, actions, children, className = '', bodyClassName = 'p-5' }: {
+export function Card({ id, title, icon: Icon, actions, actionsFullOnPhone = false, children, className = '', bodyClassName = 'p-5' }: {
   id?: string
   title?: ReactNode
   icon?: LucideIcon
   actions?: ReactNode
+  /** The actions take their own full-width row on a phone (a switch whose
+   *  options share the width), instead of hanging at the right. */
+  actionsFullOnPhone?: boolean
   children: ReactNode
   className?: string
   bodyClassName?: string
@@ -42,7 +45,7 @@ export function Card({ id, title, icon: Icon, actions, children, className = '',
         <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
           {Icon && <Icon className="w-4 h-4 text-navy-500" />}
           {title && <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-100">{title}</h3>}
-          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div className={`ml-auto flex flex-wrap items-center gap-2 ${actionsFullOnPhone ? 'w-full sm:w-auto' : ''}`}>{actions}</div>}
         </div>
       )}
       <div className={bodyClassName}>{children}</div>

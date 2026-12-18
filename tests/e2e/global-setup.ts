@@ -1,5 +1,5 @@
 import { chromium, type FullConfig } from '@playwright/test'
-import { requireCreds, login } from './fixtures'
+import { requireCreds, login, keepSessionOnClose } from './fixtures'
 
 // Logs in once for the whole run and saves the session to disk; every spec
 // file loads it via playwright.config.ts's `use.storageState` instead of
@@ -14,6 +14,7 @@ export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0].use.baseURL
   const browser = await chromium.launch()
   const page = await browser.newPage({ baseURL })
+  await keepSessionOnClose(page)
   await login(page, email, password)
   await page.context().storageState({ path: 'tests/e2e/.auth/state.json' })
   await browser.close()

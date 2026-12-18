@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Pencil, Plus, Repeat, Scale, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
-import { formatRp } from '@/components/ui'
+import { Form, FormField, formatRp } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import {
   useBudgets, useSetBudget, useRecurringCosts, useSaveRecurringCost, useDeleteRecurringCost, usePostRecurringMonth, useFinanceHeaders,
@@ -99,7 +99,7 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
 
   return (
     <Modal title={t('finance.budgets.modalTitle')} onClose={onClose}>
-      <div className="space-y-2">
+      <Form onSubmit={save} className="space-y-2">
         <p className="text-xs text-slate-500 dark:text-slate-400">{t('finance.budgets.modalHint')}</p>
         {rows.map(r => {
           const k = `${r.scope}|${r.category}`
@@ -108,21 +108,22 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
               <span className={`flex-1 text-sm ${r.category ? 'text-slate-600 pl-3 dark:text-slate-300' : 'font-medium text-navy-900 dark:text-slate-50'}`}>{r.label}</span>
               <input className="field !w-40 text-right font-mono" inputMode="numeric" placeholder="—"
                 value={values[k] ? Number(values[k]).toLocaleString('id-ID') : ''}
-                onChange={e => setValues(v => ({ ...v, [k]: e.target.value.replace(/\D/g, '') }))} />
+                onChange={e => setValues(v => ({ ...v, [k]: e.target.value.replace(/\D/g, '').slice(0, 12) }))} />
             </label>
           )
         })}
         <div className="flex items-center gap-3 pt-2 border-t border-slate-100 dark:border-navy-800">
-          <input className="field flex-1" placeholder={t('finance.budgets.anotherCategoryPlaceholder')} value={newCategory} onChange={e => setNewCategory(e.target.value.toUpperCase())} />
+          <input className="field flex-1 min-w-0" aria-label={t('finance.budgets.anotherCategoryPlaceholder')} placeholder={t('finance.budgets.anotherCategoryPlaceholder')} value={newCategory} onChange={e => setNewCategory(e.target.value.toUpperCase())} />
           <input className="field !w-40 text-right font-mono" inputMode="numeric" placeholder="—"
             value={values.__new ? Number(values.__new).toLocaleString('id-ID') : ''}
-            onChange={e => setValues(v => ({ ...v, __new: e.target.value.replace(/\D/g, '') }))} />
+            aria-label={t('finance.budgets.amountEachMonth')}
+            onChange={e => setValues(v => ({ ...v, __new: e.target.value.replace(/\D/g, '').slice(0, 12) }))} />
         </div>
-        <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button className="btn-primary" onClick={save} disabled={setBudget.isPending}>{t('finance.budgets.saveBudgets')}</button>
+        <div className="form-actions flex justify-end gap-2 pt-2">
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="btn-primary" disabled={setBudget.isPending}>{t('finance.budgets.saveBudgets')}</button>
         </div>
-      </div>
+      </Form>
     </Modal>
   )
 }
@@ -209,27 +210,27 @@ function RecurringEditor({ value, categories, onSave, onDelete, onClose }: {
 }) {
   const { t } = useTranslation()
   const [v, setV] = useState(value)
-  const ok = !!v.category?.trim() && (v.price ?? 0) > 0
+  // An empty category or an amount of 0 is said under its field on save (see Form).
   return (
     <Modal title={value.id ? t('finance.budgets.editModalTitleEdit') : t('finance.budgets.editModalTitleNew')} onClose={onClose} size="sm">
-      <div className="space-y-3">
-        <label className="block"><span className="field-label">{t('finance.budgets.category')}</span>
+      <Form onSubmit={() => onSave(v)} className="space-y-3">
+        <FormField label={t('finance.budgets.category')} required>
           <input className="field" list="recurring-categories" value={v.category ?? ''} onChange={e => setV({ ...v, category: e.target.value.toUpperCase() })} placeholder={t('finance.budgets.categoryPlaceholder')} />
           <datalist id="recurring-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
-        </label>
-        <label className="block"><span className="field-label">{t('finance.budgets.description')}</span>
+        </FormField>
+        <FormField label={t('finance.budgets.description')}>
           <input className="field" value={v.description ?? ''} onChange={e => setV({ ...v, description: e.target.value.toUpperCase() })} placeholder={t('finance.budgets.descriptionPlaceholder')} />
-        </label>
-        <label className="block"><span className="field-label">{t('finance.budgets.amountEachMonth')}</span>
-          <input className="field font-mono" inputMode="numeric" value={v.price ? v.price.toLocaleString('id-ID') : ''} onChange={e => setV({ ...v, price: Number(e.target.value.replace(/\D/g, '')) })} />
-        </label>
-        <div className="flex items-center gap-2 pt-1">
-          {onDelete && <button className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>}
-          <span className="flex-1" />
-          <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button className="btn-primary" disabled={!ok} onClick={() => onSave(v)}>{t('common.save')}</button>
+        </FormField>
+        <FormField label={t('finance.budgets.amountEachMonth')} required invalid={t('formCheck.moreThanZero', { field: t('finance.budgets.amountEachMonth') })}>
+          <input className="field font-mono" inputMode="numeric" pattern=".*[1-9].*" value={v.price ? v.price.toLocaleString('id-ID') : ''} onChange={e => setV({ ...v, price: Number(e.target.value.replace(/\D/g, '').slice(0, 12)) })} />
+        </FormField>
+        <div className="form-actions flex items-center gap-2 pt-1">
+          {onDelete && <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>}
+          <span className="hidden dock:block flex-1" />
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="btn-primary">{t('common.save')}</button>
         </div>
-      </div>
+      </Form>
     </Modal>
   )
 }

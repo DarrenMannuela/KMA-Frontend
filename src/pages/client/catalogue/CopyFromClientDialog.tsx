@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
-import { FormField, formatRp } from '@/components/ui'
+import { FormField, YearInput, formatRp } from '@/components/ui'
 import { clientHooks, clientItemHooks } from '@/hooks'
 import { useCatalogueBatch } from '@/hooks/catalogue'
 import type { ClientItem, ClientItemPrice } from '@/types'
@@ -73,8 +73,8 @@ export function CopyFromClientDialog({ clientId, catalogue, allPrices, year, onC
             <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <input type="checkbox" checked={withPrices} onChange={e => setWithPrices(e.target.checked)} />
               {t('catalogue.copy.withPrices')}
-              <input className="field !w-24 !py-1" type="number" value={priceYear} disabled={!withPrices}
-                onChange={e => setPriceYear(Number(e.target.value) || priceYear)} />
+              <YearInput className="field !w-24 !py-1" value={priceYear} disabled={!withPrices} onChange={setPriceYear}
+                aria-label={t('catalogue.item.year')} />
             </label>
             {withPrices && <ChangeFields change={change} onChange={setChange} />}
 
@@ -93,7 +93,7 @@ export function CopyFromClientDialog({ clientId, catalogue, allPrices, year, onC
                 </thead>
                 <tbody className="divide-y divide-slate-50 dark:divide-navy-800/60">
                   {rows.length === 0 && (
-                    <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-400 dark:text-slate-500">{t('catalogue.copy.noItems')}</td></tr>
+                    <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-500 dark:text-slate-400">{t('catalogue.copy.noItems')}</td></tr>
                   )}
                   {rows.map(({ item, latest, next, there }) => (
                     <tr key={item.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => toggle(item.id)}>
@@ -103,7 +103,7 @@ export function CopyFromClientDialog({ clientId, catalogue, allPrices, year, onC
                         {there && <span className="ml-2 badge-amber text-[10px]">{t('catalogue.copy.alreadyHere')}</span>}
                       </td>
                       <td className="px-3 py-1.5 text-right font-mono text-slate-500 dark:text-slate-400">
-                        {latest ? <>{formatRp(latest.price)} <span className="text-[10px] text-slate-400 dark:text-slate-500">{latest.year}</span></> : '—'}
+                        {latest ? <>{formatRp(latest.price)} <span className="text-[10px] text-slate-500 dark:text-slate-400">{latest.year}</span></> : '—'}
                       </td>
                       {withPrices && <td className="px-3 py-1.5 text-right font-mono font-semibold text-navy-900 dark:text-slate-100">{next != null ? formatRp(next) : '—'}</td>}
                     </tr>
@@ -111,15 +111,15 @@ export function CopyFromClientDialog({ clientId, catalogue, allPrices, year, onC
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-slate-400 dark:text-slate-500">{t('catalogue.copy.keepNotesHint', { year: priceYear })}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('catalogue.copy.keepNotesHint', { year: priceYear })}</p>
           </>
         )}
 
-        <div className="flex flex-col sm:flex-row gap-2">
-          <button className="btn-primary justify-center" disabled={!chosen.length || save.isPending} onClick={apply}>
+        <div className="form-actions flex flex-col sm:flex-row gap-2">
+          <button type="button" className="btn-primary justify-center" disabled={!chosen.length || save.isPending} onClick={apply}>
             {save.isPending ? t('catalogue.copy.copying') : t('catalogue.copy.copyItems', { count: chosen.length })}
           </button>
-          <button className="btn-secondary justify-center" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" className="btn-secondary justify-center" onClick={onClose}>{t('common.cancel')}</button>
         </div>
       </div>
     </Modal>

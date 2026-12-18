@@ -214,8 +214,9 @@ export function Ledger({ kind, initial, title }: {
   const [sort, setSort] = useState<Sort>({ key: 'date', dir: 'desc' })
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [form, setForm] = useState<{ headerId?: string; lines?: DraftLine[] } | null>(null)
-  useCreateOnArrival(() => setForm({}))
+  const [form, setForm] = useState<{ headerId?: string; lines?: DraftLine[]; orderId?: string } | null>(null)
+  // From an order's next step: a new Kas Bon whose first line is for that order.
+  useCreateOnArrival(a => setForm(a.order ? { orderId: a.order } : {}))
   const [importGrid, setImportGrid] = useState<Grid | null | undefined>(undefined)
   const [dialog, setDialog] = useState<null | 'move' | 'supplier_id' | 'category' | 'order_id' | 'delete'>(null)
   const [editing, setEditing] = useState<LedgerRow | null>(null)
@@ -766,11 +767,11 @@ export function Ledger({ kind, initial, title }: {
             <EditableCell
               type="date"
               value={first.date.slice(0, 10)}
-              format={v => <span className="text-slate-500 text-xs whitespace-nowrap dark:text-slate-400">{formatDateShort(v)}</span>}
+              format={v => <span className="text-slate-600 text-xs whitespace-nowrap dark:text-slate-400">{formatDateShort(v)}</span>}
               onSave={v => editHeader(key, first, { date: String(v) })}
             />
           ) : (
-            <span className="text-slate-500 text-xs whitespace-nowrap dark:text-slate-400">{formatDateShort(first.date)}</span>
+            <span className="text-slate-600 text-xs whitespace-nowrap dark:text-slate-400">{formatDateShort(first.date)}</span>
           )}
           {others > 0 && <span className="badge-slate !text-[10px]" title={kind === 'production' ? t('ledger.alsoHasOperationLines', { n: others }) : t('ledger.alsoHasProductionLines', { n: others })}>{kind === 'production' ? t('ledger.moreOps', { n: others }) : t('ledger.moreBahan', { n: others })}</span>}
         </>
@@ -813,7 +814,7 @@ export function Ledger({ kind, initial, title }: {
             </span>
             {/* Nothing entered yet (a month just begun) isn't a "▼ 100%" drop. */}
             {change != null && Number.isFinite(change) && total !== 0 && (
-              <span className={`text-xs font-medium ${change > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+              <span className={`text-xs font-medium ${change > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
                 {t('ledger.vsPrevious', { arrow: change > 0 ? '▲' : '▼', change: changeLabel(Math.abs(change), change > 0), period: prevName })}
               </span>
             )}
@@ -1071,7 +1072,7 @@ export function Ledger({ kind, initial, title }: {
                       ) : c.header}
                     </th>
                   ))}
-                  <th className="border border-slate-300 dark:border-navy-700" />
+                  <th className="border border-slate-300 dark:border-navy-700"><span className="sr-only">{t('common.actions')}</span></th>
                 </tr>
               </thead>
               {/* The whole sheet is one Tab stop (see useRovingCells): arrows move,
@@ -1165,7 +1166,7 @@ export function Ledger({ kind, initial, title }: {
               </div>
             )}
           </div>
-          <div className="flex items-center gap-4 px-4 py-2 border-t-2 border-slate-300 bg-slate-100 text-xs text-slate-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-400">
+          <div className="flex items-center gap-4 px-4 py-2 border-t-2 border-slate-300 bg-slate-100 text-xs text-slate-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-400">
             <span className="flex-1 min-w-0">{t('ledger.tableHint')}</span>
             <div role="group" aria-label={t('ledger.density')} className="ml-auto inline-flex shrink-0 rounded-md border border-slate-300 bg-white p-0.5 dark:border-navy-600 dark:bg-navy-950">
               {(['comfortable', 'compact'] as const).map(d => (
@@ -1205,7 +1206,7 @@ export function Ledger({ kind, initial, title }: {
 
       {form && (
         <KasBonForm kind={kind} headers={headers} suppliers={suppliers} orders={orders} categories={categories}
-          headerId={form.headerId} lines={form.lines}
+          headerId={form.headerId} lines={form.lines} orderId={form.orderId}
           defaultSupplierId={kind === 'production' && filters.group ? Number(filters.group) : undefined}
           onClose={() => setForm(null)} />
       )}

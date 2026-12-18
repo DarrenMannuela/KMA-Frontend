@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2, BookOpen, Images } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
-import { formatRp } from '@/components/ui'
+import { Form, FormField, formatRp } from '@/components/ui'
 import { SI_UNITS } from '@/utils/Units'
 import { todayISODate } from '@/utils/MonthUtils'
 import { suggestNextKasBonId } from '@/utils/KasBonId'
@@ -36,28 +36,27 @@ export function MoveDialog({ rows, headers, saving, onApply, onClose }: {
   }
   return (
     <Modal title={t('ledger.moveLinesTitle', { count: rows.length })} onClose={onClose} size="sm">
-      <div className="space-y-3">
-        <label className="block">
-          <span className="field-label">{t('ledger.toKasBon')}</span>
+      <Form onSubmit={apply} className="space-y-3">
+        <FormField label={t('ledger.toKasBon')} required>
           <input autoFocus className="field font-mono" list="move-kasbon" maxLength={40} value={id} placeholder={suggestNextKasBonId(headers)}
-            onChange={e => setId(e.target.value.toUpperCase())} onKeyDown={e => e.key === 'Enter' && apply()} />
+            onChange={e => setId(e.target.value.toUpperCase())} />
           <datalist id="move-kasbon">{headers.slice(-300).reverse().map(h => <option key={h.id} value={h.id}>{h.description}</option>)}</datalist>
-        </label>
+        </FormField>
         {id.trim() && !target && (
           <div className="rounded-lg bg-amber-50 p-3 space-y-2 dark:bg-amber-500/10">
             <p className="text-xs text-amber-700 dark:text-amber-400">{t('ledger.isNewWillBeCreated', { id: id.trim() })}</p>
-            <input type="date" className="field" aria-label={t('common.date')} value={date} onChange={e => setDate(e.target.value)} />
+            <input type="date" className="field" required aria-label={t('common.date')} value={date} onChange={e => setDate(e.target.value)} />
             <input className="field" aria-label={t('ledger.columns.description')} placeholder={t('ledger.columns.description')} value={description} onChange={e => setDescription(e.target.value.toUpperCase())} />
           </div>
         )}
-        <button className="tap text-xs text-navy-600 hover:underline dark:text-navy-300" onClick={() => setId(suggestNextKasBonId(headers))}>
+        <button type="button" className="tap text-xs text-navy-600 hover:underline dark:text-navy-300" onClick={() => setId(suggestNextKasBonId(headers))}>
           {t('ledger.useNextNumber')}
         </button>
-        <div className="flex justify-end gap-2">
-          <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button className="btn-primary" onClick={apply} disabled={!id.trim() || saving}>{t('ledger.move')}</button>
+        <div className="form-actions flex justify-end gap-2">
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="btn-primary" disabled={saving}>{t('ledger.move')}</button>
         </div>
-      </div>
+      </Form>
     </Modal>
   )
 }
@@ -92,7 +91,7 @@ export function SetFieldDialog({ rows, field, suppliers, orders, categories, sav
   }
   return (
     <Modal title={t(titleKey, { count: rows.length })} onClose={onClose} size="sm">
-      <div className="space-y-3">
+      <Form onSubmit={apply} className="space-y-3">
         {field === 'supplier_id' ? (
           <select autoFocus className="field" aria-label={t('ledger.columns.supplier')} value={value} onChange={e => setValue(e.target.value)}>
             <option value="">{t('ledger.supplierPlaceholder')}</option>
@@ -103,7 +102,7 @@ export function SetFieldDialog({ rows, field, suppliers, orders, categories, sav
             <input autoFocus className="field font-mono" list="set-field-options" value={value}
               aria-label={field === 'order_id' ? t('ledger.columns.order') : t('ledger.columns.category')}
               placeholder={field === 'order_id' ? t('ledger.orderIdPlaceholder') : t('ledger.categoryPlaceholder')}
-              onChange={e => { setValue(e.target.value.toUpperCase()); setError('') }} onKeyDown={e => e.key === 'Enter' && apply()} />
+              onChange={e => { setValue(e.target.value.toUpperCase()); setError('') }} />
             <datalist id="set-field-options">
               {field === 'order_id'
                 ? orders.filter(o => !o.cancelled_at).slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)
@@ -111,12 +110,12 @@ export function SetFieldDialog({ rows, field, suppliers, orders, categories, sav
             </datalist>
           </>
         )}
-        {error && <p className="text-xs text-red-500 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button className="btn-primary" onClick={apply} disabled={saving}>{t('ledger.apply')}</button>
+        {error && <p role="alert" className="text-xs text-red-500 dark:text-red-400">{error}</p>}
+        <div className="form-actions flex justify-end gap-2">
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="btn-primary" disabled={saving}>{t('ledger.apply')}</button>
         </div>
-      </div>
+      </Form>
     </Modal>
   )
 }
@@ -192,21 +191,21 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
   const total = prod ? Math.round((Number(v.price) || 0) * (Number(v.qty.replace(',', '.')) || 0)) : Number(v.price) || 0
   return (
     <Modal title={t(prod ? 'ledger.lineEditorTitleBahan' : 'ledger.lineEditorTitleCost', { id: row.header_id })} onClose={onClose}>
-      <div className="space-y-3">
+      <Form onSubmit={save} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <label><span className="field-label">{t('ledger.kasBonDate')}</span><input type="date" className="field" value={v.date} onChange={e => set({ date: e.target.value })} /></label>
-          <label><span className="field-label">{t('ledger.kasBonDescription')}</span><input className="field" value={v.description} onChange={e => set({ description: e.target.value.toUpperCase() })} /></label>
+          <FormField label={t('ledger.kasBonDate')} required><input type="date" className="field" value={v.date} onChange={e => set({ date: e.target.value })} /></FormField>
+          <FormField label={t('ledger.kasBonDescription')}><input className="field" value={v.description} onChange={e => set({ description: e.target.value.toUpperCase() })} /></FormField>
         </div>
         {prod ? (
           <>
             {/* Supplier first: it decides which catalogue the Bahan comes from. */}
-            <label className="block"><span className="field-label">{t('ledger.columns.supplier')}</span>
+            <FormField label={t('ledger.columns.supplier')} required>
               <select className="field" value={v.supplier_id || ''} onChange={e => set({ supplier_id: Number(e.target.value) })}>
                 <option value="">{t('ledger.supplierPlaceholder')}</option>
                 {suppliers.map(s => <option key={s.id} value={s.id}>{supplierWithCategory(s)}</option>)}
               </select>
-            </label>
-            <label className="block"><span className="field-label">{t('ledger.columns.bahan')}</span><input className="field" value={v.name} onChange={e => set({ name: e.target.value.toUpperCase() })} /></label>
+            </FormField>
+            <FormField label={t('ledger.columns.bahan')} required><input className="field" value={v.name} onChange={e => set({ name: e.target.value.toUpperCase() })} /></FormField>
             {lineDesigns.length > 0 && !catMatch && (
               <button type="button" className="btn-secondary btn-sm -mt-1.5" onClick={() => setPickDesign(true)}>
                 {design ? <DesignThumb design={design} className="w-5 h-5 rounded" /> : <Images size={14} aria-hidden />}
@@ -264,38 +263,45 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
               </div>
             )}
             <div className="grid grid-cols-3 gap-3">
-              <label><span className="field-label">{t('ledger.columns.qty')}</span><input className="field" inputMode="decimal" value={v.qty} onChange={e => set({ qty: e.target.value.replace(/[^\d.,]/g, '') })} /></label>
-              <label><span className="field-label">{t('ledger.columns.unit')}</span>
+              <FormField label={t('ledger.columns.qty')} required invalid={t('formCheck.moreThanZero', { field: t('ledger.columns.qty') })}>
+                <input className="field" inputMode="decimal" pattern=".*[1-9].*" maxLength={10} value={v.qty} onChange={e => set({ qty: e.target.value.replace(/[^\d.,]/g, '') })} />
+              </FormField>
+              <FormField label={t('ledger.columns.unit')}>
                 <select className="field" value={v.unit} onChange={e => set({ unit: e.target.value })}>
                   {[...new Set([...SI_UNITS, v.unit])].map(u => <option key={u}>{u}</option>)}
                 </select>
-              </label>
-              <label><span className="field-label">{t('ledger.columns.price')}</span><input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} /></label>
+              </FormField>
+              <FormField label={t('ledger.columns.price')} required>
+                <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} />
+              </FormField>
             </div>
           </>
         ) : (
           <>
-            <label className="block"><span className="field-label">{t('ledger.columns.category')}</span>
+            <FormField label={t('ledger.columns.category')} required>
               <input className="field" list="line-categories" value={v.category} onChange={e => set({ category: e.target.value.toUpperCase() })} />
               <datalist id="line-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
-            </label>
-            <label className="block"><span className="field-label">{t('ledger.columns.item')}</span><input className="field" value={v.name} onChange={e => set({ name: e.target.value.toUpperCase() })} /></label>
-            <label className="block"><span className="field-label">{t('ledger.columns.price')}</span><input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} /></label>
+            </FormField>
+            <FormField label={t('ledger.columns.item')}><input className="field" value={v.name} onChange={e => set({ name: e.target.value.toUpperCase() })} /></FormField>
+            <FormField label={t('ledger.columns.price')} required>
+              <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} />
+            </FormField>
           </>
         )}
-        <label className="block"><span className="field-label">{t('ledger.orderOptional')}</span>
+        <FormField label={t('ledger.orderOptional')}>
           <input className="field font-mono" list="line-orders" value={v.order_id} onChange={e => set({ order_id: e.target.value.toUpperCase() })} />
           <datalist id="line-orders">{orders.filter(o => !o.cancelled_at).slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)}</datalist>
-        </label>
+        </FormField>
         <p className="text-sm text-slate-500 dark:text-slate-400">{t('ledger.columns.total')} <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{formatRp(total)}</span></p>
-        {error && <p className="text-xs text-red-500 dark:text-red-400">{error}</p>}
-        <div className="flex items-center gap-2 pt-1">
-          <button className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>
-          <span className="flex-1" />
-          <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button className="btn-primary" onClick={save} disabled={saving}>{t('common.save')}</button>
+        {error && <p role="alert" className="text-xs text-red-500 dark:text-red-400">{error}</p>}
+        <div className="form-actions flex items-center gap-2 pt-1">
+          <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>
+          {/* The gap only on a computer: on a phone the three buttons share the row. */}
+          <span className="hidden dock:block flex-1" />
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="btn-primary" disabled={saving}>{t('common.save')}</button>
         </div>
-      </div>
+      </Form>
     </Modal>
   )
 }

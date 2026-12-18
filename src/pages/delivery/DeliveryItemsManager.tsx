@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { Plus, Pencil, Check, X, Copy, Box, Replace, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
-import { ConfirmDialog, FormField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { deliveryHooks, deliveryItemHooks, useOrderRemainingItems } from '@/hooks'
@@ -11,6 +11,12 @@ import type { DeliveryItem, CreateDeliveryItemRequest } from '@/types'
 
 // Adding, editing and viewing one delivery's items (DeliveryDetailPage):
 // fill the boxes with what the client ordered, then print.
+
+// Quantities and box numbers go in a text box that brings up the number pad
+// (GOV.UK's advice, over type="number": its value moved when a scroll wheel
+// or an arrow key landed on the field, and it took "1e3" and "-2"). Whole
+// numbers only, as typed or pasted; the cap on a quantity still applies.
+const wholeNumber = (raw: string) => Number(raw.replace(/\D/g, '').slice(0, 7))
 
 const emptyQuickAddItem = () => ({ item_name: '', size: '', amount: 1, box_number: null as number | null })
 
@@ -165,7 +171,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
           title={isDO ? (duplicatingFrom ? t('delivery.items.duplicateItem') : t('delivery.items.addItem')) : (duplicatingFrom ? t('delivery.items.duplicateDocument') : t('delivery.items.addDocument'))}
           onClose={() => setOpen(false)}
         >
-          <div className="space-y-4">
+          <Form onSubmit={handleAdd} className="space-y-4">
             <div className="space-y-2">
               <span className="inline-flex items-center gap-1.5 text-xs bg-navy-50 text-navy-700 border border-navy-100 rounded-full px-2.5 py-1 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700">
                 {t('delivery.items.addingTo')} <span className="font-mono font-semibold">{deliveryId}</span>
@@ -212,32 +218,34 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             )}
 
             <FormField label={t('delivery.items.amount')} required>
-              <input className="field" type="number" min={1} max={maxAmount ?? undefined} value={quickAdd.amount || ''}
+              <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={quickAdd.amount || ''}
                 onChange={e => {
-                  const val = Number(e.target.value)
+                  const val = wholeNumber(e.target.value)
                   setQuickAdd(p => ({ ...p, amount: maxAmount != null ? Math.min(val, maxAmount) : val }))
                 }} />
               {maxAmount != null && <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('delivery.items.maxAvailable', { max: maxAmount })}</p>}
             </FormField>
 
             <FormField label={isDO ? t('delivery.items.boxNumber') : t('delivery.items.packageCode')}>
-              <input className="field" type="number" min={1} value={quickAdd.box_number ?? ''}
+              <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={quickAdd.box_number ?? ''}
                 placeholder={t('delivery.items.boxNumberPlaceholder')}
-                onChange={e => setQuickAdd(p => ({ ...p, box_number: Number(e.target.value) || null }))} />
+                onChange={e => setQuickAdd(p => ({ ...p, box_number: wholeNumber(e.target.value) || null }))} />
             </FormField>
 
-            <button className="btn-primary w-full" disabled={create.isPending} onClick={handleAdd}>
-              {create.isPending ? t('delivery.items.adding') : isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}
-            </button>
             <p className="text-xs text-slate-500 text-center dark:text-slate-400">
               {t('delivery.items.stayOpenHint', { thing: isDO ? t('delivery.items.item') : t('delivery.items.document') })}
             </p>
-          </div>
+            <div className="form-actions flex">
+              <button type="submit" className="btn-primary w-full justify-center" disabled={create.isPending}>
+                {create.isPending ? t('delivery.items.adding') : isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}
+              </button>
+            </div>
+          </Form>
         </Modal>
       )}
 
       {open && !isMobile && (
-        <div className="card p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-navy-950">
+        <Form onSubmit={handleAdd} className="card p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-navy-950">
           <div className="col-span-1 sm:col-span-2 md:col-span-4 -mb-1 space-y-2">
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {t('delivery.items.addingToThisDeliveryStayOpenHint', { thing: isDO ? t('delivery.items.item') : t('delivery.items.document') })}
@@ -292,28 +300,28 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
           )}
 
           <FormField label={t('delivery.items.amount')} required>
-            <input className="field" type="number" min={1} max={maxAmount ?? undefined} value={quickAdd.amount || ''}
+            <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={quickAdd.amount || ''}
               onChange={e => {
-                const val = Number(e.target.value)
+                const val = wholeNumber(e.target.value)
                 setQuickAdd(p => ({ ...p, amount: maxAmount != null ? Math.min(val, maxAmount) : val }))
               }} />
             <FieldHint>{maxAmount != null ? t('delivery.items.maxAvailable', { max: maxAmount }) : undefined}</FieldHint>
           </FormField>
 
           <FormField label={isDO ? t('delivery.items.boxNumber') : t('delivery.items.packageCode')}>
-            <input className="field" type="number" min={1} value={quickAdd.box_number ?? ''}
+            <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={quickAdd.box_number ?? ''}
               placeholder={t('delivery.items.boxNumberPlaceholder')}
-              onChange={e => setQuickAdd(p => ({ ...p, box_number: Number(e.target.value) || null }))} />
+              onChange={e => setQuickAdd(p => ({ ...p, box_number: wholeNumber(e.target.value) || null }))} />
             <FieldHint />
           </FormField>
 
           <div className="flex flex-col justify-end">
-            <button className="btn-primary w-full" disabled={create.isPending} onClick={handleAdd}>
+            <button type="submit" className="btn-primary w-full" disabled={create.isPending}>
               {create.isPending ? t('delivery.items.adding') : isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}
             </button>
             <FieldHint />
           </div>
-        </div>
+        </Form>
       )}
 
       {isLoading ? (
@@ -335,7 +343,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
           )}
 
           {isDO && recap.length > 0 && (
-            <div className="card border-navy-100 dark:border-navy-700">
+            <div className="card overflow-hidden border-navy-100 dark:border-navy-700">
               <div className="flex items-center justify-between px-4 py-3 bg-navy-50 border-b border-navy-100 gap-2 flex-wrap dark:bg-navy-800 dark:border-navy-700">
                 <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('delivery.items.recapAllBoxes')}</h3>
                 <span className="text-xs text-navy-600 dark:text-navy-300">{t('delivery.items.boxCount', { count: boxGroups.length })} · {t('common.pcs', { count: recap.reduce((s, r) => s + r.total, 0) })}</span>
@@ -443,7 +451,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
               )
             })
           ) : items.length > 0 && (
-            <div className="card">
+            <div className="card overflow-hidden">
               <div className="flex items-center justify-between p-3 border-b border-slate-100 bg-slate-50 gap-2 flex-wrap dark:border-navy-800 dark:bg-navy-950">
                 <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('delivery.items.documentsHeader')}</h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">{t('delivery.items.documentsCount', { count: items.length })}</span>
@@ -551,6 +559,10 @@ function DeliveryItemRow({
   const startEdit = () => { setAmount(item.amount); setBoxnumber(item.box_number); setEditing(true) }
   const cancelEdit = () => setEditing(false)
   const save = () => {
+    if (!(amount >= 1)) {
+      toast.error(t('serverErrors.badQty'))
+      return
+    }
     if (maxAmount != null && amount > maxAmount) {
       toast.error(t('delivery.items.onlyMaxLeft', { max: maxAmount }))
       return
@@ -562,71 +574,76 @@ function DeliveryItemRow({
     if (isMobile) {
       // Labeled fields on the card, instead of the table's bare inputs.
       return (
-        <div className="p-4 bg-navy-50/40 dark:bg-navy-800/40">
+        <Form onSubmit={save} className="p-4 bg-navy-50/40 dark:bg-navy-800/40">
           <div className="font-medium mb-3">{item.item_name}{isDO && item.size ? ` · ${item.size}` : ''}</div>
           <div className="grid grid-cols-2 gap-3 mb-3">
-            <FormField label={t('delivery.items.amount')}>
+            <FormField label={t('delivery.items.amount')} required invalid={t('formCheck.moreThanZero', { field: t('delivery.items.amount') })}>
               <input
-                type="number" min={1} max={maxAmount ?? undefined} autoFocus
+                type="text" inputMode="numeric" pattern="[1-9][0-9]*" autoFocus
                 className="field"
                 value={amount}
                 onChange={e => {
-                  const val = Number(e.target.value)
+                  const val = wholeNumber(e.target.value)
                   setAmount(maxAmount != null ? Math.min(val, maxAmount) : val)
                 }}
               />
             </FormField>
             <FormField label={isDO ? t('delivery.items.boxLabel') : t('delivery.items.packageLabel')}>
               <input
-                type="number" min={1}
+                type="text" inputMode="numeric" pattern="[0-9]*"
                 className="field"
                 placeholder="—"
                 value={box_number ?? ''}
-                onChange={e => setBoxnumber(Number(e.target.value) || null)}
+                onChange={e => setBoxnumber(wholeNumber(e.target.value) || null)}
               />
             </FormField>
           </div>
-          <div className="flex items-center gap-3">
-            <button className="btn-primary btn-sm flex items-center gap-1" disabled={update.isPending} onClick={save}>
+          <div className="form-actions flex items-center gap-3">
+            <button type="submit" className="btn-primary btn-sm flex items-center gap-1" disabled={update.isPending}>
               <Check size={14} /> {t('delivery.items.save')}
             </button>
-            <button className="btn-secondary btn-sm flex items-center gap-1" onClick={cancelEdit}>
+            <button type="button" className="btn-secondary btn-sm flex items-center gap-1" onClick={cancelEdit}>
               <X size={14} /> {t('delivery.items.cancel')}
             </button>
           </div>
-        </div>
+        </Form>
       )
     }
     return (
-      <tr className="border-b border-slate-50 bg-navy-50/40 dark:border-navy-800/60 dark:bg-navy-800/40">
+      // A table row can't hold a <form>, so Enter and Esc are handled here.
+      <tr className="border-b border-slate-50 bg-navy-50/40 dark:border-navy-800/60 dark:bg-navy-800/40"
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save() }
+          else if (e.key === 'Escape') { e.preventDefault(); cancelEdit() }
+        }}>
         <td className="p-3 font-medium">{item.item_name}</td>
         {isDO && <td className="p-3">{item.size ?? '—'}</td>}
         <td className="p-2 text-right">
           <input
-            type="number" min={1} max={maxAmount ?? undefined} autoFocus
+            type="text" inputMode="numeric" pattern="[0-9]*" autoFocus
             className="field text-right w-20 ml-auto"
             value={amount}
             onChange={e => {
-              const val = Number(e.target.value)
+              const val = wholeNumber(e.target.value)
               setAmount(maxAmount != null ? Math.min(val, maxAmount) : val)
             }}
           />
         </td>
         <td className="p-2 text-right">
           <input
-            type="number" min={1}
+            type="text" inputMode="numeric" pattern="[0-9]*"
             className="field text-right w-20 ml-auto"
             placeholder="—"
             value={box_number ?? ''}
-            onChange={e => setBoxnumber(Number(e.target.value) || null)}
+            onChange={e => setBoxnumber(wholeNumber(e.target.value) || null)}
           />
         </td>
         <td className="p-3 text-right">
           <div className="flex items-center justify-end gap-2">
-            <button className="text-green-600 hover:text-green-700 dark:text-green-400" title={t('delivery.items.save')} aria-label={t('delivery.items.save')} disabled={update.isPending} onClick={save}>
+            <button type="button" className="text-green-600 hover:text-green-700 dark:text-green-400" title={t('delivery.items.save')} aria-label={t('delivery.items.save')} disabled={update.isPending} onClick={save}>
               <Check size={16} />
             </button>
-            <button className="text-slate-500 hover:text-red-500 dark:text-slate-400" title={t('delivery.items.cancel')} aria-label={t('delivery.items.cancel')} onClick={cancelEdit}>
+            <button type="button" className="text-slate-500 hover:text-red-500 dark:text-slate-400" title={t('delivery.items.cancel')} aria-label={t('delivery.items.cancel')} onClick={cancelEdit}>
               <X size={16} />
             </button>
           </div>
@@ -741,7 +758,7 @@ function DeliveryOrderForm({ editing, onClose }: { editing: DeliveryItem; onClos
   }
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label={t('delivery.items.deliveryReadOnly')}>
         <input className="field font-mono bg-slate-50 dark:bg-navy-950" readOnly value={form.delivery_id} />
       </FormField>
@@ -773,10 +790,10 @@ function DeliveryOrderForm({ editing, onClose }: { editing: DeliveryItem; onClos
             )}
           </>
         )}
-        <FormField label={t('delivery.items.amount')} required>
-          <input className="field" type="number" min={1} max={maxAmount ?? undefined} value={form.amount}
+        <FormField label={t('delivery.items.amount')} required invalid={t('formCheck.moreThanZero', { field: t('delivery.items.amount') })}>
+          <input className="field" type="text" inputMode="numeric" pattern="[1-9][0-9]*" value={form.amount}
             onChange={e => {
-              const val = Number(e.target.value)
+              const val = wholeNumber(e.target.value)
               setForm(p => ({ ...p, amount: maxAmount != null ? Math.min(val, maxAmount) : val }))
             }} />
           {maxAmount != null && (
@@ -784,16 +801,16 @@ function DeliveryOrderForm({ editing, onClose }: { editing: DeliveryItem; onClos
           )}
         </FormField>
         <FormField label={isDO ? t('delivery.items.boxNumber') : t('delivery.items.packageCode')}>
-          <input className="field" type="number" min={1} value={form.box_number ?? ''}
-            onChange={e => setForm(p => ({ ...p, box_number: Number(e.target.value) || null }))} />
+          <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={form.box_number ?? ''}
+            onChange={e => setForm(p => ({ ...p, box_number: wholeNumber(e.target.value) || null }))} />
         </FormField>
       </div>
-      <div className="flex gap-2 pt-1">
-        <button className="btn-primary" disabled={update.isPending} onClick={handleSubmit}>
+      <div className="form-actions flex gap-2 pt-1">
+        <button type="submit" className="btn-primary" disabled={update.isPending}>
           {update.isPending ? t('common.saving') : t('delivery.items.update')}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('delivery.items.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('delivery.items.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }

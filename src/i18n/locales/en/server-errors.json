@@ -26,6 +26,8 @@
     "restoreInvoiceTaken": "An invoice {{id}} was added since, so the deleted one can't be put back.",
     "restoreDeliveryTaken": "A delivery {{id}} was added since, so the deleted one can't be put back.",
     "restoreOrderGone": "Order {{id}} no longer exists; put it back first.",
+    "restoreDeliveryGone": "Delivery {{id}} no longer exists; put it back first.",
+    "supplierInUse": "This supplier is on Kas Bon lines, so it can't be deleted. Move those lines to another supplier first.",
     "restoreClientTaken": "That client's record number is in use again, so it can't be put back.",
     "restoreSupplierTaken": "That supplier's record number is in use again, so it can't be put back.",
     "restoreSameNumber": "Something with the same number was added since, so this can't be put back.",

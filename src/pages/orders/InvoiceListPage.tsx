@@ -3,14 +3,12 @@ import { useState } from 'react'
 import { FileText, Eye, Receipt } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
-import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { formatRp } from '@/components/ui'
 import { invoiceHooks, buktiKasHooks } from '@/hooks'
-import { Modal } from '@/components/ui/Modal'
-import { FormField } from '@/components/ui'
-import { todayISODate } from '@/utils/MonthUtils'
+import { MarkPaidDialog } from '@/components/orders/MarkPaid'
+import { useMarkPaid } from '@/hooks/useMarkPaid'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Invoice } from '@/types'
 import { isPastDue } from '@/utils/orderStatus'
@@ -28,7 +26,6 @@ const TYPE_BADGE: Record<string, string> = {
 export function InvoiceListPage() {
   const { data, isLoading, isError, refetch } = invoiceHooks.useList()
   const del = invoiceHooks.useDelete()
-  const update = invoiceHooks.useUpdate()
   const navigate = useNavigate()
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
@@ -57,43 +54,12 @@ export function InvoiceListPage() {
 
   // Marking paid asks the date it was paid (today unless changed); marking
   // unpaid clears it, so a paid date always means paid.
+  const markPaid = useMarkPaid()
   const [payFor, setPayFor] = useState<Invoice | null>(null)
-  const [payDate, setPayDate] = useState(todayISODate())
   const toggleStatus = (row: Invoice) => {
-    if (row.status === 'paid') {
-      update.mutate({ id: row.id, body: { status: 'unpaid', paid_date: null } })
-      return
-    }
-    setPayDate(row.paid_date ? row.paid_date.slice(0, 10) : todayISODate())
+    if (row.status === 'paid') { markPaid.unpaid(row); return }
     setPayFor(row)
   }
-  const markPaid = () => {
-    const row = payFor
-    if (!row || !payDate) return
-    setPayFor(null)
-    const body = { status: 'paid', paid_date: new Date(payDate).toISOString() }
-    update.mutate({ id: row.id, body }, {
-      // Marking paid hides the row under the Unpaid filter, so the toast offers Undo.
-      // It reverts directly: `row` still holds the old status.
-      onSuccess: () => {
-        toast((toastItem) => (
-          <span className="flex items-center gap-3">
-            {t('invoiceList.markedPaid')}
-            <button
-              className="font-semibold text-navy-300 hover:text-white underline underline-offset-2"
-              onClick={() => {
-                toast.dismiss(toastItem.id)
-                update.mutate({ id: row.id, body: { status: 'unpaid', paid_date: null } })
-              }}
-            >
-              {t('common.undo')}
-            </button>
-          </span>
-        ))
-      },
-    })
-  }
-
 
   return (
     <>
@@ -139,6 +105,8 @@ export function InvoiceListPage() {
             )
           }},
         { header: t('dashboard.amountDue'), key: 'total', card: 'amount',
+          // Sorts by what the column shows: what's due, not the order total.
+          sortValue: r => invoiceAmount(r, data),
           // A phone card shows what's due alone: "of total …" beside it took
           // the client's name down to three lines. The ⋯ details keep it.
           cardRender: r => <span className="font-mono">{formatRp(invoiceAmount(r, data))}</span>,
@@ -171,7 +139,7 @@ export function InvoiceListPage() {
               type="button"
               className={`badge ${statusBadge(r)} cursor-pointer hover:opacity-75 transition-opacity min-w-16 justify-center tap`}
               onClick={() => toggleStatus(r)}
-              disabled={update.isPending}
+              disabled={markPaid.isPending}
               title={r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}
               // The badge is also the button: its name says what a click does.
               aria-label={`${statusLabel(r)} · ${r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}`}
@@ -212,17 +180,9 @@ export function InvoiceListPage() {
       )}
     />
     {payFor && (
-      <Modal title={t('invoiceList.markPaidTitle', { id: payFor.id })} onClose={() => setPayFor(null)}>
-        <div className="space-y-4">
-          <FormField label={t('invoiceList.paidOn')}>
-            <input className="field" type="date" value={payDate} max={todayISODate()} onChange={e => setPayDate(e.target.value)} />
-          </FormField>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-primary" disabled={!payDate || update.isPending} onClick={markPaid}>{t('invoiceList.markPaid')}</button>
-            <button className="btn-secondary" onClick={() => setPayFor(null)}>{t('common.cancel')}</button>
-          </div>
-        </div>
-      </Modal>
+      <MarkPaidDialog invoice={payFor} saving={markPaid.isPending}
+        onConfirm={date => { markPaid.paid(payFor, date); setPayFor(null) }}
+        onClose={() => setPayFor(null)} />
     )}
     </>
   )

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banknote, Plus, Pencil, Trash2 } from 'lucide-react'
-import { ConfirmDialog, FormField, formatRp } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, formatRp } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { PageHeader, LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -126,7 +126,7 @@ export function BuktiKasPage() {
                           their names show once, on the first card; the others
                           keep them for screen readers only. */}
                       <thead className={hi > 0 ? 'sr-only' : undefined}>
-                        <tr><th>{t('buktiKas.description')}</th><th>{t('buktiKas.order')}</th><th className="!text-right">{t('buktiKas.amount')}</th><th /></tr>
+                        <tr><th>{t('buktiKas.description')}</th><th>{t('buktiKas.order')}</th><th className="!text-right">{t('buktiKas.amount')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr>
                       </thead>
                       <tbody>
                         {h.rows.map(r => (
@@ -201,20 +201,16 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
   const [price, setPrice] = useState('')
   const [orderId, setOrderId] = useState('')
   const [invoiceId, setInvoiceId] = useState('')
-  const [missing, setMissing] = useState(false)
 
   const changeDate = (value: string) => {
     setDate(value)
     if (!idTouched && value) setId(suggestNextBuktiKasId(headers, Number(value.slice(0, 4))))
   }
 
+  // Empty fields and an amount of 0 are caught by the Form, under each field.
   const submit = () => {
     const headerIdTrimmed = id.trim().toUpperCase()
     const priceNum = Number(price)
-    if (!headerIdTrimmed || !date || !itemDescription.trim() || !(priceNum > 0)) {
-      setMissing(true)
-      return
-    }
     create.mutate({
       header_id: headerIdTrimmed, date, description: (description.trim() || itemDescription.trim()).toUpperCase(),
       item_description: itemDescription.trim().toUpperCase(), price: Math.round(priceNum),
@@ -225,15 +221,15 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
 
   return (
     <Modal title={existing ? t('buktiKas.addLineTo', { id: existing.id }) : t('buktiKas.addBuktiKas')} onClose={onClose}>
-      <div className="space-y-4">
+      <Form onSubmit={submit} className="space-y-4">
         {!existing && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label={t('buktiKas.number')} required>
-              <input className={`field font-mono ${missing && !id.trim() ? '!border-red-400' : ''}`}
+              <input className="field font-mono"
                 maxLength={40} value={id} onChange={e => { setId(e.target.value.toUpperCase()); setIdTouched(true) }} />
             </FormField>
             <FormField label={t('common.date')} required>
-              <input className={`field ${missing && !date ? '!border-red-400' : ''}`} type="date" value={date} onChange={e => changeDate(e.target.value)} />
+              <input className="field" type="date" value={date} onChange={e => changeDate(e.target.value)} />
             </FormField>
             <div className="col-span-1 sm:col-span-2">
               <FormField label={t('buktiKas.descriptionOptional')}>
@@ -244,14 +240,14 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
           </div>
         )}
         <FormField label={t('buktiKas.receivedFor')} required>
-          <input className={`field ${missing && !itemDescription.trim() ? '!border-red-400' : ''}`}
+          <input className="field"
             placeholder={t('buktiKas.receivedForPlaceholder')} value={itemDescription}
             onChange={e => setItemDescription(e.target.value.toUpperCase())} />
         </FormField>
-        <FormField label={t('buktiKas.amountRp')} required>
-          <input className={`field font-mono ${missing && !(Number(price) > 0) ? '!border-red-400' : ''}`}
+        <FormField label={t('buktiKas.amountRp')} required invalid={t('formCheck.moreThanZero', { field: t('buktiKas.amountRp') })}>
+          <input className="field font-mono" pattern=".*[1-9].*"
             inputMode="numeric" value={price ? Number(price).toLocaleString('id-ID') : ''}
-            onChange={e => setPrice(e.target.value.replace(/\D/g, ''))} />
+            onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))} />
         </FormField>
         <FormField label={t('buktiKas.orderOptional')}>
           <input className="field font-mono text-sm" placeholder={t('buktiKas.orderPlaceholder')} list="bukti-kas-order-list"
@@ -262,10 +258,13 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
         </FormField>
         <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={null}
           onChange={(id, amount) => { setInvoiceId(id); if (id && !price) setPrice(String(amount)) }} />
-        <button className="btn-primary w-full" disabled={create.isPending} onClick={submit}>
-          {create.isPending ? t('common.saving') : t('finance.budgets.add')}
-        </button>
-      </div>
+        <div className="form-actions flex gap-2">
+          <button type="submit" className="btn-primary flex-1 justify-center" disabled={create.isPending}>
+            {create.isPending ? t('common.saving') : t('finance.budgets.add')}
+          </button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        </div>
+      </Form>
     </Modal>
   )
 }
@@ -285,14 +284,9 @@ function BuktiKasEditForm({ row, orders, invoices, onClose }: {
   const [price, setPrice] = useState(String(row.price))
   const [orderId, setOrderId] = useState(row.order_id ?? '')
   const [invoiceId, setInvoiceId] = useState(row.invoice_id ?? '')
-  const [missing, setMissing] = useState(false)
 
   const submit = () => {
     const priceNum = Number(price)
-    if (!itemDescription.trim() || !(priceNum > 0)) {
-      setMissing(true)
-      return
-    }
     update.mutate({
       id: row.id,
       fields: {
@@ -305,15 +299,15 @@ function BuktiKasEditForm({ row, orders, invoices, onClose }: {
 
   return (
     <Modal title={t('buktiKas.editLineOn', { id: row.header_id })} onClose={onClose}>
-      <div className="space-y-4">
+      <Form onSubmit={submit} className="space-y-4">
         <FormField label={t('buktiKas.receivedFor')} required>
-          <input className={`field ${missing && !itemDescription.trim() ? '!border-red-400' : ''}`}
+          <input className="field"
             value={itemDescription} onChange={e => setItemDescription(e.target.value.toUpperCase())} />
         </FormField>
-        <FormField label={t('buktiKas.amountRp')} required>
-          <input className={`field font-mono ${missing && !(Number(price) > 0) ? '!border-red-400' : ''}`}
+        <FormField label={t('buktiKas.amountRp')} required invalid={t('formCheck.moreThanZero', { field: t('buktiKas.amountRp') })}>
+          <input className="field font-mono" pattern=".*[1-9].*"
             inputMode="numeric" value={price ? Number(price).toLocaleString('id-ID') : ''}
-            onChange={e => setPrice(e.target.value.replace(/\D/g, ''))} />
+            onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))} />
         </FormField>
         <FormField label={t('buktiKas.orderOptional')}>
           <input className="field font-mono text-sm" placeholder={t('buktiKas.orderPlaceholder')} list="bukti-kas-order-list-edit"
@@ -324,10 +318,13 @@ function BuktiKasEditForm({ row, orders, invoices, onClose }: {
         </FormField>
         <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={row.invoice_id}
           onChange={id => setInvoiceId(id)} />
-        <button className="btn-primary w-full" disabled={update.isPending} onClick={submit}>
-          {update.isPending ? t('common.saving') : t('common.save')}
-        </button>
-      </div>
+        <div className="form-actions flex gap-2">
+          <button type="submit" className="btn-primary flex-1 justify-center" disabled={update.isPending}>
+            {update.isPending ? t('common.saving') : t('common.save')}
+          </button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        </div>
+      </Form>
     </Modal>
   )
 }

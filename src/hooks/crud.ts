@@ -28,7 +28,7 @@ const crudToast = (action: 'created' | 'updated' | 'deleted', label: string) => 
 }
 
 // ── Undo for deletes ─────────────────────────────────────────────────────────
-// The backend keeps what an order/invoice/delivery/client/supplier delete
+// The backend keeps what an order/invoice/delivery/DO line/client/supplier delete
 // removed and answers with a restore id; this is the stack of those, newest
 // last, for the toast's Undo and Ctrl+Z on their list pages.
 interface DeleteUndo { restoreId: string; label: string }

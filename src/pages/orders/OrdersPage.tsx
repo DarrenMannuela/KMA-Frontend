@@ -4,7 +4,7 @@ import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { FormField, UppercaseField, formatRp } from '@/components/ui'
+import { Form, FormField, UppercaseField, formatRp } from '@/components/ui'
 import { orderPaymentStatus } from '@/utils/orderStatus'
 import { orderHooks, clientHooks, itemHooks, invoiceHooks } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
@@ -127,7 +127,7 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label={t('orders.id')} required>
         <div className="flex items-center gap-2">
           <UppercaseField
@@ -153,11 +153,11 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
             {t('orders.idExists')}
           </p>
         ) : idChanged ? (
-          <p className="text-xs text-amber-600 mt-1 dark:text-amber-400">
+          <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
             {t('orders.idRenaming', { id: editing!.id })}
           </p>
         ) : !editing ? (
-          <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
             {t('orders.idSuggested', { year: new Date().getFullYear() })}
           </p>
         ) : null}
@@ -167,7 +167,7 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
           <option value="">{t('orders.noLinkedClient')}</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
         </select>
-        <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
           {t('orders.clientHint')}
         </p>
       </FormField>
@@ -182,17 +182,15 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
       <FormField label={t('orders.orderDate')} required>
         <input className="field" type="date" value={form.date} onChange={set('date')} />
       </FormField>
-      <div className="flex gap-2 pt-2">
-        <button
-          className="btn-primary"
-          disabled={busy || idAlreadyExists || !form.id.trim() || !form.company?.trim()}
-          onClick={handleSubmit}
-        >
+      {/* Save stays clickable while a required field is empty: the save
+          then says which one (see Form). A taken ID is said above already. */}
+      <div className="form-actions flex gap-2 pt-2">
+        <button type="submit" className="btn-primary" disabled={busy || idAlreadyExists}>
           {busy ? t('common.saving') : editing ? t('orders.updateOrder') : t('orders.createOrder')}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }
 
@@ -257,10 +255,10 @@ export function OrdersPage() {
             >
               <Building2 size={14} />
             </button>
-          ) : <span className="text-slate-400 dark:text-slate-500" title={t('orders.notLinked')}>—</span> },
+          ) : <span className="text-slate-500 dark:text-slate-400" title={t('orders.notLinked')}>—</span> },
         { header: t('orders.columns.poNumber'), key: 'po_number',   secondary: true, edit: { type: 'text', uppercase: true, value: r => r.po_number ?? '' }, render: r => <span className="font-mono text-xs whitespace-nowrap">{r.po_number ?? '—'}</span> },
         { header: t('orders.columns.date'),      key: 'date', card: 'meta',        edit: { type: 'date', value: r => r.date ? r.date.slice(0, 10) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
-        { header: t('orders.columns.value'),     key: 'value', card: 'amount', render: r => value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(value.get(r.id)!)}</span> : <span className="text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span> },
+        { header: t('orders.columns.value'),     key: 'value', card: 'amount', sortValue: r => value.get(r.id) ?? 0, render: r => value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(value.get(r.id)!)}</span> : <span className="text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span> },
         { header: t('orders.columns.payment'),   key: 'payment', card: 'badge', render: r => {
             const st = orderPaymentStatus(r.id, invoices, !!r.cancelled_at)
             return <span className={`badge ${st.className}`}>{st.label}</span>

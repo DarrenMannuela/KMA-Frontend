@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
-import { FormField, UppercaseField } from '@/components/ui'
+import { Form, FormField, UppercaseField, YearInput } from '@/components/ui'
 import { useCatalogueBatch } from '@/hooks/catalogue'
 import { formatThousands, stripCommas } from '@/utils/NumberFormat'
 import type { ClientItem } from '@/types'
@@ -56,7 +56,7 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
 
   return (
     <Modal title={initialName ? t('catalogue.add.addSizesTitle', { name: initialName }) : t('catalogue.addItem')} onClose={onClose} size="md">
-      <div className="space-y-4">
+      <Form onSubmit={submit} className="space-y-4">
         <FormField label={t('catalogue.add.itemName')} required>
           <UppercaseField className="field" placeholder={t('catalogue.add.itemNamePlaceholder')} value={name} onChange={setName} />
         </FormField>
@@ -86,10 +86,10 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
         <div className="grid grid-cols-2 gap-3">
           <FormField label={sizes.length > 1 ? t('catalogue.add.priceEverySize') : t('orders.detail.price')}>
             <input className="field font-mono" inputMode="numeric" placeholder={t('catalogue.add.optional')}
-              value={formatThousands(allPrice)} onChange={e => setAllPrice(stripCommas(e.target.value))} />
+              value={formatThousands(allPrice)} onChange={e => setAllPrice(stripCommas(e.target.value).slice(0, 10))} />
           </FormField>
-          <FormField label={t('catalogue.add.forYear')}>
-            <input className="field" type="number" value={priceYear} onChange={e => setPriceYear(Number(e.target.value) || priceYear)} />
+          <FormField label={t('catalogue.add.forYear')} invalid={t('formCheck.year')}>
+            <YearInput value={priceYear} onChange={setPriceYear} />
           </FormField>
         </div>
 
@@ -100,7 +100,7 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
                 <span className="w-14 font-medium text-navy-900 dark:text-slate-100">{s}</span>
                 <input className="field !py-1 font-mono flex-1 min-w-0" inputMode="numeric" aria-label={t('qOrders.priceForSize', { size: s })} placeholder={allPrice ? formatThousands(allPrice) : t('catalogue.item.pricePlaceholder')}
                   value={own[s] != null ? formatThousands(own[s]) : ''}
-                  onChange={e => { const v = stripCommas(e.target.value); setOwn(p => ({ ...p, [s]: v })) }}
+                  onChange={e => { const v = stripCommas(e.target.value).slice(0, 10); setOwn(p => ({ ...p, [s]: v })) }}
                   onBlur={() => setOwn(p => { const n = { ...p }; if (!n[s]) delete n[s]; return n })} />
                 {existing.has(exact(name, s)) && <span className="badge-amber text-[10px]">{t('catalogue.add.alreadyThere')}</span>}
                 <button type="button" className="btn-ghost !p-1" title={t('catalogue.add.leaveOut')} aria-label={`${t('catalogue.add.leaveOut')}: ${s}`} onClick={() => toggle(s)}><X size={13} aria-hidden /></button>
@@ -112,13 +112,14 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
           <p className="text-xs text-amber-700 dark:text-amber-400">{t('catalogue.add.alreadyInCatalogue', { year: priceYear })}</p>
         )}
 
-        <div className="flex gap-2 pt-1">
-          <button className="btn-primary" disabled={!name.trim() || save.isPending} onClick={submit}>
+        {/* An empty name is said under the field on save (see Form). */}
+        <div className="form-actions flex gap-2 pt-1">
+          <button type="submit" className="btn-primary" disabled={save.isPending}>
             {save.isPending ? t('common.saving') : sizes.length > 1 ? t('catalogue.add.addSizesButton', { count: sizes.length }) : t('catalogue.addItem')}
           </button>
-          <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
         </div>
-      </div>
+      </Form>
     </Modal>
   )
 }

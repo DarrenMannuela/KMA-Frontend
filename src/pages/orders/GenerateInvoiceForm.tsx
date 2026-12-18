@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
 import { RotateCcw, Building2 } from 'lucide-react'
-import { ConfirmDialog, FormField, formatRp, UppercaseField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, formatRp, UppercaseField } from '@/components/ui'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { invoicesApi, ApiError } from '@/api'
 import { invoiceHooks, clientHooks, clientContactHooks, buktiKasHooks } from '@/hooks'
@@ -326,7 +326,9 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-5 max-h-[80vh] overflow-y-auto pr-1">
+    // The window around it scrolls (one scroll, not one inside another), so
+    // the Save row can stay pinned to its bottom edge (see Modal).
+    <Form onSubmit={() => handleSubmit()} className="space-y-5">
 
       {existingInvoice && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 text-sm text-amber-700 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400">
@@ -357,7 +359,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             )}
           </div>
           {isInvoicesError ? (
-            <p className="text-xs text-amber-600 mt-1 dark:text-amber-400">
+            <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
               {t('invoiceForm.idUnverified')}
             </p>
           ) : idAlreadyExists ? (
@@ -365,11 +367,11 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
               {t('invoiceForm.idExists')}
             </p>
           ) : idChanged ? (
-            <p className="text-xs text-amber-600 mt-1 dark:text-amber-400">
+            <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
               {t('invoiceForm.renaming', { id: existingInvoice!.id })}
             </p>
           ) : !existingInvoice ? (
-            <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+            <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
               {t('invoiceForm.idSuggested', { year: new Date().getFullYear() })}
             </p>
           ) : null}
@@ -386,10 +388,10 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
                 onChange={e => setDpPercent(e.target.value.replace(/[^\d]/g, ''))}
                 onBlur={() => setDpPercent(String(dpPercentNum))}
               />
-              <span className="text-slate-400 text-sm shrink-0 dark:text-slate-500">%</span>
+              <span className="text-slate-500 text-sm shrink-0 dark:text-slate-400">%</span>
             </div>
             {dpPercentNum === 0 && (
-              <p className="text-xs text-amber-600 mt-1 dark:text-amber-400">
+              <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
                 {t('invoiceForm.zeroPercentHint')}
               </p>
             )}
@@ -404,7 +406,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
           <FormField label={t('invoiceForm.amountCod')}>
             <input className="field font-mono bg-slate-50 text-slate-500 cursor-not-allowed dark:bg-navy-950 dark:text-slate-400" readOnly
               value={formatRp(remaining)} />
-            <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+            <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
               {t('invoiceForm.codHint')}
             </p>
           </FormField>
@@ -412,7 +414,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
           <FormField label={t('invoiceForm.remainingToCollect')}>
             <input className="field font-mono bg-slate-50 text-slate-500 cursor-not-allowed dark:bg-navy-950 dark:text-slate-400" readOnly
               value={formatRp(remaining)} />
-            <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+            <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
               {alreadyPaidAmount > 0
                 ? t('invoiceForm.alreadyCollectedHint', { amount: formatRp(alreadyPaidAmount) })
                 : t('invoiceForm.noDpHint')}
@@ -449,7 +451,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+              <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
                 {t('invoiceForm.contactHint')}
               </p>
             </FormField>
@@ -541,7 +543,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
         <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 dark:text-slate-400">{t('invoiceForm.dates')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <FormField label="Tanggal Invoice">
+          <FormField label="Tanggal Invoice" required>
             <input className="field" type="date" value={form.tanggal} onChange={set('tanggal')} />
           </FormField>
           <FormField label={t('invoiceForm.dueDate')}>
@@ -588,11 +590,13 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         </div>
       </div>
 
-      <div className="flex gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
-        <button className="btn-primary" disabled={busy || idAlreadyExists || blockedByPaidPelunasan} onClick={() => handleSubmit()}>
+      {/* Empty required fields are said under each field on save (see Form);
+          a taken number and a paid Pelunasan are said above already. */}
+      <div className="form-actions flex gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+        <button type="submit" className="btn-primary" disabled={busy || idAlreadyExists || blockedByPaidPelunasan}>
           {busy ? t('common.saving') : existingInvoice ? t('orders.detail.updateInvoice') : t('invoiceForm.generateInvoice')}
         </button>
-        <button className="btn-secondary" onClick={() => guardClose(onClose)}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={() => guardClose(onClose)}>{t('common.cancel')}</button>
       </div>
       {confirmPaidChange && existingInvoice && paidBefore != null && (
         <ConfirmDialog
@@ -602,6 +606,6 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
           onCancel={() => setConfirmPaidChange(false)}
         />
       )}
-    </div>
+    </Form>
   )
 }

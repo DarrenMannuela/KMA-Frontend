@@ -1,0 +1,27 @@
+{
+  "todo": {
+    "title": "To do",
+    "subtitle": "Orders waiting on you, by their next step",
+    "allClear": "Nothing waiting: every order is on track.",
+    "openHint": "Open an order to do its next step.",
+    "more": "+{{count}} more",
+    "groups": {
+      "chase_one": "payment overdue",
+      "chase_other": "payments overdue",
+      "makeInvoice_one": "order to invoice",
+      "makeInvoice_other": "orders to invoice",
+      "makePelunasan_one": "Pelunasan invoice to make",
+      "makePelunasan_other": "Pelunasan invoices to make",
+      "shipRest_one": "order partly delivered",
+      "shipRest_other": "orders partly delivered",
+      "inProduction_one": "order in production, not delivered",
+      "inProduction_other": "orders in production, not delivered",
+      "recordProduction_one": "order with no production recorded",
+      "recordProduction_other": "orders with no production recorded",
+      "addItems_one": "order with no items",
+      "addItems_other": "orders with no items",
+      "recurring_one": "recurring cost to add this month",
+      "recurring_other": "recurring costs to add this month"
+    }
+  }
+}

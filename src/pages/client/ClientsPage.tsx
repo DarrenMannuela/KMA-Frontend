@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { Building2, ArrowRight } from 'lucide-react'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { FormField, UppercaseField } from '@/components/ui'
+import { Form, FormField, UppercaseField } from '@/components/ui'
 import { clientHooks } from '@/hooks'
 import type { Client, CreateClientRequest } from '@/types'
 
@@ -30,7 +30,7 @@ function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () 
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label={t('clientsArea.clientName')} required>
         <UppercaseField className="field" placeholder={t('clientsArea.clientNamePlaceholder')} value={form.client_name}
           onChange={v => setForm(p => ({ ...p, client_name: v }))} />
@@ -43,13 +43,13 @@ function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () 
         <UppercaseField as="textarea" className="field resize-none" rows={2} value={form.notes ?? ''}
           onChange={v => setForm(p => ({ ...p, notes: v || null }))} />
       </FormField>
-      <div className="flex gap-2 pt-1">
-        <button className="btn-primary" disabled={busy} onClick={handleSubmit}>
+      <div className="form-actions flex gap-2 pt-1">
+        <button type="submit" className="btn-primary" disabled={busy}>
           {busy ? t('common.saving') : editing ? t('clientsArea.updateClient') : t('clientsArea.addClient')}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }
 

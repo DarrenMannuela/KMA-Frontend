@@ -26,6 +26,8 @@
     "restoreInvoiceTaken": "Invoice {{id}} sudah dibuat lagi sejak itu, jadi yang dihapus tidak bisa dikembalikan.",
     "restoreDeliveryTaken": "Pengiriman {{id}} sudah dibuat lagi sejak itu, jadi yang dihapus tidak bisa dikembalikan.",
     "restoreOrderGone": "Pesanan {{id}} sudah tidak ada; kembalikan pesanan itu dulu.",
+    "restoreDeliveryGone": "Pengiriman {{id}} sudah tidak ada; kembalikan pengiriman itu dulu.",
+    "supplierInUse": "Pemasok ini dipakai di baris Kas Bon, jadi tidak bisa dihapus. Pindahkan baris itu ke pemasok lain dulu.",
     "restoreClientTaken": "Nomor data klien itu sudah dipakai lagi, jadi tidak bisa dikembalikan.",
     "restoreSupplierTaken": "Nomor data pemasok itu sudah dipakai lagi, jadi tidak bisa dikembalikan.",
     "restoreSameNumber": "Sudah ada data lain dengan nomor yang sama, jadi ini tidak bisa dikembalikan.",

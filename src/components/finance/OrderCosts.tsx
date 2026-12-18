@@ -31,9 +31,9 @@ export function OrderCosts({ orderId, value }: { orderId: string; value: number 
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('orderCosts.title')}</h3>
         {/* Open this order's lines in the Kas Bon sheet. Outlined with an
             arrow, so they read as links out and not as column labels. */}
-        <span className="ml-auto flex flex-wrap gap-2">
-          <button className="btn-secondary btn-sm" onClick={() => open('production')}>{t('orderCosts.bahanLines')} <ArrowUpRight className="w-3.5 h-3.5" aria-hidden /></button>
-          <button className="btn-secondary btn-sm" onClick={() => open('operations')}>{t('orderCosts.operationLines')} <ArrowUpRight className="w-3.5 h-3.5" aria-hidden /></button>
+        <span className="flex gap-2 w-full dock:w-auto dock:ml-auto">
+          <button className="btn-secondary btn-sm flex-1 justify-center dock:flex-none" onClick={() => open('production')}>{t('orderCosts.bahanLines')} <ArrowUpRight className="w-3.5 h-3.5" aria-hidden /></button>
+          <button className="btn-secondary btn-sm flex-1 justify-center dock:flex-none" onClick={() => open('operations')}>{t('orderCosts.operationLines')} <ArrowUpRight className="w-3.5 h-3.5" aria-hidden /></button>
         </span>
       </div>
       {/* Label beside its amount on a phone, where three columns squeezed

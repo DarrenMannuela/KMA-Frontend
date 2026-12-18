@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { Kbd } from '@/components/shortcuts/Kbd'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Search, MoreVertical, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, MoreVertical, X, ArrowUp, ArrowDown, ChevronsUpDown } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
@@ -49,6 +49,11 @@ interface Column<T> {
    *  in place, like the finance Ledger, instead of needing the Add/Edit
    *  modal for this field. Needs `onCellEdit` on CrudPage itself — a column
    *  with `edit` set but no `onCellEdit` passed just renders normally. */
+  /** Desktop table: what the column sorts by when its header is clicked.
+   *  Unset: the row's own `key` value, when that's text or a number (a
+   *  column made up from other data — an order's total — needs one here to
+   *  be sortable). `false`: never sortable. */
+  sortValue?: ((row: T) => string | number | null | undefined) | false
   edit?: {
     type?: 'text' | 'number' | 'select' | 'date'
     options?: { value: string | number; label: string }[]
@@ -112,6 +117,23 @@ export function CrudPage<T extends { id: string | number }>({
   const [search, setSearchState] = useState(() => {
     try { return sessionStorage.getItem(searchStorageKey) ?? '' } catch { return '' }
   })
+  // Desktop tables sort by a clicked column header (again: the other way;
+  // a third time: back to the page's own order). Kept like the search.
+  const sortStorageKey = `crud-sort:${title}`
+  const [sort, setSortState] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(sortStorageKey) ?? 'null')
+      return v && typeof v.key === 'string' && (v.dir === 'asc' || v.dir === 'desc') ? v : null
+    } catch { return null }
+  })
+  const cycleSort = (key: string) => {
+    const next = sort?.key !== key ? { key, dir: 'asc' as const } : sort.dir === 'asc' ? { key, dir: 'desc' as const } : null
+    setSortState(next)
+    try {
+      if (next) sessionStorage.setItem(sortStorageKey, JSON.stringify(next))
+      else sessionStorage.removeItem(sortStorageKey)
+    } catch { /* private mode — the sort just won't persist */ }
+  }
   // Long lists show a page at a time (with "Show more"), like the Ledger:
   // drawing 500 orders at once froze slower laptops for half a second.
   const [limit, setLimit] = useState(PAGE_ROWS)
@@ -128,7 +150,31 @@ export function CrudPage<T extends { id: string | number }>({
         searchKeys.some(k => String(row[k] ?? '').toLowerCase().includes(query.toLowerCase()))
       )
     : data
-  const pageRows = filtered.length > limit ? filtered.slice(0, limit) : filtered
+  const isMobile = useIsMobile()
+  const { t, i18n } = useTranslation()
+  // How a column sorts, or null if it doesn't (see Column.sortValue).
+  const sortGetter = (c: Column<T>): ((row: T) => unknown) | null => {
+    if (c.sortValue === false) return null
+    if (c.sortValue) return c.sortValue
+    const own = (row: T) => (row as Record<string, unknown>)[c.key as string]
+    return data.some(r => ['string', 'number'].includes(typeof own(r))) ? own : null
+  }
+  const sortColumn = sort ? columns.find(c => !c.mobileOnly && String(c.key) === sort.key) : undefined
+  const sortBy = sortColumn ? sortGetter(sortColumn) : null
+  // Phones show cards without headers to sort by: they keep the page's order.
+  const sorted = (() => {
+    if (!sort || !sortBy || isMobile) return filtered
+    const collator = new Intl.Collator(i18n.language, { numeric: true, sensitivity: 'base' })
+    const empty = (v: unknown) => v == null || v === ''
+    return [...filtered].sort((a, b) => {
+      const x = sortBy(a), y = sortBy(b)
+      // Blanks last, whichever way.
+      if (empty(x) || empty(y)) return empty(x) === empty(y) ? 0 : empty(x) ? 1 : -1
+      const r = typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y))
+      return sort.dir === 'asc' ? r : -r
+    })
+  })()
+  const pageRows = sorted.length > limit ? sorted.slice(0, limit) : sorted
 
   const openCreate = () => {
     if (onAddClick) { onAddClick(); return }
@@ -153,11 +199,21 @@ export function CrudPage<T extends { id: string | number }>({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [undoDeletes, qc])
-  const isMobile = useIsMobile()
   const navigate = useNavigate()
   const rowOpens = !!rowHref && !onCellEdit
   const titleKey = columns.find(c => c.primary)?.key ?? columns[0]?.key
-  const { t } = useTranslation()
+
+  // Nothing here yet (not a search that found nothing): the empty list
+  // itself offers Add New, where the eye already is, instead of a line
+  // saying to click a button elsewhere on the page (NN/g: an empty state
+  // gives a direct way into the task). One Add New on screen at a time.
+  const listEmpty = !isLoading && !isError && data.length === 0 && !search
+  const addButton = (
+    <button className="btn-primary" onClick={openCreate} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
+      <Plus className="w-4 h-4" />
+      {t('common.addNew')}
+    </button>
+  )
 
   // ── Inline-edit cell navigation (arrow keys between cells, like Excel) ───
   // Only wired up when a page opts in via onCellEdit — otherwise the table
@@ -207,10 +263,7 @@ export function CrudPage<T extends { id: string | number }>({
           <span className="hidden sm:inline text-xs text-slate-500 tabular-nums dark:text-slate-400" aria-live="polite">
             {t('common.record', { count: filtered.length })}
           </span>
-          <button className="btn-primary" onClick={openCreate} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
-            <Plus className="w-4 h-4" />
-            {t('common.addNew')}
-          </button>
+          {!listEmpty && addButton}
         </div>
       </div>
 
@@ -224,7 +277,7 @@ export function CrudPage<T extends { id: string | number }>({
           search
             ? <EmptyState icon={Icon} title={t('common.nothingMatches', { search })} subtitle={t('common.tryAnotherSearch')}
                 action={<button className="btn-secondary btn-sm" onClick={() => setSearch('')}>{t('common.clearSearch')}</button>} />
-            : <EmptyState icon={Icon} title={t('common.noItemsYet', { items: title.toLowerCase() })} subtitle={t('common.clickAddNew')} />
+            : <EmptyState icon={Icon} title={t('common.noItemsYet', { items: title.toLowerCase() })} action={addButton} />
         ) : isMobile ? (
           // Phone width: a compact card per row — the title in bold with the
           // amount on the right, one muted line under it (id, date…) with the
@@ -294,7 +347,30 @@ export function CrudPage<T extends { id: string | number }>({
         <table className="kma-table">
           <thead>
             <tr>
-              {tableColumns.map(c => <th key={String(c.key)}>{c.header}</th>)}
+              {tableColumns.map(c => {
+                const sortable = !!sortGetter(c)
+                const dir = sort?.key === String(c.key) && sortBy ? sort.dir : null
+                return (
+                  <th key={String(c.key)} aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined}>
+                    {sortable ? (
+                      // The header itself is the control; its arrow shows
+                      // the way it's sorted, or (faintly, on hover) that
+                      // it can be.
+                      <button
+                        type="button"
+                        onClick={() => cycleSort(String(c.key))}
+                        title={t('uiPolish.sortBy', { column: c.header })}
+                        className="group/sort -mx-1 px-1 py-0.5 inline-flex items-center gap-1 rounded uppercase tracking-wider [font:inherit] hover:text-navy-900 dark:hover:text-slate-100"
+                      >
+                        {c.header}
+                        {dir === 'asc' ? <ArrowUp className="w-3 h-3" aria-hidden />
+                          : dir === 'desc' ? <ArrowDown className="w-3 h-3" aria-hidden />
+                          : <ChevronsUpDown className="w-3 h-3 opacity-0 group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60" aria-hidden />}
+                      </button>
+                    ) : c.header}
+                  </th>
+                )
+              })}
               {/* Pinned to the right edge: view/edit/delete never scroll out of
                  reach on a narrow screen; the shadow shows only while other
                  columns are hidden under it. */}
@@ -374,10 +450,10 @@ export function CrudPage<T extends { id: string | number }>({
         </table>
           </ScrollX>
         )}
-        {!isLoading && !isError && filtered.length > pageRows.length && (
+        {!isLoading && !isError && sorted.length > pageRows.length && (
           <div className="flex justify-center px-4 py-3 border-t border-slate-100 dark:border-navy-800">
             <button className="btn-secondary btn-sm" onClick={() => setLimit(l => l + PAGE_ROWS)}>
-              {t('common.showMoreLeft', { n: filtered.length - pageRows.length })}
+              {t('common.showMoreLeft', { n: sorted.length - pageRows.length })}
             </button>
           </div>
         )}

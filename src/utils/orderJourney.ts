@@ -1,0 +1,96 @@
+import { isPastDue } from '@/utils/orderStatus'
+import type { DeliveryItem, Invoice, Item } from '@/types'
+
+/** Where an order stands, start to finish: ordered → DP → production →
+ *  delivered → Pelunasan (or one Payment step when it's billed in one go, or
+ *  not invoiced yet). The rules behind the order page's journey and the
+ *  dashboard's to-do list, so the two always agree. */
+export type StepKey = 'order' | 'dp' | 'production' | 'delivery' | 'payment' | 'pelunasan'
+export type StepState = 'done' | 'now' | 'late' | 'todo'
+/** For an invoice step: make it, wait for the money, or chase it (late). */
+export type InvoicePhase = 'make' | 'wait' | 'chase' | 'cancelled' | 'paid'
+
+export interface JourneyFacts {
+  itemCount: number
+  dpInvoice: Invoice | null
+  pelunasanInvoice: Invoice | null
+  deliveryCount: number
+  /** Pieces ordered, and how many of them are in a DO / SJ box. */
+  ordered: number
+  shipped: number
+  /** Kas Bon lines (production or operations) linked to the order. */
+  kasBonLines: number
+  cancelled: boolean
+}
+
+export interface JourneyStep {
+  key: StepKey
+  state: StepState
+  /** The step's invoice (DP, Payment, Pelunasan), when it is one. */
+  invoice?: Invoice | null
+  phase?: InvoicePhase
+  /** Delivery under way: some pieces sent, some not. */
+  partial?: boolean
+}
+
+const invoiceStep = (key: StepKey, inv: Invoice | null): JourneyStep => {
+  if (!inv) return { key, state: 'todo', invoice: null, phase: 'make' }
+  if (inv.status === 'cancelled') return { key, state: 'todo', invoice: inv, phase: 'cancelled' }
+  if (inv.status === 'paid') return { key, state: 'done', invoice: inv, phase: 'paid' }
+  if (isPastDue(inv)) return { key, state: 'late', invoice: inv, phase: 'chase' }
+  return { key, state: 'now', invoice: inv, phase: 'wait' }
+}
+
+export function journeySteps(f: JourneyFacts): { steps: JourneyStep[]; current: number } {
+  const fullInvoice = !!f.dpInvoice && (f.dpInvoice.down_payment ?? 0) === 0
+  const hasDp = !!f.dpInvoice && !fullInvoice
+  const delivered = f.deliveryCount > 0
+  // Some shipped, some not: delivery is under way, not done. (With nothing
+  // packed in any box yet, there's no way to tell, so a DO counts as done.)
+  const partial = delivered && f.shipped > 0 && f.shipped < f.ordered
+  const steps: JourneyStep[] = [
+    // An order with nothing on it yet isn't finished being entered.
+    { key: 'order', state: f.itemCount ? 'done' : 'now' },
+    // A DP step only once the order has a DP invoice: before any invoice it
+    // isn't known whether it'll be DP or paid in one go (COD), and an order
+    // billed with a Pelunasan alone never had one.
+    ...(hasDp ? [invoiceStep('dp', f.dpInvoice)] : []),
+    // Shipped goods were made, whether or not their Kas Bon lines are linked.
+    { key: 'production', state: delivered ? 'done' : f.kasBonLines ? 'now' : 'todo' },
+    { key: 'delivery', state: partial ? 'now' : delivered ? 'done' : 'todo', partial },
+    fullInvoice || (!f.dpInvoice && !f.pelunasanInvoice)
+      ? invoiceStep('payment', f.dpInvoice)
+      : invoiceStep('pelunasan', f.pelunasanInvoice),
+  ]
+  // A cancelled order stopped where it was: nothing is in hand any more.
+  if (f.cancelled) {
+    for (const s of steps) if (s.state !== 'done') s.state = 'todo'
+    return { steps, current: -1 }
+  }
+  // The first step not done yet is the one in hand.
+  const current = steps.findIndex(s => s.state !== 'done')
+  if (current >= 0 && steps[current].state === 'todo') steps[current].state = 'now'
+  return { steps, current }
+}
+
+/** Pieces ordered and shipped per order, matching an order's items to its
+ *  DO / SJ lines by name and size (a line can't count for more than was
+ *  ordered of that item). */
+export function shippedByOrder(items: Item[], deliveryOrder: Map<string, string | null>, deliveryItems: DeliveryItem[]) {
+  const sent = new Map<string, number>()
+  for (const di of deliveryItems) {
+    const order = deliveryOrder.get(di.delivery_id)
+    if (!order) continue
+    const key = `${order}|${di.item_name}|${di.size ?? ''}`
+    sent.set(key, (sent.get(key) ?? 0) + di.amount)
+  }
+  const out = new Map<string, { items: number; ordered: number; shipped: number }>()
+  for (const it of items) {
+    const o = out.get(it.order_id) ?? { items: 0, ordered: 0, shipped: 0 }
+    o.items += 1
+    o.ordered += it.amount
+    o.shipped += Math.min(it.amount, sent.get(`${it.order_id}|${it.item_name}|${it.size ?? ''}`) ?? 0)
+    out.set(it.order_id, o)
+  }
+  return out
+}

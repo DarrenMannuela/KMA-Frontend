@@ -312,10 +312,11 @@ export function FinancePage() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
         <Card
           title={t('financeOverview.whereMoneyGoes')}
+          actionsFullOnPhone
           actions={
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
+            <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
               {([['supplier', t('financeOverview.suppliers')], ['material', 'Bahan'], ['category', t('common.operations')]] as [Breakdown, string][]).map(([k, label]) => (
-                <button key={k} onClick={() => setBreakdown(k)} className={`tap justify-center px-2.5 py-1 text-xs font-medium rounded-md ${breakdown === k ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 dark:text-slate-400'}`}>{label}</button>
+                <button key={k} type="button" aria-pressed={breakdown === k} onClick={() => setBreakdown(k)} className={`tap flex-1 sm:flex-none justify-center px-2.5 py-1 text-xs font-medium rounded-md ${breakdown === k ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 dark:text-slate-400'}`}>{label}</button>
               ))}
             </div>
           }
@@ -375,7 +376,7 @@ export function FinancePage() {
             ) : (
             <ScrollX>
               <table className="kma-table text-xs [&_td]:!px-2 [&_th]:!px-2 [&_td]:whitespace-nowrap">
-              <thead><tr><th>{t('common.client')}</th><th>{t('financeOverview.columns.invoice')}</th><th>{t('financeOverview.columns.order')}</th><th>{t('financeOverview.columns.due')}</th><th className="!text-right">{t('financeOverview.columns.late')}</th><th className="!text-right">{t('financeOverview.columns.amount')}</th><th /></tr></thead>
+              <thead><tr><th>{t('common.client')}</th><th>{t('financeOverview.columns.invoice')}</th><th>{t('financeOverview.columns.order')}</th><th>{t('financeOverview.columns.due')}</th><th className="!text-right">{t('financeOverview.columns.late')}</th><th className="!text-right">{t('financeOverview.columns.amount')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
               <tbody>
                 {(showAllOwed ? open : open.slice(0, ROW_PREVIEW)).map(r => {
                   const wa = reminderLink(r)
@@ -435,7 +436,7 @@ export function FinancePage() {
                         <span>{c.orders} {t('financeOverview.columns.orders').toLowerCase()}</span>
                         <span>{t('financeOverview.columns.costs')} <span className="font-mono">{shortRp(c.costs)}</span></span>
                         <span className={c.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}>{t('common.profit')} <span className="font-mono">{shortRp(c.profit)}</span> {pct(c.profit, c.value)}</span>
-                        {c.outstanding > 0 && <span className="text-amber-600 dark:text-amber-400">{t('financeOverview.columns.owed')} <span className="font-mono">{shortRp(c.outstanding)}</span></span>}
+                        {c.outstanding > 0 && <span className="text-amber-700 dark:text-amber-400">{t('financeOverview.columns.owed')} <span className="font-mono">{shortRp(c.outstanding)}</span></span>}
                       </>}
                     />
                   ))}
@@ -452,7 +453,7 @@ export function FinancePage() {
                       <td className="!text-right font-mono tabular-nums">{shortRp(c.value)}</td>
                       <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{shortRp(c.costs)}</td>
                       <td className={`!text-right font-mono tabular-nums ${c.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{shortRp(c.profit)} <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(c.profit, c.value)}</span></td>
-                      <td className={`!text-right font-mono tabular-nums ${c.outstanding ? 'text-amber-600 dark:text-amber-400' : 'text-slate-300 dark:text-navy-700'}`}>{c.outstanding ? shortRp(c.outstanding) : '—'}</td>
+                      <td className={`!text-right font-mono tabular-nums ${c.outstanding ? 'text-amber-700 dark:text-amber-400' : 'text-slate-300 dark:text-navy-700'}`}>{c.outstanding ? shortRp(c.outstanding) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -479,7 +480,7 @@ export function FinancePage() {
                       amount={shortRp(s.value)}
                       onOpen={() => navigate(`/orders/${encodeURIComponent(s.order.id)}`)}
                       sub={<>
-                        <span>{t('financeOverview.columns.costs')} {s.costs ? <span className="font-mono">{shortRp(s.costs)}</span> : <span className="text-amber-600 dark:text-amber-400">{t('financeOverview.noneLinked')}</span>}</span>
+                        <span>{t('financeOverview.columns.costs')} {s.costs ? <span className="font-mono">{shortRp(s.costs)}</span> : <span className="text-amber-700 dark:text-amber-400">{t('financeOverview.noneLinked')}</span>}</span>
                         <span className={s.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}>{t('common.profit')} <span className="font-mono">{shortRp(s.profit)}</span> {pct(s.profit, s.value)}</span>
                         <span className="ml-auto">{t('financeOverview.columns.paid')} {pct(s.paid, s.value)}</span>
                       </>}
@@ -495,7 +496,7 @@ export function FinancePage() {
                     <tr key={s.order.id} className="cursor-pointer" onClick={() => navigate(`/orders/${encodeURIComponent(s.order.id)}`)}>
                       <td><span className="font-mono text-xs">{s.order.id}</span> <span className="text-xs text-slate-500 truncate dark:text-slate-400">{s.client}</span></td>
                       <td className="!text-right font-mono tabular-nums">{shortRp(s.value)}</td>
-                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{s.costs ? shortRp(s.costs) : <span className="text-amber-500 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
+                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{s.costs ? shortRp(s.costs) : <span className="text-amber-700 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
                       <td className={`!text-right font-mono tabular-nums ${s.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{shortRp(s.profit)} <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(s.profit, s.value)}</span></td>
                       <td className="!text-right text-xs text-slate-500 dark:text-slate-400">{pct(s.paid, s.value)}</td>
                     </tr>

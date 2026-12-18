@@ -22,6 +22,14 @@ E2E_PASSWORD=<test-account-password> \
 npm run test:e2e
 ```
 
+- `E2E_BASE_URL` must be the deployment's own address (the `https://…ts.net`
+  URL above). The auth service sets its session cookie for that domain only
+  (`Domain=kma.corvus-grouper.ts.net`, `Secure`), so from
+  `http://127.0.0.1:8088` or `localhost` the browser never stores it: sign-in
+  appears to work, then every page bounces to /login. `gotoAuthed` now fails
+  by name when that happens ("landed on the login page") instead of letting a
+  test carry on against the login screen (the accessibility checks used to
+  pass that way, having scanned only the login page).
 - `E2E_BASE_URL` defaults to `http://localhost:5173` (the Vite dev server)
   if not set — only useful if the backend's reachable from there too (see
   vite.config.ts's proxy; it points at `localhost:8000`, which isn't
@@ -38,6 +46,14 @@ npm run test:e2e
 to `tests/e2e/.auth/state.json` (gitignored — it holds a real session
 cookie). Every spec file loads it by default (`playwright.config.ts`'s
 `use.storageState`) instead of logging in itself.
+
+Two things keep that one session alive for the whole run (`fixtures.ts`):
+`login()` waits for either the dashboard or the "sign out the other device"
+button (a previous run's session still open gives a 409) before going on;
+and `keepSessionOnClose()` answers the app's `POST /closing` itself, since
+closing global-setup's browser or a test's page would otherwise make the
+auth service end the shared session 20 seconds later (the "closing KMA logs
+you out" feature, which these tests aren't checking).
 
 This isn't just an optimization: KMA-Auth rate-limits `/login` (added this
 same project, for real security reasons), and a full suite doing a fresh

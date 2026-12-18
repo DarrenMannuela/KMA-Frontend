@@ -1,0 +1,19 @@
+{
+  "todo": {
+    "title": "Perlu dikerjakan",
+    "subtitle": "Pesanan yang menunggu tindakan, menurut langkah berikutnya",
+    "allClear": "Tidak ada yang menunggu: semua pesanan berjalan.",
+    "openHint": "Buka pesanan untuk mengerjakan langkah berikutnya.",
+    "more": "+{{count}} lagi",
+    "groups": {
+      "chase_other": "pembayaran lewat jatuh tempo",
+      "makeInvoice_other": "pesanan perlu dibuatkan invoice",
+      "makePelunasan_other": "invoice Pelunasan perlu dibuat",
+      "shipRest_other": "pesanan baru terkirim sebagian",
+      "inProduction_other": "pesanan sedang diproduksi, belum dikirim",
+      "recordProduction_other": "pesanan belum dicatat produksinya",
+      "addItems_other": "pesanan belum ada barangnya",
+      "recurring_other": "biaya rutin bulan ini belum ditambahkan"
+    }
+  }
+}

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Eye, ListOrdered } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { FormField, formatRp, UppercaseField } from '@/components/ui'
+import { Form, FormField, formatRp, UppercaseField } from '@/components/ui'
 import { itemHooks, orderHooks } from '@/hooks'
 import type { Item, CreateItemRequest } from '@/types'
 import { stripCommas, formatThousands } from '@/utils/NumberFormat'
@@ -59,6 +59,7 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
   const priceField = useFormattedNumberField(form.price, price => setForm(p => ({ ...p, price })))
 
   const handleSubmit = () => {
+    if (numbersProblem) return
     // Size is sent as '' rather than null when blank — see the comment in
     // OrderDetailPage.tsx's ItemForm for why (NULL vs '' in the unique index).
     const payload: CreateItemRequest = { ...form, size: form.size || '', sub_total: subTotal }
@@ -72,7 +73,7 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label={t('items.form.order')} required>
         <select className="field" value={form.order_id}
           onChange={e => setForm(p => ({ ...p, order_id: e.target.value }))}>
@@ -103,7 +104,7 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
             }}
           />
         </FormField>
-        <FormField label={t('items.form.unitPrice')} required>
+        <FormField label={t('items.form.unitPrice')} required check={false}>
           <input className="field font-mono" type="text" inputMode="numeric"
             ref={priceField.ref}
             value={priceField.display}
@@ -115,13 +116,15 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
         <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{formatRp(subTotal)}</span>
       </div>
       {numbersProblem && form.amount > 0 && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{numbersProblem}</p>}
-      <div className="flex gap-2 pt-1">
-        <button className="btn-primary" disabled={busy || !!numbersProblem} onClick={handleSubmit}>
+      {/* An empty quantity is said under its field on save (see Form);
+          a number out of range is said above, and Save waits. */}
+      <div className="form-actions flex gap-2 pt-1">
+        <button type="submit" className="btn-primary" disabled={busy || (!!numbersProblem && form.amount > 0)}>
           {busy ? t('common.saving') : editing ? t('items.form.updateItem') : t('items.form.addItem')}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }
 
@@ -149,7 +152,7 @@ export function ItemsPage() {
       columns={[
         { header: t('items.columns.orderId'),  key: 'order_id', card: 'meta', secondary: true, render: r => <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{r.order_id}</span> },
         // A key of its own, distinct from the Order ID column's.
-        { header: t('items.columns.client'),    key: 'client',   secondary: true, render: r => clientNameByOrderId.get(r.order_id) ?? '—' },
+        { header: t('items.columns.client'),    key: 'client',   secondary: true, sortValue: r => clientNameByOrderId.get(r.order_id), render: r => clientNameByOrderId.get(r.order_id) ?? '—' },
         { header: t('items.columns.item'),      key: 'item_name', card: 'title', primary: true, render: r => <span className="font-medium">{r.item_name}</span> },
         { header: t('items.columns.size'),      key: 'size', card: 'meta', cardRender: r => r.size ? <span className="badge-slate">{r.size}</span> : null, render: r => r.size ? <span className="badge-slate">{r.size}</span> : '—' },
         { header: t('items.columns.qty'),       key: 'amount', card: 'meta', cardRender: r => `× ${r.amount}` },

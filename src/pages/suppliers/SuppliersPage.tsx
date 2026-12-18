@@ -3,7 +3,7 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { Users, BookOpen } from 'lucide-react'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { FormField, UppercaseField } from '@/components/ui'
+import { Form, FormField, UppercaseField } from '@/components/ui'
 import { supplierHooks } from '@/hooks'
 import { CATEGORY_LABELS } from '@/constants/supplierCategories'
 import { SupplierCatalogueModal } from './SupplierCatalogueModal'
@@ -44,7 +44,7 @@ function SupplierForm({ editing, onClose }: { editing: Supplier | null; onClose:
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label={t('suppliersArea.supplierName')} required>
         <UppercaseField className="field" placeholder={t('suppliersArea.supplierNamePlaceholder')} value={form.supplier_name}
           onChange={v => setForm(p => ({ ...p, supplier_name: v }))} />
@@ -57,13 +57,13 @@ function SupplierForm({ editing, onClose }: { editing: Supplier | null; onClose:
           ))}
         </select>
       </FormField>
-      <div className="flex gap-2 pt-1">
-        <button className="btn-primary" disabled={busy} onClick={handleSubmit}>
+      <div className="form-actions flex gap-2 pt-1">
+        <button type="submit" className="btn-primary" disabled={busy}>
           {busy ? t('common.saving') : editing ? t('suppliersArea.updateSupplier') : t('suppliersArea.addSupplier')}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }
 
@@ -108,7 +108,7 @@ export function SuppliersPage() {
         // means nothing to anyone and took the first column of the table.
         { header: t('suppliersArea.name'), key: 'supplier_name', card: 'title',     primary: true, edit: { type: 'text', uppercase: true },
           render: r => <span className="font-medium text-navy-900 dark:text-slate-100">{r.supplier_name}</span> },
-        { header: t('suppliersArea.category'), key: 'supplier_category', card: 'badge', edit: { type: 'select', options: SUPPLIER_CATEGORIES.map(c => ({ value: c, label: CATEGORY_LABELS[c] })) },
+        { header: t('suppliersArea.category'), key: 'supplier_category', card: 'badge', sortValue: r => CATEGORY_LABELS[r.supplier_category], edit: { type: 'select', options: SUPPLIER_CATEGORIES.map(c => ({ value: c, label: CATEGORY_LABELS[c] })) },
           render: r => (
           <span className={`badge ${CATEGORY_BADGE[r.supplier_category] ?? 'badge-slate'}`}>
             {CATEGORY_LABELS[r.supplier_category] ?? r.supplier_category}

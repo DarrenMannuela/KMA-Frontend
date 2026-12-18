@@ -35,7 +35,7 @@ export function UsersPage() {
     setLoadError(false)
     try {
       const { users } = await usersApi.list()
-      setUsers(users)
+      setUsers(Array.isArray(users) ? users : [])
     } catch (err) {
       toast.error(err instanceof UsersApiError ? err.message : t('usersAdmin.couldNotLoad'))
       setLoadError(true)
@@ -121,7 +121,7 @@ export function UsersPage() {
         ) : loadError ? (
           <ErrorState what={t('usersAdmin.errorWhat')} onRetry={loadUsers} />
         ) : users.length === 0 ? (
-          <p className="text-center text-sm text-slate-400 py-12 dark:text-slate-500">{t('usersAdmin.noUsers')}</p>
+          <p className="text-center text-sm text-slate-500 py-12 dark:text-slate-400">{t('usersAdmin.noUsers')}</p>
         ) : isMobile ? (
           // One card per user, so the action buttons are never clipped.
           <div className="divide-y divide-slate-50 dark:divide-navy-800/60">

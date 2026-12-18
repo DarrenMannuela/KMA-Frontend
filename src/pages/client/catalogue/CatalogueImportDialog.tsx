@@ -132,7 +132,7 @@ export function CatalogueImportDialog({ clientId, clientName, catalogue, pricesB
       ) : (
         <div className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            {fileName && <span className="text-slate-400 dark:text-slate-500">{fileName}: </span>}
+            {fileName && <span className="text-slate-500 dark:text-slate-400">{fileName}: </span>}
             {t('catalogue.import.summary', {
               rows: plan.length,
               newItems: t('catalogue.import.newItems', { count: newItems }),
@@ -149,17 +149,17 @@ export function CatalogueImportDialog({ clientId, clientName, catalogue, pricesB
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 dark:divide-navy-800/60">
-                {todo.length === 0 && <tr><td colSpan={2} className="px-3 py-6 text-center text-slate-400 dark:text-slate-500">{t('catalogue.import.nothingNew')}</td></tr>}
+                {todo.length === 0 && <tr><td colSpan={2} className="px-3 py-6 text-center text-slate-500 dark:text-slate-400">{t('catalogue.import.nothingNew')}</td></tr>}
                 {todo.slice(0, 300).map(p => (
                   <tr key={itemKey(p.name, p.size)}>
                     <td className="px-3 py-1.5 align-top">
-                      {p.name}{p.size && <span className="text-slate-400 dark:text-slate-500"> ({p.size})</span>}
+                      {p.name}{p.size && <span className="text-slate-500 dark:text-slate-400"> ({p.size})</span>}
                       {p.isNew && <span className="ml-2 badge-green text-[10px]">{t('catalogue.import.newBadge')}</span>}
                     </td>
                     <td className="px-3 py-1.5 text-xs font-mono">
                       {p.changes.map(c => (
                         <span key={c.year} className="mr-3 whitespace-nowrap">
-                          {c.year}: {c.was != null && <span className="text-slate-400 line-through mr-1 dark:text-slate-500">{formatRp(c.was)}</span>}
+                          {c.year}: {c.was != null && <span className="text-slate-500 line-through mr-1 dark:text-slate-400">{formatRp(c.was)}</span>}
                           <span className="text-navy-900 font-semibold dark:text-slate-100">{formatRp(c.price)}</span>
                         </span>
                       ))}
@@ -169,12 +169,12 @@ export function CatalogueImportDialog({ clientId, clientName, catalogue, pricesB
               </tbody>
             </table>
           </div>
-          {todo.length > 300 && <p className="text-xs text-slate-400 dark:text-slate-500">{t('catalogue.import.showingOf', { total: todo.length })}</p>}
-          <div className="flex gap-2">
-            <button className="btn-primary" disabled={!todo.length || busy} onClick={apply}>
+          {todo.length > 300 && <p className="text-xs text-slate-500 dark:text-slate-400">{t('catalogue.import.showingOf', { total: todo.length })}</p>}
+          <div className="form-actions flex gap-2">
+            <button type="button" className="btn-primary" disabled={!todo.length || busy} onClick={apply}>
               {busy ? t('catalogue.import.importing') : t('catalogue.importButton')}
             </button>
-            <button className="btn-secondary" onClick={() => setGrid(null)}>{t('common.back')}</button>
+            <button type="button" className="btn-secondary" onClick={() => setGrid(null)}>{t('common.back')}</button>
           </div>
         </div>
       )}

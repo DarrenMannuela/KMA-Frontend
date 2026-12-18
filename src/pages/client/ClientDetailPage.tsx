@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Users, Printer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { FormField, UppercaseField } from '@/components/ui'
+import { Form, FormField, UppercaseField } from '@/components/ui'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { clientHooks, clientContactHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
 import { ClientPriceListPrint } from './ClientPriceListPrint'
@@ -37,7 +37,7 @@ function ClientContactForm({ clientId, editing, onClose }: { clientId: number; e
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label={t('clientsArea.contact.name')} required>
         <UppercaseField className="field" placeholder={t('clientsArea.contact.namePlaceholder')} value={form.name}
           onChange={v => setForm(p => ({ ...p, name: v }))} />
@@ -69,13 +69,13 @@ function ClientContactForm({ clientId, editing, onClose }: { clientId: number; e
           onChange={e => setForm(p => ({ ...p, is_primary: e.target.checked }))} />
         {t('clientsArea.contact.primaryContact')}
       </label>
-      <div className="flex gap-2 pt-1">
-        <button className="btn-primary" disabled={busy} onClick={handleSubmit}>
+      <div className="form-actions flex gap-2 pt-1">
+        <button type="submit" className="btn-primary" disabled={busy}>
           {busy ? t('common.saving') : editing ? t('clientsArea.contact.updateContact') : t('clientsArea.contact.addContact')}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }
 

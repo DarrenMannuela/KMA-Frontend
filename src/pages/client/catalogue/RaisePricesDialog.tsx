@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
-import { FormField, formatRp } from '@/components/ui'
+import { FormField, YearInput, formatRp } from '@/components/ui'
 import { useCatalogueBatch } from '@/hooks/catalogue'
 import { formatThousands, stripCommas } from '@/utils/NumberFormat'
 import type { ClientItem, ClientItemPrice } from '@/types'
@@ -93,8 +93,8 @@ export function RaisePricesDialog({ clientId, items, pricesByItem, defaultYear, 
       <div className="space-y-4">
         <ChangeFields change={change} onChange={setChange} />
         <div className="grid grid-cols-2 gap-3">
-          <FormField label={t('catalogue.raise.newPricesForYear')}>
-            <input className="field" type="number" value={year} onChange={e => setTargetYear(Number(e.target.value) || year)} />
+          <FormField label={t('catalogue.raise.newPricesForYear')} invalid={t('formCheck.year')}>
+            <YearInput value={year} onChange={setTargetYear} />
           </FormField>
           <FormField label={t('catalogue.raise.fromDate')}>
             <input className="field" type="date" value={from} onChange={e => { setFrom(e.target.value); setFromTouched(true) }} />
@@ -124,13 +124,13 @@ export function RaisePricesDialog({ clientId, items, pricesByItem, defaultYear, 
                   <tr key={item.id} className={next == null ? 'text-slate-300 dark:text-navy-700' : ''}>
                     <td className="px-3 py-1.5">{itemLabel(item)}</td>
                     <td className="px-3 py-1.5 text-right font-mono text-slate-500 dark:text-slate-400">
-                      {base ? <>{formatRp(base.price)} <span className="text-[10px] text-slate-400 dark:text-slate-500">{base.year}</span></> : t('catalogue.raise.noPrice')}
+                      {base ? <>{formatRp(base.price)} <span className="text-[10px] text-slate-500 dark:text-slate-400">{base.year}</span></> : t('catalogue.raise.noPrice')}
                     </td>
                     <td className="px-1 text-slate-300 dark:text-navy-700"><ArrowRight size={12} /></td>
                     <td className="px-3 py-1.5 text-right font-mono font-semibold text-navy-900 dark:text-slate-100">
                       {next != null ? formatRp(next) : '—'}
                       {current && current.price !== next && (
-                        <span className="block text-[10px] font-normal text-amber-600 dark:text-amber-400">{t('catalogue.raise.replaces', { amount: formatRp(current.price) })}</span>
+                        <span className="block text-[10px] font-normal text-amber-700 dark:text-amber-400">{t('catalogue.raise.replaces', { amount: formatRp(current.price) })}</span>
                       )}
                     </td>
                     <td className={`px-3 py-1.5 text-right text-xs ${pct == null ? 'text-slate-300 dark:text-navy-700' : pct > 0 ? 'text-green-700 dark:text-green-400' : pct < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}`}>
@@ -146,11 +146,11 @@ export function RaisePricesDialog({ clientId, items, pricesByItem, defaultYear, 
         {/* Stacked full-width on mobile, not a side-by-side row: the primary
            button's label is dynamic ("Save 12 prices for 2027") and can run
            long enough to cramp against Cancel on a phone-width modal. */}
-        <div className="flex flex-col sm:flex-row gap-2">
-          <button className="btn-primary justify-center" disabled={!priced.length || save.isPending} onClick={apply}>
+        <div className="form-actions flex flex-col sm:flex-row gap-2">
+          <button type="button" className="btn-primary justify-center" disabled={!priced.length || save.isPending} onClick={apply}>
             {save.isPending ? t('common.saving') : t('catalogue.raise.save', { count: priced.length, year })}
           </button>
-          <button className="btn-secondary justify-center" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" className="btn-secondary justify-center" onClick={onClose}>{t('common.cancel')}</button>
         </div>
       </div>
     </Modal>

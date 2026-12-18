@@ -47,7 +47,9 @@ function niceTicks(min: number, max: number, count = 4): number[] {
   return ticks
 }
 
-const COLORS = { invoiced: '#3e4f8f', cost: '#f59e0b', profit: '#16a34a', loss: '#dc2626', lastYear: '#94a3b8', cashIn: '#16a34a', cashOut: '#ef4444', balance: '#131a32' }
+// Invoiced and the balance line follow the theme (globals.css): their light
+// colours are dark navy, which vanishes on the dark-mode card.
+const COLORS = { invoiced: 'var(--chart-invoiced)', cost: '#f59e0b', profit: '#16a34a', loss: '#dc2626', lastYear: '#94a3b8', cashIn: '#16a34a', cashOut: '#ef4444', balance: 'var(--chart-balance)' }
 
 export interface TrendPoint { label: string; invoiced: number; cost: number; profit: number; lastYearProfit?: number }
 
@@ -102,16 +104,16 @@ export function TrendChart({ data, selected, onSelect }: { data: TrendPoint[]; s
             <svg width={cw} height={height} role="img" aria-label={t('financeCharts.trendAria')}>
               {ticks.map(t => (
                 <g key={t}>
-                  <line x1={pad.l} x2={cw - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#cbd5e1' : '#f1f5f9'} />
-                  <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="10" fill="#94a3b8">{shortRp(t)}</text>
+                  <line x1={pad.l} x2={cw - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--chart-zero)' : 'var(--chart-grid)'} />
+                  <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--chart-text)">{shortRp(t)}</text>
                 </g>
               ))}
               {data.map((d, i) => (
                 <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => onSelect?.(i)} style={{ cursor: onSelect ? 'pointer' : undefined }}>
-                  <rect x={pad.l + slot * i} y={pad.t} width={slot} height={h} fill={active === i ? '#f8fafc' : 'transparent'} />
+                  <rect x={pad.l + slot * i} y={pad.t} width={slot} height={h} fill={active === i ? 'var(--chart-band)' : 'transparent'} />
                   <rect x={cx(i) - bar - 1} y={Math.min(y(d.invoiced), y(0))} width={bar} height={Math.abs(y(d.invoiced) - y(0))} rx="2" fill={COLORS.invoiced} />
                   <rect x={cx(i) + 1} y={Math.min(y(d.cost), y(0))} width={bar} height={Math.abs(y(d.cost) - y(0))} rx="2" fill={COLORS.cost} />
-                  <text x={cx(i)} y={height - 8} textAnchor="middle" fontSize="10" fill={selected === i ? '#131a32' : '#94a3b8'} fontWeight={selected === i ? 600 : 400}>{d.label}</text>
+                  <text x={cx(i)} y={height - 8} textAnchor="middle" fontSize="10" fill="var(--chart-text)" className={selected === i ? 'fill-navy-900 dark:fill-slate-50' : undefined} fontWeight={selected === i ? 600 : 400}>{d.label}</text>
                 </g>
               ))}
               {data.some(d => d.lastYearProfit != null) && <path d={line('lastYearProfit')} fill="none" stroke={COLORS.lastYear} strokeWidth="1.5" strokeDasharray="4 4" pointerEvents="none" />}
@@ -120,7 +122,7 @@ export function TrendChart({ data, selected, onSelect }: { data: TrendPoint[]; s
             </svg>
             {tip && active != null && (
               <div
-                className="pointer-events-none absolute top-2 z-10 rounded-lg bg-navy-900 text-white text-xs px-3 py-2 shadow-xl space-y-0.5 whitespace-nowrap"
+                className="pointer-events-none absolute top-2 z-10 rounded-lg bg-navy-900 text-white text-xs px-3 py-2 shadow-xl dark:bg-navy-700 dark:ring-1 dark:ring-white/15 space-y-0.5 whitespace-nowrap"
                 style={{ left: Math.min(Math.max(cx(active) - 80, 0), Math.max(0, cw - 180)) }}
               >
                 <div className="font-semibold mb-1">{tip.label}</div>
@@ -199,22 +201,22 @@ export function CashFlowChart({ data }: { data: { label: string; cashIn: number;
             <svg width={cw} height={height} role="img" aria-label={t('financeCharts.cashAria')}>
               {ticks.map(t => (
                 <g key={t}>
-                  <line x1={pad.l} x2={cw - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#cbd5e1' : '#f1f5f9'} />
-                  <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="10" fill="#94a3b8">{shortRp(t)}</text>
+                  <line x1={pad.l} x2={cw - pad.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--chart-zero)' : 'var(--chart-grid)'} />
+                  <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--chart-text)">{shortRp(t)}</text>
                 </g>
               ))}
               {data.map((d, i) => (
                 <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-                  <rect x={pad.l + slot * i} y={pad.t} width={slot} height={h} fill={hover === i ? '#f8fafc' : 'transparent'} />
+                  <rect x={pad.l + slot * i} y={pad.t} width={slot} height={h} fill={hover === i ? 'var(--chart-band)' : 'transparent'} />
                   <rect x={cx(i) - bw / 2} y={y(d.cashIn)} width={bw} height={y(0) - y(d.cashIn)} rx="2" fill={COLORS.cashIn} opacity="0.85" />
                   <rect x={cx(i) - bw / 2} y={y(0)} width={bw} height={y(-d.cashOut) - y(0)} rx="2" fill={COLORS.cashOut} opacity="0.85" />
-                  {i % every === 0 && <text x={cx(i)} y={height - 7} textAnchor="middle" fontSize="10" fill="#94a3b8">{d.label}</text>}
+                  {i % every === 0 && <text x={cx(i)} y={height - 7} textAnchor="middle" fontSize="10" fill="var(--chart-text)">{d.label}</text>}
                 </g>
               ))}
               <path d={balance.map((b, i) => `${i ? 'L' : 'M'}${cx(i)},${y(b)}`).join(' ')} fill="none" stroke={COLORS.balance} strokeWidth="1.75" pointerEvents="none" />
             </svg>
             {tip && hover != null && (
-              <div className="pointer-events-none absolute top-1 z-10 rounded-lg bg-navy-900 text-white text-xs px-3 py-2 shadow-xl whitespace-nowrap" style={{ left: Math.min(Math.max(cx(hover) - 80, 0), Math.max(0, cw - 180)) }}>
+              <div className="pointer-events-none absolute top-1 z-10 rounded-lg bg-navy-900 text-white text-xs px-3 py-2 shadow-xl dark:bg-navy-700 dark:ring-1 dark:ring-white/15 whitespace-nowrap" style={{ left: Math.min(Math.max(cx(hover) - 80, 0), Math.max(0, cw - 180)) }}>
                 <div className="font-semibold mb-1">{tip.label}</div>
                 <div className="flex justify-between gap-4"><span className="text-navy-200">{t('financeCharts.in')}</span><span className="font-mono text-green-300">{formatRp(tip.cashIn)}</span></div>
                 <div className="flex justify-between gap-4"><span className="text-navy-200">{t('financeCharts.out')}</span><span className="font-mono text-red-300">{formatRp(tip.cashOut)}</span></div>
@@ -254,7 +256,7 @@ export function RankBars({ items, onSelect, empty }: {
               <span className="truncate text-slate-700 group-hover:text-navy-900 dark:text-slate-300 dark:group-hover:text-slate-50">{i.label}</span>
               {i.sub && <span className="text-xs text-slate-500 truncate dark:text-slate-400">{i.sub}</span>}
               <span className="ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatRp(i.value)}</span>
-              <span className="w-10 text-right text-xs text-slate-500 tabular-nums dark:text-slate-400">{Math.round((i.value / total) * 100)}%</span>
+              <span className="w-10 shrink-0 text-right text-xs text-slate-500 tabular-nums dark:text-slate-400">{Math.round((i.value / total) * 100)}%</span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden dark:bg-white/10">
               <div className="h-full rounded-full bg-navy-500 group-hover:bg-navy-700 transition-colors" style={{ width: `${(i.value / max) * 100}%` }} />
@@ -392,13 +394,17 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
           {data.map((d, i) => {
             const p = profit(i)
             const isCurrent = i === current
+            const profitLabel = invoiced[i] || costs[i] ? `${p > 0 ? '+' : ''}${shortRp(p)}` : '–'
+            // Small enough to fit its month (DM Mono is ~0.6em a character):
+            // in a narrow card "+212 jt" ran into the next month's figure.
+            const profitSize = Math.max(8, Math.min(10, (slot - 4) / (profitLabel.length * 0.6)))
             return (
               <g
                 key={i}
                 tabIndex={0}
                 role="button"
                 // Starts with what's printed under the month ("Jul -4 jt"), then the full month and figures.
-                aria-label={`${d.label} ${invoiced[i] || costs[i] ? `${p > 0 ? '+' : ''}${shortRp(p)}` : '–'} (${d.name}): ${t('dashboardChart.invoiced')} ${formatRp(invoiced[i])}, ${t('dashboardChart.costs')} ${formatRp(costs[i])}, ${t('common.profit')} ${formatRp(p)}`}
+                aria-label={`${d.label} ${profitLabel} (${d.name}): ${t('dashboardChart.invoiced')} ${formatRp(invoiced[i])}, ${t('dashboardChart.costs')} ${formatRp(costs[i])}, ${t('common.profit')} ${formatRp(p)}`}
                 className="outline-none [&:focus-visible>rect:first-child]:stroke-navy-400"
                 onMouseEnter={() => { if (!isMobile) setActive(i) }}
                 onMouseLeave={() => { if (!isMobile) setActive(null) }}
@@ -412,9 +418,9 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
                 {stack(cx(i) - bw - 1.5, d.paid, d.unpaid, 'var(--chart-invoiced)', 'url(#unpaid-stripes)')}
                 {stack(cx(i) + 1.5, d.production, d.operations, 'var(--chart-production)', 'var(--chart-operations)')}
                 <text x={cx(i)} y={height - 23} textAnchor="middle" fontSize="11" fill="var(--chart-text)" fontWeight={isCurrent ? 700 : 400}>{d.label}</text>
-                <text x={cx(i)} y={height - 8} textAnchor="middle" fontSize="10" fontFamily="DM Mono, monospace"
+                <text x={cx(i)} y={height - 8} textAnchor="middle" fontSize={profitSize} fontFamily="DM Mono, monospace"
                   className={p < 0 ? 'fill-red-600 dark:fill-red-400' : 'fill-slate-500 dark:fill-slate-400'}>
-                  {invoiced[i] || costs[i] ? `${p > 0 ? '+' : ''}${shortRp(p)}` : '–'}
+                  {profitLabel}
                 </text>
               </g>
             )

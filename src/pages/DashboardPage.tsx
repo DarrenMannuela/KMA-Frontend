@@ -1,5 +1,5 @@
 import { changeLabel } from '@/utils/changeLabel'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { orderPaymentStatus } from '@/utils/orderStatus'
 import { waLink, overdueReminderMessage, primaryContactPhone } from '@/utils/whatsapp'
@@ -7,6 +7,7 @@ import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { ShoppingBag, Truck, Factory, Users, ArrowUpRight, Package, Receipt, BarChart3, MessageCircle } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
+import { TodoCard } from '@/components/dashboard/TodoCard'
 import { useTranslation } from 'react-i18next'
 import { formatRp } from '@/components/ui'
 import { orderHooks, deliveryHooks, productionHooks, operationHooks, invoiceHooks, billable, clientContactHooks } from '@/hooks'
@@ -292,6 +293,11 @@ export function DashboardPage() {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
   const isMobile = useIsMobile()
+  // Unpaid invoices: the table needs about 740px; a narrower card (a
+  // laptop, where it shares the row with the chart) gets the phone's two-line
+  // list instead of a table that hides the WhatsApp button off to the side.
+  const [unpaidBox, unpaidWidth] = useBoxWidth<HTMLElement>()
+  const unpaidList = isMobile || (unpaidWidth > 0 && unpaidWidth < 740)
   const orderQuery      = orderHooks.useList()
   const deliveryQuery   = deliveryHooks.useList()
   const productionQuery = productionHooks.useList()
@@ -496,11 +502,23 @@ export function DashboardPage() {
     </>
   )
 
+  // Which order each Kas Bon line is for, for the to-do list's "production".
+  const kasBonOrders = useMemo(
+    () => [...(Array.isArray(productions) ? productions as ProductionRow[] : []).map(p => p.order_id),
+      ...(Array.isArray(operations) ? operations as OperationRow[] : []).map(o => o.order_id)],
+    [productions, operations],
+  )
+
   if (isLoading) return <LoadingState label={t('dashboard.loading')} />
+  const anyReminder = arBreakdown.slice(0, 6).some(inv => reminderFor(inv))
   if (isError) return <div className="p-4 md:p-6"><div className="card"><ErrorState what={t('dashboard.errorWhat')} onRetry={retryAll} /></div></div>
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-[1400px]">
+
+      {/* ── What's waiting, first: the day's to-dos from every order's
+           next step (a quiet line when there's nothing). ─────────────── */}
+      <TodoCard orders={safeOrders as Order[]} invoices={Array.isArray(invoices) ? invoices as Invoice[] : []} deliveries={deliveries} kasBonOrders={kasBonOrders} />
 
       {/* ── KPI row ─────────────────────────────────────────── */}
       {/* One card per row on a phone, so each chart has the full width. */}
@@ -537,7 +555,7 @@ export function DashboardPage() {
           {/* Unpaid invoices, overdue first (oldest due date first). One list
               instead of an "overdue" card and a separate breakdown that
               repeated the same invoices. */}
-          <section className="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
+          <section ref={unpaidBox} className="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 dark:border-navy-800">
               {/* The count badge wraps under the title on a phone instead of
                   folding the title onto three lines. */}
@@ -558,10 +576,12 @@ export function DashboardPage() {
                 <p className="text-sm text-slate-500 dark:text-slate-400">{t('dashboard.noOutstandingReceivables')}</p>
                 <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">{t('dashboard.everythingPaidUp')}</p>
               </div>
-            ) : isMobile ? (
+            ) : unpaidList ? (
               <div className="divide-y divide-slate-100 dark:divide-navy-800">
                 {arBreakdown.slice(0, 6).map(inv => {
-                  const reminder = reminderFor(inv)
+                  // A row without a WhatsApp button keeps its slot when another
+                  // row has one, so the amounts line up down the list.
+                  const reminder = reminderFor(inv) ?? (anyReminder ? <span className="w-11 shrink-0" aria-hidden /> : null)
                   return (
                     <div key={inv.id} className="flex items-center gap-1 pr-3">
                       <button
@@ -590,7 +610,6 @@ export function DashboardPage() {
                     <tr>
                       <th>{t('common.invoiceNo')}</th>
                       <th>{t('common.client')}</th>
-                      <th>{t('common.type')}</th>
                       <th className="text-right">{t('dashboard.amountDue')}</th>
                       <th>{t('common.dueDate')}</th>
                       <th><span className="sr-only">{t('dashboard.remindOnWhatsapp')}</span></th>
@@ -602,17 +621,18 @@ export function DashboardPage() {
                       // is the keyboard's way in, so the WhatsApp link beside
                       // it isn't nested inside another control.
                       <tr key={inv.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => navigate(`/invoice/${encodeURIComponent(inv.id)}`)}>
+                        {/* The type (DP / Pelunasan) under the number: its own column
+                            pushed the table past the card at 1440px, hiding the
+                            WhatsApp button behind a sideways scroll. */}
                         <td>
                           <Link to={`/invoice/${encodeURIComponent(inv.id)}`} onClick={e => e.stopPropagation()} className="id-chip font-mono hover:ring-1 hover:ring-navy-300">{inv.id}</Link>
+                          <span className={`badge mt-1 block w-fit whitespace-nowrap ${TYPE_BADGE[inv.type] ?? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                            {inv.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
+                          </span>
                         </td>
                         {/* A floor on its width: auto layout gave it the least and
                             folded names onto three lines beside an empty Type column. */}
                         <td className="font-medium text-navy-900 dark:text-slate-50"><span className="block min-w-[13rem]">{inv.kepada_yth}</span></td>
-                        <td>
-                          <span className={`badge ${TYPE_BADGE[inv.type] ?? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
-                            {inv.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
-                          </span>
-                        </td>
                         <td className="currency font-semibold text-right whitespace-nowrap">{formatRp(invoiceAmountDue(inv))}</td>
                         <td className="text-xs">{dueText(inv, true)}</td>
                         <td className="w-12 text-right" onClick={e => e.stopPropagation()}>{reminderFor(inv)}</td>

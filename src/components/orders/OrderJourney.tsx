@@ -2,21 +2,25 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format, differenceInCalendarDays } from 'date-fns'
-import { Check } from 'lucide-react'
+import { Check, CheckCircle2, Factory, FileText, Plus, Truck } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { deliveryHooks, productionHooks, operationHooks, useOrderRemainingItems } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { sheetParams } from '@/components/finance/ledgerParams'
-import { isPastDue } from '@/utils/orderStatus'
+import { createForOrder } from '@/hooks/useCreateOnArrival'
+import { journeySteps, type StepKey, type StepState } from '@/utils/orderJourney'
 import type { Invoice } from '@/types'
 
-type StepState = 'done' | 'now' | 'late' | 'todo'
+/** A button that does the step: the first is the main one. */
+interface Action { label: string; icon: LucideIcon; run: () => void }
 interface Step {
-  key: string
+  key: StepKey
   label: string
   state: StepState
   detail: React.ReactNode
   /** What to do when this is the step being waited on. */
   next: string
+  actions?: Action[]
 }
 
 /** Where an order stands, start to finish: ordered → DP → production →
@@ -25,9 +29,15 @@ interface Step {
  *  only a Pelunasan invoice ends in Pelunasan. Read from what's already recorded: its invoices, the Kas Bon
  *  lines linked to it, and its DO / Surat Jalan. Each step names its
  *  document and links to it; the header says what comes next. */
-export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunasanInvoice, cancelledAt = null }: {
+export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunasanInvoice, cancelledAt = null, onAddItems, onOpenInvoice, onMarkPaid }: {
   /** When the order was cancelled, if it was: the journey stops where it got to. */
   cancelledAt?: string | null
+  /** The step in hand gets a button that does it: these are what the order
+   *  page does for each (a new DO or Kas Bon opens on its own page, for
+   *  this order). Without them, the journey only says what's next. */
+  onAddItems?: () => void
+  onOpenInvoice?: (type: 'dp' | 'pelunasan' | 'cod') => void
+  onMarkPaid?: (invoice: Invoice) => void
   orderId: string
   orderDate: string | null | undefined
   itemCount: number
@@ -60,62 +70,77 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
   )
   const invoiceLink = (inv: Invoice) => link(inv.id, `/invoice/${encodeURIComponent(inv.id)}`)
 
-  // One invoice as a step: not made yet, waiting, late, or paid.
-  const invoiceStep = (key: string, label: string, inv: Invoice | null, next: { make: string; wait: string; chase: string }): Step => {
-    if (!inv) return { key, label, state: 'todo', detail: t('orderJourney.notInvoiced'), next: next.make }
-    if (inv.status === 'cancelled') return { key, label, state: 'todo', detail: <>{invoiceLink(inv)} · {t('orderJourney.invoiceCancelled')}</>, next: '' }
-    if (inv.status === 'paid') {
-      return { key, label, state: 'done', detail: <>{invoiceLink(inv)}{inv.paid_date && <> · {t('orderJourney.paid', { date: day(inv.paid_date) })}</>}</>, next: '' }
-    }
-    if (isPastDue(inv)) {
-      const days = differenceInCalendarDays(new Date(), new Date(inv.due_date!))
-      return { key, label, state: 'late', detail: <>{invoiceLink(inv)} · <span className="font-medium text-red-600 dark:text-red-400">{t('orderJourney.overdue', { count: days })}</span></>, next: next.chase }
-    }
-    return { key, label, state: 'now', detail: <>{invoiceLink(inv)} · {inv.due_date ? t('orderJourney.due', { date: day(inv.due_date) }) : t('orderJourney.unpaid')}</>, next: next.wait }
+  // What the step buttons do.
+  const act = (label: string, icon: LucideIcon, run?: () => void): Action[] => (run ? [{ label, icon, run }] : [])
+  const newDelivery = act(t('delivery.formTitleNew'), Truck, () => navigate('/delivery', { state: createForOrder(orderId) }))
+  const newKasBon = act(t('ledger.newKasBon'), Factory, () => navigate('/production', { state: createForOrder(orderId) }))
+  const markPaid = (inv: Invoice) => act(t('invoiceList.markPaid'), CheckCircle2, onMarkPaid && (() => onMarkPaid(inv)))
+
+  // The rules (src/utils/orderJourney.ts, shared with the dashboard's to-do
+  // list) say which steps there are and where the order stands; here each
+  // step gets its words, its document link and its buttons.
+  const { steps: plan, current: currentIndex } = journeySteps({
+    itemCount, dpInvoice, pelunasanInvoice, deliveryCount: deliveries.length,
+    ordered, shipped, kasBonLines, cancelled: !!cancelledAt,
+  })
+  const invoiceWords: Record<'dp' | 'payment' | 'pelunasan', { label: string; make: string; wait: string; chase: string; makeActions: Action[] }> = {
+    dp: {
+      label: 'DP', make: t('orderJourney.next.makeDp'), wait: t('orderJourney.next.waitDp'), chase: t('orderJourney.next.chaseDp'),
+      makeActions: act(t('orders.detail.generateDpInvoice'), FileText, onOpenInvoice && (() => onOpenInvoice('dp'))),
+    },
+    // Billing in one go once it's delivered (COD), or a DP after all.
+    payment: {
+      label: t('orderJourney.steps.payment'), make: t('orderJourney.next.makeInvoice'), wait: t('orderJourney.next.waitPayment'), chase: t('orderJourney.next.chasePayment'),
+      makeActions: [...act(t('orders.detail.generateCodInvoice'), FileText, onOpenInvoice && (() => onOpenInvoice('cod'))),
+        ...act(t('orders.detail.generateDpInvoice'), FileText, onOpenInvoice && (() => onOpenInvoice('dp')))],
+    },
+    pelunasan: {
+      label: 'Pelunasan', make: t('orderJourney.next.makePelunasan'), wait: t('orderJourney.next.waitPayment'), chase: t('orderJourney.next.chasePayment'),
+      makeActions: act(t('orders.detail.generatePelunasanInvoice'), FileText, onOpenInvoice && (() => onOpenInvoice('pelunasan'))),
+    },
   }
 
-  const fullInvoice = !!dpInvoice && (dpInvoice.down_payment ?? 0) === 0
-  const hasDp = !!dpInvoice && !fullInvoice
-  const delivered = deliveries.length > 0
-  // Some shipped, some not: delivery is under way, not done. (With nothing
-  // packed in any box yet, there's no way to tell, so a DO counts as done.)
-  const partial = delivered && shipped > 0 && shipped < ordered
-  const steps: Step[] = [
-    // An order with nothing on it yet isn't finished being entered.
-    { key: 'order', label: t('orderJourney.steps.order'), state: itemCount ? 'done' : 'now', detail: <>{day(orderDate)}{orderDate ? ' · ' : ''}{itemCount ? t('orderJourney.items', { count: itemCount }) : t('orderJourney.noItems')}</>, next: t('orderJourney.next.addItems') },
-    // A DP step only once the order has a DP invoice: before any invoice
-    // it isn't known whether it'll be DP or paid in one go (COD), and an
-    // order billed with a Pelunasan alone never had one.
-    ...(!hasDp ? [] : [invoiceStep('dp', 'DP', dpInvoice, { make: t('orderJourney.next.makeDp'), wait: t('orderJourney.next.waitDp'), chase: t('orderJourney.next.chaseDp') })]),
-    {
-      key: 'production',
-      label: t('orderJourney.steps.production'),
-      // Shipped goods were made, whether or not their Kas Bon lines are linked.
-      state: delivered ? 'done' : kasBonLines ? 'now' : 'todo',
-      detail: kasBonLines
-        ? link(t('orderJourney.kasBon', { count: kasBonLines }), `/production?${new URLSearchParams(sheetParams({ order: orderId, period: 'all' })).toString()}`)
-        : t('orderJourney.noKasBon'),
-      next: kasBonLines ? t('orderJourney.next.ship') : t('orderJourney.next.recordProduction'),
-    },
-    {
-      key: 'delivery',
-      label: t('orderJourney.steps.delivery'),
-      state: partial ? 'now' : delivered ? 'done' : 'todo',
-      detail: delivered
-        ? <>{partial && <>{t('orderJourney.partial', { shipped, ordered })} · </>}{link(deliveries[0].id, `/delivery/${encodeURIComponent(deliveries[0].id)}`)} · {day(deliveries[0].date)}{deliveries.length > 1 && <> · {t('orderJourney.more', { count: deliveries.length - 1 })}</>}</>
-        : t('orderJourney.noDelivery'),
-      next: partial ? t('orderJourney.next.shipRest', { count: ordered - shipped }) : t('orderJourney.next.makeDelivery'),
-    },
-    fullInvoice || (!dpInvoice && !pelunasanInvoice)
-      ? invoiceStep('payment', t('orderJourney.steps.payment'), dpInvoice, { make: t('orderJourney.next.makeInvoice'), wait: t('orderJourney.next.waitPayment'), chase: t('orderJourney.next.chasePayment') })
-      : invoiceStep('pelunasan', 'Pelunasan', pelunasanInvoice, { make: t('orderJourney.next.makePelunasan'), wait: t('orderJourney.next.waitPayment'), chase: t('orderJourney.next.chasePayment') }),
-  ]
-  // The first step not done yet is the one in hand.
-  // A cancelled order stopped where it was: nothing is in hand any more.
-  if (cancelledAt) for (const s of steps) if (s.state !== 'done') s.state = 'todo'
-  const currentIndex = cancelledAt ? -1 : steps.findIndex(s => s.state !== 'done')
+  const steps: Step[] = plan.map(p => {
+    const { key, state } = p
+    switch (key) {
+      case 'order':
+        return { key, state, label: t('orderJourney.steps.order'), detail: <>{day(orderDate)}{orderDate ? ' · ' : ''}{itemCount ? t('orderJourney.items', { count: itemCount }) : t('orderJourney.noItems')}</>, next: t('orderJourney.next.addItems'), actions: act(t('orders.detail.addItem'), Plus, onAddItems) }
+      case 'production':
+        return {
+          key, state, label: t('orderJourney.steps.production'),
+          detail: kasBonLines
+            ? link(t('orderJourney.kasBon', { count: kasBonLines }), `/production?${new URLSearchParams(sheetParams({ order: orderId, period: 'all' })).toString()}`)
+            : t('orderJourney.noKasBon'),
+          next: kasBonLines ? t('orderJourney.next.ship') : t('orderJourney.next.recordProduction'),
+          // Nothing recorded yet: the Kas Bon first, though shipping straight
+          // away is fine too (not every order has its costs linked).
+          actions: kasBonLines ? newDelivery : [...newKasBon, ...newDelivery],
+        }
+      case 'delivery':
+        return {
+          key, state, label: t('orderJourney.steps.delivery'),
+          detail: deliveries.length
+            ? <>{p.partial && <>{t('orderJourney.partial', { shipped, ordered })} · </>}{link(deliveries[0].id, `/delivery/${encodeURIComponent(deliveries[0].id)}`)} · {day(deliveries[0].date)}{deliveries.length > 1 && <> · {t('orderJourney.more', { count: deliveries.length - 1 })}</>}</>
+            : t('orderJourney.noDelivery'),
+          next: p.partial ? t('orderJourney.next.shipRest', { count: ordered - shipped }) : t('orderJourney.next.makeDelivery'),
+          actions: newDelivery,
+        }
+      default: {
+        // An invoice step: not made yet, waiting, late, cancelled or paid.
+        const w = invoiceWords[key]
+        const inv = p.invoice ?? null
+        if (!inv || p.phase === 'make') return { key, state, label: w.label, detail: t('orderJourney.notInvoiced'), next: w.make, actions: w.makeActions }
+        if (p.phase === 'cancelled') return { key, state, label: w.label, detail: <>{invoiceLink(inv)} · {t('orderJourney.invoiceCancelled')}</>, next: '' }
+        if (p.phase === 'paid') return { key, state, label: w.label, detail: <>{invoiceLink(inv)}{inv.paid_date && <> · {t('orderJourney.paid', { date: day(inv.paid_date) })}</>}</>, next: '' }
+        if (p.phase === 'chase') {
+          const days = differenceInCalendarDays(new Date(), new Date(inv.due_date!))
+          return { key, state, label: w.label, detail: <>{invoiceLink(inv)} · <span className="font-medium text-red-600 dark:text-red-400">{t('orderJourney.overdue', { count: days })}</span></>, next: w.chase, actions: markPaid(inv) }
+        }
+        return { key, state, label: w.label, detail: <>{invoiceLink(inv)} · {inv.due_date ? t('orderJourney.due', { date: day(inv.due_date) }) : t('orderJourney.unpaid')}</>, next: w.wait, actions: markPaid(inv) }
+      }
+    }
+  })
   const current = currentIndex < 0 ? null : steps[currentIndex]
-  if (current && current.state === 'todo') current.state = 'now'
 
   const dot: Record<StepState, string> = {
     done: 'bg-green-600 border-green-600 text-white dark:bg-green-500 dark:border-green-500',
@@ -126,12 +151,26 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
 
   return (
     <section className="card p-5" aria-label={t('orderJourney.title')}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
-        <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orderJourney.title')}</h2>
-        <p className={`text-sm ${current?.state === 'late' ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
-          {cancelledAt ? t('orderJourney.cancelled', { date: format(new Date(cancelledAt), 'd MMM yyyy', { locale: dateLocale }) })
-            : current ? t('orderJourney.nextStep', { step: current.next }) : t('orderJourney.allDone')}
-        </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+          <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orderJourney.title')}</h2>
+          <p className={`text-sm ${current?.state === 'late' ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+            {cancelledAt ? t('orderJourney.cancelled', { date: format(new Date(cancelledAt), 'd MMM yyyy', { locale: dateLocale }) })
+              : current ? t('orderJourney.nextStep', { step: current.next }) : t('orderJourney.allDone')}
+          </p>
+        </div>
+        {/* The step in hand, done from here: beside the heading on a
+            computer, a full-width row under it on a phone. */}
+        {current?.actions?.length ? (
+          <div className="flex gap-2 w-full dock:w-auto dock:ml-auto">
+            {current.actions.map((a, i) => (
+              <button key={a.label} type="button" onClick={a.run}
+                className={`${i === 0 ? 'btn-primary' : 'btn-secondary'} btn-sm justify-center flex-1 dock:flex-none whitespace-nowrap`}>
+                <a.icon size={14} aria-hidden /> {a.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       {/* A row of steps from dock up; a vertical list on a phone. */}
       <ol className="grid dock:grid-flow-col dock:auto-cols-fr">

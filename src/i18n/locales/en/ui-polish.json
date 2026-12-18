@@ -1,0 +1,11 @@
+{
+  "formCheck": {
+    "required": "{{field}} is required",
+    "invalid": "{{field}} isn’t valid",
+    "moreThanZero": "{{field}} must be more than 0",
+    "year": "Type a 4-digit year, e.g. 2027"
+  },
+  "uiPolish": {
+    "sortBy": "Sort by {{column}}"
+  }
+}

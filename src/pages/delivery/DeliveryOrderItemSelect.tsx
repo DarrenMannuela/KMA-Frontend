@@ -38,7 +38,7 @@ export function OrderItemSelect({ items, value, onSelect, missing, label }: Orde
         })}
       </select>
       {items.length === 0 && (
-        <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">{t('deliveryPicker.noItems')}</p>
+        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('deliveryPicker.noItems')}</p>
       )}
     </FormField>
   )

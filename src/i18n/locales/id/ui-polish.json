@@ -1,0 +1,11 @@
+{
+  "formCheck": {
+    "required": "{{field}} wajib diisi",
+    "invalid": "{{field}} tidak valid",
+    "moreThanZero": "{{field}} harus lebih dari 0",
+    "year": "Ketik tahun 4 angka, mis. 2027"
+  },
+  "uiPolish": {
+    "sortBy": "Urutkan menurut {{column}}"
+  }
+}

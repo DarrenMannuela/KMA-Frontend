@@ -1,12 +1,13 @@
-import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { arrivalOrder } from '@/hooks/useCreateOnArrival'
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Truck, Eye, RotateCcw, Printer, Building2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { FormField, UppercaseField } from '@/components/ui'
+import { Form, FormField, UppercaseField } from '@/components/ui'
 import { deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks } from '@/hooks'
 import { invoicesApi } from '@/api'
 import { useDateLocale } from '@/i18n/dateLocale'
@@ -48,7 +49,14 @@ function suggestSJDocuments(order: Order | undefined, orderInvoices: Invoice[]):
   return docs
 }
 
-function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose: () => void }) {
+function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
+  editing: Delivery | null
+  /** Opened from an order's next step: that order is picked, filling
+   *  Company, PO and Client from it, as picking it by hand would. */
+  initialOrderId?: string | null
+  onPrefilled?: () => void
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   const create = deliveryHooks.useCreate()
   const update = deliveryHooks.useUpdate()
@@ -149,6 +157,16 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
     }))
   }
 
+  // The order it was opened for, once the orders have loaded (only once).
+  const prefilled = useRef(false)
+  useEffect(() => {
+    if (editing || !initialOrderId || prefilled.current || !orders.some(o => o.id === initialOrderId)) return
+    prefilled.current = true
+    applyOrderSelection(initialOrderId)
+    onPrefilled?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, initialOrderId, editing])
+
   // Prefill the suggested ID for brand-new deliveries once the list is
   // available, and re-suggest whenever the type toggle changes (DO and SJ
   // have separate sequences) — as long as the user hasn't typed their own.
@@ -183,6 +201,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
       if (idAlreadyExists) return
       if (type === 'DO' && !form.order_id) return
       if (!form.company?.trim()) return
+      if (!form.address?.trim()) return
       const payload = {
         ...form,
         id: form.id.trim(),
@@ -224,7 +243,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       {/* Type selector */}
       {!editing && (
         <FormField label={t('delivery.form.deliveryType')} required>
@@ -249,7 +268,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
             <option value="">{t('delivery.form.selectOrder')}</option>
             {orders.filter(o => !o.cancelled_at || o.id === form.order_id).map(o => <option key={o.id} value={o.id}>{o.id} — {o.company}</option>)}
           </select>
-          <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
             {t('delivery.form.doOrderHint')}
           </p>
         </FormField>
@@ -277,12 +296,12 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
                 </ul>
               </div>
             ) : (
-              <p className="text-xs text-amber-600 mt-1 dark:text-amber-400">
+              <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
                 {t('delivery.form.noInvoicesNoAutoAdd')}
               </p>
             )
           })() : (
-            <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+            <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
               {t('delivery.form.sjOrderHint')}
             </p>
           )}
@@ -311,7 +330,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
           )}
         </div>
         {isDeliveriesError ? (
-          <p className="text-xs text-amber-600 mt-1 dark:text-amber-400">
+          <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
             {t('delivery.form.idUnverified')}
           </p>
         ) : idAlreadyExists ? (
@@ -319,7 +338,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
             {t('delivery.form.idExists')}
           </p>
         ) : !editing ? (
-          <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
             {t('delivery.form.idSuggested', { type, year: new Date().getFullYear() })}
           </p>
         ) : null}
@@ -330,7 +349,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
           <option value="">{t('delivery.form.noLinkedClient')}</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
         </select>
-        <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
           {form.order_id
             ? t('delivery.form.clientHintFromOrder')
             : t('delivery.form.clientHint')}
@@ -347,7 +366,7 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
               </option>
             ))}
           </select>
-          <p className="text-xs text-slate-400 mt-1 dark:text-slate-500">
+          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
             {t('delivery.form.contactHint')}
           </p>
         </FormField>
@@ -395,17 +414,15 @@ function DeliveryForm({ editing, onClose }: { editing: Delivery | null; onClose:
           : t('delivery.form.sjNoteAfterCreate')}
       </div>
 
-      <div className="flex gap-2 pt-1">
-        <button
-          className="btn-primary"
-          disabled={busy || idAlreadyExists || !form.id.trim() || !form.address?.trim() || !form.company?.trim() || (type === 'DO' && !form.order_id)}
-          onClick={handleSubmit}
-        >
+      {/* Save stays clickable while a required field is empty: the save
+          then says which one (see Form). */}
+      <div className="form-actions flex gap-2 pt-1">
+        <button type="submit" className="btn-primary" disabled={busy || idAlreadyExists}>
           {busy ? t('common.saving') : editing ? t('delivery.form.updateDelivery') : (type === 'DO' ? t('delivery.form.createDeliveryOrder') : t('delivery.form.createSuratJalan'))}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }
 
@@ -415,6 +432,10 @@ export function DeliveryPage() {
   const { data, isLoading, isError, refetch } = deliveryHooks.useList()
   const del = deliveryHooks.useDelete()
   const navigate = useNavigate()
+  // Reached from an order's next step: the new DO is for that order. Read on
+  // the first render, before the arrival state is dropped; used once.
+  const location = useLocation()
+  const [forOrder, setForOrder] = useState(() => arrivalOrder(location.state))
   // Newest first, like Orders: the list came oldest first, so the delivery
   // just made was at the very bottom (past "Show more" once there are 100).
   const rows = useMemo(() => data && [...data].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
@@ -440,7 +461,7 @@ export function DeliveryPage() {
             </span>
           ) },
         { header: t('delivery.columns.company'),         key: 'company', card: 'title',        render: r => <span className="block font-semibold text-navy-900 xl:min-w-[12rem] dark:text-slate-50">{r.company ?? '—'}</span> },
-        { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, render: r => r.client_id ? (
+        { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, sortValue: false, render: r => r.client_id ? (
             <button
               onClick={(e) => { e.stopPropagation(); navigate(`/clients/${r.client_id}`) }}
               // An icon, as on Orders: "View →" on every row made this one
@@ -463,7 +484,7 @@ export function DeliveryPage() {
         { header: t('delivery.columns.date'),            key: 'date', card: 'meta',           render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
       ]}
       formTitle={e => e ? t('delivery.formTitleEdit') : t('delivery.formTitleNew')}
-      renderForm={(editing, onClose) => <DeliveryForm editing={editing} onClose={onClose} />}
+      renderForm={(editing, onClose) => <DeliveryForm editing={editing} initialOrderId={editing ? null : forOrder} onPrefilled={() => setForOrder(null)} onClose={onClose} />}
       onDelete={id => del.mutate(id)}
       deleteMessage={r => t('delivery.deleteConfirm', { id: r.id })}
       undoDeletes

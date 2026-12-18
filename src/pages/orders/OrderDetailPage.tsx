@@ -6,7 +6,7 @@ import toast from 'react-hot-toast'
 import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, Ban, RotateCcw } from 'lucide-react'
 import { format, differenceInCalendarDays } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { ConfirmDialog, FormField, formatRp, UppercaseField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, formatRp, UppercaseField } from '@/components/ui'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
@@ -17,6 +17,8 @@ import type { Item, CreateItemRequest, Invoice } from '@/types'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { orderPaymentStatus, isPastDue } from '@/utils/orderStatus'
 import { GenerateInvoiceForm } from './GenerateInvoiceForm'
+import { MarkPaidDialog } from '@/components/orders/MarkPaid'
+import { useMarkPaid } from '@/hooks/useMarkPaid'
 import { Modal } from '@/components/ui/Modal'
 import { OrderCosts } from '@/components/finance/OrderCosts'
 import { OrderJourney } from '@/components/orders/OrderJourney'
@@ -115,6 +117,7 @@ function ItemForm({
   const priceField = useFormattedNumberField(form.price, price => setForm(p => ({ ...p, price })))
 
   const handleSubmit = () => {
+    if (numbersProblem) return
     // A blank size is '' rather than null, so "no size" rows of the same item merge
     // (SQLite's unique index treats NULLs as distinct).
     const payload: CreateItemRequest = { ...form, size: form.size || '', sub_total: subTotal }
@@ -131,7 +134,7 @@ function ItemForm({
   const busy = create.isPending || update.isPending
 
   return (
-    <div className="space-y-4">
+    <Form onSubmit={handleSubmit} className="space-y-4">
       {prefill && !editing && (
         <div className="bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-400">
           {t('orders.itemForm.duplicatedFrom', { name: prefill.item_name, size: prefill.size || t('orders.itemForm.noSize') })}
@@ -176,7 +179,7 @@ function ItemForm({
             }}
           />
         </FormField>
-        <FormField label={t('orders.itemForm.unitPrice')} required>
+        <FormField label={t('orders.itemForm.unitPrice')} required check={false}>
           <input className="field font-mono" type="text" inputMode="numeric"
             ref={priceField.ref}
             value={priceField.display}
@@ -188,13 +191,15 @@ function ItemForm({
         <span className="font-mono font-semibold">{formatRp(subTotal)}</span>
       </div>
       {numbersProblem && form.amount > 0 && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{numbersProblem}</p>}
-      <div className="flex gap-2">
-        <button className="btn-primary" disabled={busy || !!numbersProblem} onClick={handleSubmit}>
+      {/* An empty quantity is said under its field on save (see Form);
+          a number out of range is said above, and Save waits. */}
+      <div className="form-actions flex gap-2">
+        <button type="submit" className="btn-primary" disabled={busy || (!!numbersProblem && form.amount > 0)}>
           {busy ? t('common.saving') : editing ? t('orders.itemForm.updateItem') : t('orders.itemForm.addItem')}
         </button>
-        <button className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
-    </div>
+    </Form>
   )
 }
 
@@ -436,6 +441,9 @@ export function OrderDetailPage() {
   const [invoiceFormType, setInvoiceFormType] = useState<'dp' | 'pelunasan' | 'cod' | null>(null)
   // Deleting an item asks first. One shared dialog, since rows are <tr>s.
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<Item | null>(null)
+  // The journey's "Mark as paid" for the invoice being waited on.
+  const markPaid = useMarkPaid()
+  const [payFor, setPayFor] = useState<Invoice | null>(null)
 
   // Coming from the invoice list's pencil opens that invoice's form once.
   useEffect(() => {
@@ -484,6 +492,13 @@ export function OrderDetailPage() {
     setShowForm(true)
   }
 
+  // The journey's "Add item": on a computer the form opens inside the items
+  // card further down, so it's brought into view.
+  const addFromJourney = () => {
+    openAdd()
+    if (!isMobile) setTimeout(() => document.getElementById('order-item-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+  }
+
   const openEdit = (item: Item) => {
     setEditing(item)
     setDuplicating(null)
@@ -515,15 +530,18 @@ export function OrderDetailPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-5">
-      <div className="flex items-center gap-3 fade-up">
-        <button onClick={() => navigate('/orders')} className="btn-secondary !px-2.5 shrink-0" title={t('orders.backToOrders')} aria-label={t('orders.backToOrders')}>
+      {/* A phone puts back · number · Batalkan on one row and the details on
+          the full width under them (squeezed between the two buttons they
+          wrapped onto three ragged lines); from dock up the details sit
+          under the number, between the buttons. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 fade-up">
+        <button onClick={() => navigate('/orders')} className="btn-secondary !px-2.5 shrink-0 row-start-1 dock:row-span-2" title={t('orders.backToOrders')} aria-label={t('orders.backToOrders')}>
           <ArrowLeft size={14} />
         </button>
-        <div className="min-w-0">
-          <h1 className="font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{order.id}</h1>
+          <h1 className="col-start-2 row-start-1 self-center dock:self-end font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{order.id}</h1>
           {/* Wraps on a phone (it used to be cut off, hiding the PO number
               and the client link); one line from dock up. */}
-          <p className="text-slate-500 text-xs [overflow-wrap:anywhere] dock:truncate dark:text-slate-400">
+          <p className="row-start-2 col-span-3 dock:col-span-1 dock:col-start-2 dock:self-start text-slate-500 text-xs [overflow-wrap:anywhere] dock:truncate dark:text-slate-400">
             {order.company} · {order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}
             {order.po_number && <> · PO <span className="font-mono">{order.po_number}</span></>}
             {order.client_id && (
@@ -538,9 +556,8 @@ export function OrderDetailPage() {
               </>
             )}
           </p>
-        </div>
         {!order.cancelled_at && (
-          <button className="btn-ghost ml-auto shrink-0 !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}>
+          <button className="btn-ghost col-start-3 row-start-1 dock:row-span-2 shrink-0 !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}>
             <Ban size={14} aria-hidden /> <span className="hidden sm:inline">{t('orders.detail.cancel.button')}</span><span className="sm:hidden">{t('orders.detail.cancel.buttonShort')}</span>
           </button>
         )}
@@ -568,7 +585,15 @@ export function OrderDetailPage() {
         itemCount={orderItems.length}
         dpInvoice={dpInvoice}
         pelunasanInvoice={pelunasanInvoice}
+        onAddItems={addFromJourney}
+        onOpenInvoice={setInvoiceFormType}
+        onMarkPaid={setPayFor}
       />
+      {payFor && (
+        <MarkPaidDialog invoice={payFor} saving={markPaid.isPending}
+          onConfirm={date => { markPaid.paid(payFor, date); setPayFor(null) }}
+          onClose={() => setPayFor(null)} />
+      )}
 
       <OrderPayment
         cancelled={!!order.cancelled_at}
@@ -606,7 +631,7 @@ export function OrderDetailPage() {
           </Modal>
         )}
         {showForm && !isMobile && (
-          <div className="p-4 border-b border-slate-100 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
+          <div id="order-item-form" className="p-4 border-b border-slate-100 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
             <ItemForm
               orderId={orderId}
               clientId={order.client_id}

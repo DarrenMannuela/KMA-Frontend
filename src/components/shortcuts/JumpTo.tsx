@@ -142,7 +142,9 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
             className="flex-1 py-4 bg-transparent text-[15px] text-navy-900 placeholder:text-slate-400 outline-none dark:text-slate-50"
           />
           {/* Also a button: a phone has no Esc key. */}
-          <button type="button" onClick={onClose} aria-label={t('common.close')} className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400">
+          <button type="button" onClick={onClose} className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400">
+            {/* Named "Tutup Esc" by its own text, so the visible key is part of the name. */}
+            <span className="sr-only">{t('common.close')} </span>
             <Kbd className="cursor-pointer">Esc</Kbd>
           </button>
         </div>

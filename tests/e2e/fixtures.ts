@@ -26,14 +26,29 @@ export async function login(page: Page, email: string, password: string) {
   await page.goto('/login')
   await page.fill('#email', email)
   await page.fill('#password', password)
-  const response = page.waitForResponse(r => r.url().includes('/auth/api/v1/auth/login'))
   await page.click('button[type="submit"]')
-  await response
+  // Either the app moves on, or (a 409: still signed in elsewhere, e.g. a
+  // previous run's session) it offers to take over. isVisible() doesn't
+  // wait, whatever timeout it's given, so it used to look before the
+  // button had rendered and the login then sat on /login until it timed out.
   const takeOver = page.getByRole('button', { name: /sign out the other device/i })
-  if (await takeOver.isVisible({ timeout: 10000 }).catch(() => false)) {
+  const outcome = await Promise.race([
+    page.waitForURL(u => !u.pathname.startsWith('/login'), { timeout: 15000 }).then(() => 'in' as const),
+    takeOver.waitFor({ state: 'visible', timeout: 15000 }).then(() => 'takeOver' as const),
+  ])
+  if (outcome === 'takeOver') {
     await takeOver.click()
+    await page.waitForURL(u => !u.pathname.startsWith('/login'), { timeout: 15000 })
   }
-  await page.waitForURL(u => !u.pathname.startsWith('/login'), { timeout: 15000 })
+}
+
+/** Keeps the session alive when a test's page or browser closes. On pagehide
+ *  the app reports "closing" (src/utils/tabSession.ts) and the auth service
+ *  ends the session 20s later unless it's used again; closing global-setup's
+ *  browser, or any test's page, would otherwise sign out the session every
+ *  later test shares. That behaviour isn't what these tests are checking. */
+export async function keepSessionOnClose(page: Page) {
+  await page.context().route('**/auth/api/v1/auth/closing', r => r.fulfill({ status: 204, body: '' }))
 }
 
 /** Navigates to an authenticated route in a context loaded from the shared
@@ -48,6 +63,7 @@ export async function login(page: Page, email: string, password: string) {
  *  visit would have (tabSession.ts's TAB_KEY) avoids that false positive
  *  without touching the app's own, correct logic. */
 export async function gotoAuthed(page: Page, path: string) {
+  await keepSessionOnClose(page)
   await page.addInitScript(() => {
     window.sessionStorage.setItem('kma-signed-in-tab', '1')
     // Also refreshed so it's within tabSession.ts's 2-minute staleness
@@ -55,6 +71,13 @@ export async function gotoAuthed(page: Page, path: string) {
     window.localStorage.setItem('kma-open-at', String(Date.now()))
   })
   await page.goto(path, { waitUntil: 'domcontentloaded' })
+  // A session that didn't hold sends the app to /login; fail here, by name,
+  // rather than let a later step (or an axe scan of the login page, which
+  // passes) run against the wrong screen.
+  await page.waitForLoadState('networkidle')
+  if (new URL(page.url()).pathname.startsWith('/login')) {
+    throw new Error(`gotoAuthed(${path}) landed on the login page: the shared session isn't valid here (see tests/e2e/README.md: the auth cookie is set for the deployment's own domain)`)
+  }
 }
 
 export async function logout(page: Page) {

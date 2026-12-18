@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Image as ImageIcon, Pencil, X, Check, Tag, Trash2, ShoppingBag } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
-import { EditableCell, FormField, formatRp, UppercaseField } from '@/components/ui'
+import { EditableCell, Form, FormField, formatRp, UppercaseField, YearInput } from '@/components/ui'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
 import { clientHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
 import { useCatalogueBatch, undoCatalogue, useClientSales } from '@/hooks/catalogue'
@@ -121,7 +121,7 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
   }
 
   return (
-    <div className="card p-4 flex-1 min-w-0 space-y-3">
+    <Form onSubmit={save} className="card p-4 flex-1 min-w-0 space-y-3">
       <FormField label={t('orders.itemForm.itemName')} required>
         <UppercaseField className="field" value={form.item_name ?? ''}
           onChange={v => setForm(p => ({ ...p, item_name: v }))} />
@@ -134,15 +134,15 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
         <UppercaseField as="textarea" className="field resize-none" rows={2} value={form.notes ?? ''}
           onChange={v => setForm(p => ({ ...p, notes: v || null }))} />
       </FormField>
-      <div className="flex gap-2">
-        <button className="btn-primary !py-1.5 !px-3 text-sm inline-flex items-center gap-1.5" disabled={update.isPending} onClick={save}>
+      <div className="form-actions flex gap-2">
+        <button type="submit" className="btn-primary !py-1.5 !px-3 text-sm inline-flex items-center gap-1.5" disabled={update.isPending}>
           <Check size={14} /> {update.isPending ? t('common.saving') : t('common.save')}
         </button>
-        <button className="btn-secondary !py-1.5 !px-3 text-sm inline-flex items-center gap-1.5" onClick={() => setEditing(false)}>
+        <button type="button" className="btn-secondary !py-1.5 !px-3 text-sm inline-flex items-center gap-1.5" onClick={() => setEditing(false)}>
           <X size={14} /> {t('common.cancel')}
         </button>
       </div>
-    </div>
+    </Form>
   )
 }
 
@@ -227,11 +227,10 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
           row, where on a phone it ran off the right edge with its button. */}
       <div role="group" aria-label={t('qOrders.addYearPrice')}
         className="flex flex-wrap items-center gap-2 px-4 sm:px-5 py-2.5 border-t border-slate-100 bg-slate-50/60 dark:border-navy-800 dark:bg-navy-950/60">
-        <input className="field !py-1 !px-2 font-mono !w-20" type="number" value={newYear} aria-label={t('catalogue.item.year')}
-          onChange={e => setNewYear(Number(e.target.value) || newYear)} />
+        <YearInput className="field !py-1 !px-2 !w-20" value={newYear} aria-label={t('catalogue.item.year')} onChange={setNewYear} />
         <input className="field !py-1 font-mono text-right flex-1 min-w-[7rem] max-w-[160px]" inputMode="numeric" aria-label={t('orders.detail.price')}
           placeholder={last ? formatThousands(String(last.price)) : t('catalogue.item.pricePlaceholder')}
-          value={formatThousands(newPrice)} onChange={e => setNewPrice(stripCommas(e.target.value))}
+          value={formatThousands(newPrice)} onChange={e => setNewPrice(stripCommas(e.target.value).slice(0, 10))}
           onKeyDown={e => e.key === 'Enter' && newPrice && add()} />
         <div className="flex items-center gap-1 ml-auto">
           {last && [5, 10].map(pct => (

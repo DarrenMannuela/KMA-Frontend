@@ -148,35 +148,154 @@ export function ConfirmDialog({ message, onConfirm, onCancel, confirmLabel, focu
   )
 }
 
+// ─── Form ─────────────────────────────────────────────────────────────────────
+/** A form that saves with Enter from any one-line field (the browser's own
+ *  implicit submission: the submit button must be `type="submit"`, Cancel
+ *  `type="button"`). A save with a required FormField left empty doesn't go
+ *  ahead: each empty field says so under itself and the first one takes
+ *  focus — instead of a greyed-out Save that never says why (GOV.UK's
+ *  validation pattern). The browser's own error bubbles are off (noValidate):
+ *  the messages are ours, in the app's language. */
+export function Form({ onSubmit, className, children }: {
+  onSubmit: () => void
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <form
+      noValidate
+      data-checked=""
+      className={className}
+      onSubmit={e => {
+        e.preventDefault()
+        e.stopPropagation()
+        const form = e.currentTarget
+        // Fires `invalid` at each failing field, which its FormField shows.
+        if (!form.checkValidity()) {
+          form.querySelector<HTMLElement>('input:invalid, select:invalid, textarea:invalid')?.focus()
+          return
+        }
+        onSubmit()
+      }}
+    >
+      {children}
+    </form>
+  )
+}
+
+const FIELD_SELECTOR = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea'
+// One-line inputs where a value of only spaces should count as empty.
+const TEXT_TYPES = new Set(['text', 'search', 'tel', 'url', 'email'])
+
+// ─── YearInput ────────────────────────────────────────────────────────────────
+/** A year typed as four digits, with the phone's number pad. Not
+ *  `type="number"`: there a scroll wheel or arrow key changed the year by
+ *  accident, and a cleared box snapped straight back to the old year. The
+ *  year only changes once four digits (2000–2100) are typed; leaving the box
+ *  half-typed puts the year back. Inside a <Form>, a save with a half-typed
+ *  year says so under the field. */
+export function YearInput({ value, onChange, className = 'field', ...rest }: {
+  value: number
+  onChange: (year: number) => void
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>) {
+  const [text, setText] = useState(String(value))
+  useEffect(() => setText(String(value)), [value])
+  return (
+    <input
+      {...rest}
+      className={`${className} font-mono`}
+      type="text"
+      inputMode="numeric"
+      pattern="(20[0-9][0-9]|2100)"
+      maxLength={4}
+      value={text}
+      onChange={e => {
+        const digits = e.target.value.replace(/\D/g, '').slice(0, 4)
+        setText(digits)
+        const year = Number(digits)
+        if (digits.length === 4 && year >= 2000 && year <= 2100) onChange(year)
+      }}
+      onBlur={e => { setText(String(value)); rest.onBlur?.(e) }}
+    />
+  )
+}
+
 // ─── FormField wrapper ────────────────────────────────────────────────────────
-export function FormField({ label, children, required }: {
+export function FormField({ label, children, required, check = true, invalid }: {
   label: string
   children: React.ReactNode
   required?: boolean
+  /** What a filled-in but wrong value is told (e.g. "must be more than 0");
+   *  without it, "<label> isn't valid". */
+  invalid?: string
+  /** Inside a <Form>, a `required` field is checked on save (see Form). Off
+   *  where an empty field is allowed despite the star (a price left at 0). */
+  check?: boolean
 }) {
+  const { t } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
   const labelRef = useRef<HTMLLabelElement>(null)
   const fallbackId = useId()
+  const errorId = useId()
+  const [error, setError] = useState<string | null>(null)
   // Ties the label to the field under it, so a screen reader names the field
   // and tapping the label focuses it. Done on the DOM, after render, because
   // the field is whatever the caller passed in (an input, a select, a
   // custom picker with one inside); fields that already have a name of
   // their own are left alone.
   useEffect(() => {
-    const field = wrapRef.current?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-      'input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')
+    const field = wrapRef.current?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(FIELD_SELECTOR)
     const labelEl = labelRef.current
     if (!field || !labelEl) return
+    // In a <Form>: mark the field required for its check on save (a value of
+    // only spaces counts as empty), and point it at its error while there is one.
+    if (required && check && field.closest('form[data-checked]')) {
+      field.required = true
+      if (field instanceof HTMLInputElement && !field.pattern && TEXT_TYPES.has(field.type)) field.pattern = '.*\\S.*'
+    }
+    const described = (field.getAttribute('aria-describedby') ?? '').split(' ').filter(id => id && id !== errorId)
+    if (error) {
+      field.setAttribute('aria-invalid', 'true')
+      field.setAttribute('aria-describedby', [...described, errorId].join(' '))
+    } else {
+      field.removeAttribute('aria-invalid')
+      if (described.length) field.setAttribute('aria-describedby', described.join(' '))
+      else field.removeAttribute('aria-describedby')
+    }
     if (field.labels?.length || field.hasAttribute('aria-label') || field.hasAttribute('aria-labelledby')) return
     if (!field.id) field.id = fallbackId
     labelEl.htmlFor = field.id
   })
+  // `invalid` doesn't bubble, so it's caught on the way down; the message
+  // goes as soon as the field is fixed.
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap) return
+    const onInvalid = (e: Event) => {
+      const el = e.target as HTMLInputElement
+      const empty = el.validity.valueMissing || !el.value.trim()
+      setError(empty ? t('formCheck.required', { field: label }) : invalid ?? t('formCheck.invalid', { field: label }))
+    }
+    const onEdit = (e: Event) => {
+      const el = e.target as HTMLInputElement
+      if (el.validity?.valid) setError(null)
+    }
+    wrap.addEventListener('invalid', onInvalid, true)
+    wrap.addEventListener('input', onEdit)
+    wrap.addEventListener('change', onEdit)
+    return () => {
+      wrap.removeEventListener('invalid', onInvalid, true)
+      wrap.removeEventListener('input', onEdit)
+      wrap.removeEventListener('change', onEdit)
+    }
+  }, [label, invalid, t])
   return (
     <div ref={wrapRef}>
       <label ref={labelRef} className="field-label">
         {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
       {children}
+      {error && <p id={errorId} className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
     </div>
   )
 }

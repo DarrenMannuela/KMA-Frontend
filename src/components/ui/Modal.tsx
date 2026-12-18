@@ -76,7 +76,7 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
 
   const header = (
     <>
-      <h3 id={titleId} className="font-display font-semibold text-navy-900 text-base dark:text-slate-50">{title}</h3>
+      <h2 id={titleId} className="font-display font-semibold text-navy-900 text-base dark:text-slate-50">{title}</h2>
       <button
         type="button"
         className={`btn-ghost ${isMobile ? '!w-10 !h-10 !p-0 -mr-2' : '!px-2 !py-1.5'}`}
@@ -125,7 +125,11 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
             <div className="w-9 h-1 rounded-full bg-slate-200 dark:bg-navy-700" />
           </div>
           <div className="flex items-center justify-between px-5 pb-2 shrink-0">{header}</div>
-          <div ref={contentRef} className="overflow-y-auto flex-1 px-5 pb-6">{children}</div>
+          {/* A form's Save row (.form-actions) stays at the sheet's bottom
+              edge while a long form scrolls under it. */}
+          <div ref={contentRef} className="overflow-y-auto flex-1 px-5 pb-6
+            [&_.form-actions]:sticky [&_.form-actions]:-bottom-6 [&_.form-actions]:z-[1] [&_.form-actions]:-mx-5 [&_.form-actions]:px-5 [&_.form-actions]:py-3 [&_.form-actions]:pb-6
+            [&_.form-actions]:bg-white dark:[&_.form-actions]:bg-navy-900 [&_.form-actions]:border-t [&_.form-actions]:border-slate-100 dark:[&_.form-actions]:border-navy-800">{children}</div>
         </div>
         {discard}
       </div>,
@@ -140,7 +144,10 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
     >
       <div {...panelProps} className={`bg-white w-full ${sizes[size]} rounded-2xl shadow-2xl fade-up flex flex-col max-h-[90vh] outline-none dark:bg-navy-900`}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0 dark:border-navy-800">{header}</div>
-        <div ref={contentRef} className="overflow-y-auto flex-1 px-6 py-5">{children}</div>
+        {/* As on a phone: a long form's Save row stays in view. */}
+        <div ref={contentRef} className="overflow-y-auto flex-1 px-6 py-5
+          [&_.form-actions]:sticky [&_.form-actions]:-bottom-5 [&_.form-actions]:z-[1] [&_.form-actions]:-mx-6 [&_.form-actions]:px-6 [&_.form-actions]:py-4
+          [&_.form-actions]:bg-white dark:[&_.form-actions]:bg-navy-900 [&_.form-actions]:border-t [&_.form-actions]:border-slate-100 dark:[&_.form-actions]:border-navy-800">{children}</div>
       </div>
       {discard}
     </div>,

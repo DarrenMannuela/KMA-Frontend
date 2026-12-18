@@ -61,6 +61,9 @@ function ThemeToggle() {
   )
 }
 
+// The tab title index.html starts with, put back when the app shell goes.
+const APP_TITLE = document.title
+
 // Routes that are fully wired to real DB handlers in main.go
 const LIVE_ROUTES = new Set(['/suppliers', '/orders', '/items', '/invoice',
   '/delivery', '/delivery-orders', '/surat-jalan',
@@ -204,6 +207,19 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const dateLocale = useDateLocale()
   const titleKey = titleKeyFor(pathname)
   const title = titleKey ? t(titleKey) : t('common.appName')
+
+  // The browser tab names the page ("001/KMA/26 · Pesanan — KMA"), so open
+  // tabs, the history and bookmarks can be told apart (WCAG 2.4.2: every
+  // page its own title; it never changed before). The app's own name comes
+  // back when the shell goes, so the print pages keep the name a saved PDF
+  // has always had.
+  useEffect(() => {
+    const record = /^\/(?:orders|delivery)\/([^/]+)$/.exec(pathname)?.[1]
+    let doc = ''
+    if (record) { try { doc = decodeURIComponent(record) } catch { doc = record } }
+    document.title = `${doc ? `${doc} · ` : ''}${title} — KMA`
+  }, [pathname, title])
+  useEffect(() => () => { document.title = APP_TITLE }, [])
 
   // The unauthenticated health endpoint: is the backend up at all.
   const { data: isUp } = useQuery({

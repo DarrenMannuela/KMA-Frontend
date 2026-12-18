@@ -19,6 +19,7 @@
   --chart-text: #64748b;
   --chart-band: #f8fafc;
   --chart-surface: #ffffff;
+  --chart-balance: #131a32;
 }
 .dark {
   --chart-invoiced: #6680dd;
@@ -29,6 +30,7 @@
   --chart-text: #94a3b8;
   --chart-band: rgba(255, 255, 255, 0.04);
   --chart-surface: #131a32;
+  --chart-balance: #e2e8f0;
 }
 
 @layer base {
@@ -78,7 +80,7 @@
   .btn-primary  { @apply btn bg-navy-900 text-white hover:bg-navy-700 shadow-sm dark:bg-gold-500 dark:text-navy-950 dark:hover:bg-gold-400; }
   .btn-gold     { @apply btn bg-gold-500 text-navy-950 hover:bg-gold-400 shadow-sm; }
   .btn-secondary{ @apply btn bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm dark:bg-navy-900 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800; }
-  .btn-ghost    { @apply btn text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100; }
+  .btn-ghost    { @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100; }
   .btn-danger   { @apply btn bg-red-600 text-white hover:bg-red-700; }
   .btn-sm       { @apply !px-3 !py-1.5 !text-xs; }
 
@@ -180,7 +182,18 @@
       min-width: 2.75rem;
       justify-content: center;
     }
+
+    /* A form's Save / Cancel row: the buttons share the full width (Save the
+       wider), in easy reach of a thumb, instead of two small buttons at the
+       left edge. In a bottom sheet the row stays pinned to the sheet's
+       bottom while a long form scrolls (see Modal). */
+    .form-actions { display: flex; gap: 0.5rem; }
+    .form-actions > :is(.btn, .btn-primary, .btn-gold, .btn-secondary, .btn-ghost, .btn-danger) { flex: 1 1 0; justify-content: center; }
+    .form-actions > :is(.btn-primary, .btn-gold, .btn-danger) { flex-grow: 2; }
   }
+
+  /* A field a save found empty or wrong (see Form / FormField). */
+  .field[aria-invalid='true'] { @apply border-red-400 focus:ring-red-400 focus:border-red-400 dark:border-red-500/70; }
 }
 
 /* Ledger "Compact" rows: ~30px lines instead of ~40px. Kas Bon header rows
