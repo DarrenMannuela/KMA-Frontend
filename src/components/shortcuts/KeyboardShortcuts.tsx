@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 import { anyDialogOpen } from '@/hooks/useDialog'
 import { isTyping } from '@/utils/isTyping'
 import { findMarked, inCell } from '@/utils/shortcuts'

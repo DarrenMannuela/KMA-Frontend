@@ -82,10 +82,14 @@ interface ItemPatch {
   fields: Record<string, unknown>
 }
 
+/** A Kas Bon's or Bukti Kas's new date and/or description: only the fields
+ *  given are written. */
+export interface HeaderPatch { id: string; date?: string; description?: string }
+
 export interface FinanceBatch {
   new_headers?: FinanceHeader[]   // must not exist yet
   headers?: FinanceHeader[]       // created if missing
-  header_update?: FinanceHeader[] // new date and description
+  header_update?: HeaderPatch[]   // new date and/or description
   production_create?: Partial<ProductionItem>[]
   operation_create?: Partial<OperationItem>[]
   production_update?: ItemPatch[]
@@ -149,7 +153,7 @@ export type CreateBuktiKasRowRequest = Omit<BuktiKasRow, 'id' | 'order_id' | 'in
 export interface BuktiKasBatch {
   new_headers?: BuktiKasHeader[]
   headers?: BuktiKasHeader[]
-  header_update?: BuktiKasHeader[]
+  header_update?: HeaderPatch[]
   item_create?: Partial<BuktiKasItem>[]
   item_update?: ItemPatch[]
   item_delete?: number[]

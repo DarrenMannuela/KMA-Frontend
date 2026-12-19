@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
-import { FormField, YearInput, formatRp } from '@/components/ui'
+import { FormField, YearInput } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { useCatalogueBatch } from '@/hooks/catalogue'
 import { formatThousands, stripCommas } from '@/utils/NumberFormat'
 import type { ClientItem, ClientItemPrice } from '@/types'
 import {
-  adjustPrice, compareSizes, itemLabel, pctChange, priceBefore, priceIn, yearStart, ROUNDINGS, type Change,
+  adjustPrice, compareSizes, itemLabel, noChange, pctChange, priceBefore, priceIn, yearStart, ROUNDINGS, type Change,
 } from './catalogueModel'
 
 /** By how much: a percentage or a rupiah amount, and what to round up to. */
@@ -44,7 +45,6 @@ export function ChangeFields({ change, onChange }: { change: Change & { text: st
   )
 }
 
-export const noChange = (): Change & { text: string } => ({ mode: 'pct', amount: 0, roundTo: 1000, text: '' })
 
 /** New prices for a year, worked out from each item's last price. */
 export function RaisePricesDialog({ clientId, items, pricesByItem, defaultYear, onClose }: {

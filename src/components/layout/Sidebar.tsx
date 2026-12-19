@@ -7,7 +7,7 @@ import {
   Circle, ChevronsLeft, ChevronsRight, ShieldCheck, X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useDialog } from '@/hooks/useDialog'
 

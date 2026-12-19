@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Factory, Wrench, Images } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
-import { formatRp } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { useFinanceBatch, useSupplierCatalogues, supplierDesignHooks } from '@/hooks'
 import { useIsDirty, useUnsavedChanges, useAutosaveDraft, loadDraft, clearDraft } from '@/hooks/useUnsavedChanges'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 import { ApiError } from '@/api'
 import { SI_UNITS } from '@/utils/Units'
 import { todayISODate } from '@/utils/MonthUtils'
@@ -156,8 +156,13 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
       batch = { headers: [target] }
       // Only a Kas Bon opened for editing has its date and description changed;
       // typing an existing ID just adds lines to it.
+      // Only the one that changed, so someone else's edit to the other stands.
       if (existing && (target.date.slice(0, 10) !== date || target.description !== desc)) {
-        batch.header_update = [{ id: target.id, date, description: desc }]
+        batch.header_update = [{
+          id: target.id,
+          ...(target.date.slice(0, 10) !== date ? { date } : {}),
+          ...(target.description !== desc ? { description: desc } : {}),
+        }]
       }
     } else {
       batch = { new_headers: [{ id: headerId, date, description: desc }] }

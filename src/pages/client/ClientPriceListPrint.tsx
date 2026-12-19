@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { X, Printer } from 'lucide-react'
 import { format } from 'date-fns'
-import { formatRp } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { priceForYear, sortPricesByRecency } from '@/utils/PriceHistory'
 import type { Client, ClientItem, ClientItemPrice } from '@/types'
 

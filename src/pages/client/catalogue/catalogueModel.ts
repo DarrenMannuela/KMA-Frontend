@@ -142,3 +142,6 @@ export function readCatalogueGrid(grid: Grid): { rows: ImportRow[]; years: numbe
   }
   return { rows, years: yearCols.map(c => c.year) }
 }
+
+/** No change yet: the price-change fields' starting state. */
+export const noChange = (): Change & { text: string } => ({ mode: 'pct', amount: 0, roundTo: 1000, text: '' })

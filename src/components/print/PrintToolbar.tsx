@@ -12,7 +12,7 @@ import type { PreviewZoom } from '@/hooks/usePreviewZoom'
  *  one row. On a phone one short row only — back arrow, title, Layout,
  *  Tools, Print — with the page's tools in a sheet from the bottom, so the
  *  page itself keeps the screen instead of five rows of buttons. */
-export function PrintToolbar({ title, onBack, onPrint, layout, tools, pinned, below, leading }: {
+export function PrintToolbar({ title, onBack, onPrint, layout, tools, pinned, below, leading, notice }: {
   title: React.ReactNode
   /** Computer: a control right after Back (the invoice list's toggle). */
   leading?: React.ReactNode
@@ -27,6 +27,9 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, pinned, be
   /** A second row of controls (the invoice's page breaks): under the bar on
    *  a computer, scrolling with the page, and at the end of Tools on a phone. */
   below?: React.ReactNode
+  /** A line under the bar that's never in Tools (who else has the invoice
+   *  open); empty when there's nothing to say. */
+  notice?: React.ReactNode
 }) {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
@@ -62,6 +65,7 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, pinned, be
             <Printer size={14} /> {t('printLayout.print')}
           </button>
         </div>
+        {notice}
         {pinned}
         </div>
         {below}
@@ -88,6 +92,7 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, pinned, be
           <Printer size={16} /> {t('printToolbar.print')}
         </button>
       </div>
+      {notice}
       {toolsOpen && (
         <ToolsSheet onClose={() => setToolsOpen(false)}>
           {layout && (

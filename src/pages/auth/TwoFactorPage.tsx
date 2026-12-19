@@ -6,7 +6,7 @@ import { ShieldCheck, Lock, Eye, EyeOff, Loader2, ArrowLeft, Check, Download, Al
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { authApi, AuthApiError } from '@/api/authApi'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 import { useDialog } from '@/hooks/useDialog'
 
 // Groups a raw otpauth secret into 4-char chunks for the manual-entry

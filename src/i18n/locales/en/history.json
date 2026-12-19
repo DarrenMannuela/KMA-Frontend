@@ -1,0 +1,93 @@
+{
+  "history": {
+    "title": "Change history",
+    "button": "History",
+    "dialogTitle": "History of {{id}}",
+    "loading": "Loading the history…",
+    "loadError": "Couldn't load the history.",
+    "empty": "No changes recorded yet. Changes made from now on show up here.",
+    "older": "Show earlier changes",
+    "latest": "Latest: {{text}}, {{time}}",
+    "you": "You",
+    "someone": "Someone",
+    "yesterday": "yesterday {{time}}",
+    "about": {
+      "order": "Order",
+      "invoice": "Invoice",
+      "delivery": "Delivery"
+    },
+    "created": {
+      "order": "{{who}} created the order",
+      "invoice": "{{who}} created the invoice",
+      "delivery": "{{who}} created the delivery"
+    },
+    "updated": "{{who}} changed",
+    "renamed": "{{who}} changed the number from {{from}} to {{to}}",
+    "cancelled": {
+      "order": "{{who}} cancelled the order",
+      "invoice": "{{who}} cancelled the order, so this invoice was cancelled too"
+    },
+    "reactivated": {
+      "order": "{{who}} reactivated the order",
+      "invoice": "{{who}} reactivated the order, so this invoice can be paid again"
+    },
+    "deleted": {
+      "order": "{{who}} deleted the order",
+      "invoice": "{{who}} deleted the invoice",
+      "delivery": "{{who}} deleted the delivery"
+    },
+    "restored": {
+      "order": "{{who}} brought the order back (Undo)",
+      "invoice": "{{who}} brought the invoice back (Undo)",
+      "delivery": "{{who}} brought the delivery back (Undo)"
+    },
+    "lineAdded": "{{who}} added {{line}}",
+    "lineChanged": "{{who}} changed {{line}}",
+    "lineRemoved": "{{who}} removed {{line}}",
+    "lineRestored": "{{who}} brought {{line}} back (Undo)",
+    "formatted": "{{who}} changed the invoice's formatting",
+    "recalculated": "The invoice followed the order's items (changed by {{who}})",
+    "changed": "{{who}} made a change",
+    "reason": "Reason: {{reason}}",
+    "fields": {
+      "id": "Number",
+      "company": "Company",
+      "po_number": "PO number",
+      "date": "Date",
+      "client": "Client",
+      "client_contact": "Contact",
+      "cancel_reason": "Reason",
+      "order_id": "Order",
+      "type": "Type",
+      "kepada_yth": "Kepada Yth",
+      "untuk": "For",
+      "alamat": "Address",
+      "email": "Email",
+      "telp": "Phone",
+      "start_produksi": "Production start",
+      "lama_produksi": "Production time",
+      "total": "Total",
+      "down_payment": "DP",
+      "discount": "Discount",
+      "remaining": "Remaining",
+      "ar_receivable": "Amount owed",
+      "tanggal": "Date",
+      "due_date": "Due date",
+      "paid_date": "Paid on",
+      "status": "Status",
+      "address": "Address",
+      "phone_number": "Phone",
+      "contact_person": "Contact person",
+      "item_name": "Name",
+      "size": "Size",
+      "amount": "Qty",
+      "price": "Price",
+      "box_number": "Box"
+    },
+    "status": {
+      "unpaid": "Unpaid",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
+    }
+  }
+}

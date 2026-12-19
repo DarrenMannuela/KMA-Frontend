@@ -5,13 +5,14 @@ import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { formatRp } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { invoiceHooks, buktiKasHooks } from '@/hooks'
 import { MarkPaidDialog } from '@/components/orders/MarkPaid'
 import { useMarkPaid } from '@/hooks/useMarkPaid'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Invoice } from '@/types'
 import { isPastDue } from '@/utils/orderStatus'
+import { PresenceDots } from '@/components/presence/Presence'
 
 // Colour by meaning: unpaid is in progress (blue), red only once it's past
 // its due date, paid is done (green).
@@ -90,7 +91,7 @@ export function InvoiceListPage() {
       }
       columns={[
         { header: t('common.invoiceNo'), key: 'id', card: 'meta',
-          render: r => <span className="id-chip font-mono">{r.id}</span> },
+          render: r => <span className="whitespace-nowrap"><span className="id-chip font-mono">{r.id}</span><PresenceDots kind="invoice" id={r.id} /></span> },
         { header: t('common.orderId'), key: 'order_id',          secondary: true,
           render: r => <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{r.order_id}</span> },
         { header: t('common.client'), key: 'kepada_yth', card: 'title',

@@ -1,10 +1,12 @@
 import { Navigate } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '@/contexts/auth'
 
 // While the session is still being checked, `user` is null without meaning
 // logged out: wait, as ProtectedRoute does.
 export function AdminRoute({ children }: { children: React.ReactNode }) {
   const { user, status, retryMe } = useAuth()
+  const { t } = useTranslation()
 
   if (status === 'loading') {
     return (
@@ -19,8 +21,8 @@ export function AdminRoute({ children }: { children: React.ReactNode }) {
   if (status === 'error') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 px-4 text-center">
-        <p className="text-sm text-slate-500 mb-3">Couldn't verify your session — check your connection and try again.</p>
-        <button onClick={retryMe} className="btn-secondary btn-sm">Retry</button>
+        <p className="text-sm text-slate-600 mb-3">{t('auth.sessionCheckFailed')}</p>
+        <button onClick={retryMe} className="btn-secondary btn-sm">{t('common.retry')}</button>
       </div>
     )
   }

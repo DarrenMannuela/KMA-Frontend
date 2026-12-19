@@ -4,8 +4,8 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Lock, Mail, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
-import { useAuth } from '@/contexts/AuthContext'
-import { AuthApiError } from '@/api/authApi'
+import { useAuth } from '@/contexts/auth'
+import { AuthApiError, safeNext } from '@/api/authApi'
 
 export function LoginPage() {
   const { login, mfaLogin } = useAuth()
@@ -29,7 +29,11 @@ export function LoginPage() {
   const [mfaCode, setMfaCode] = useState('')
   const [useRecoveryCode, setUseRecoveryCode] = useState(false)
 
-  const redirectTo = (location.state as { from?: Location })?.from?.pathname || '/'
+  const params = new URLSearchParams(location.search)
+  const from = (location.state as { from?: Location })?.from
+  const redirectTo = (from ? from.pathname + (from.search ?? '') : null) || safeNext(params.get('next')) || '/'
+  // Sent here by a request the server refused as signed out.
+  const signedOut = params.get('signedOut') === '1'
 
   async function signIn(takeOver: boolean) {
     setError(null)
@@ -173,6 +177,11 @@ export function LoginPage() {
           <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">{t('auth.login.subtitle')}</p>
         </div>
 
+        {signedOut && !error && (
+          <p role="status" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-300">
+            {t('auth.login.signedOutNotice')}
+          </p>
+        )}
         <form
           onSubmit={handleSubmit}
           className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"

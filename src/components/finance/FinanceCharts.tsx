@@ -1,20 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { ScrollX } from '@/components/ui/ScrollX'
-import { formatRp } from '@/components/ui'
+import { formatRp } from '@/utils/money'
+import { COLORS, shortRp } from './chartParts'
 import { useIsMobile } from '@/hooks/useIsMobile'
-
-/** Rupiah in a few characters, the way it's said: 450 rb, 12,5 jt, 1,2 M. */
-export function shortRp(v: number): string {
-  const a = Math.abs(v)
-  const sign = v < 0 ? '−' : ''
-  const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: n < 10 ? 1 : 0 })
-  if (a >= 1e9) return `${sign}${fmt(a / 1e9)} M`
-  if (a >= 1e6) return `${sign}${fmt(a / 1e6)} jt`
-  if (a >= 1e3) return `${sign}${fmt(a / 1e3)} rb`
-  return `${sign}${a}`
-}
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null)
@@ -49,8 +38,6 @@ function niceTicks(min: number, max: number, count = 4): number[] {
 
 // Invoiced and the balance line follow the theme (globals.css): their light
 // colours are dark navy, which vanishes on the dark-mode card.
-const COLORS = { invoiced: 'var(--chart-invoiced)', cost: '#f59e0b', profit: '#16a34a', loss: '#dc2626', lastYear: '#94a3b8', cashIn: '#16a34a', cashOut: '#ef4444', balance: 'var(--chart-balance)' }
-
 export interface TrendPoint { label: string; invoiced: number; cost: number; profit: number; lastYearProfit?: number }
 
 // Minimum width per data point on a touch/narrow viewport — enough for the
@@ -154,12 +141,6 @@ export function Legend({ items }: { items: { label: string; color: string; dashe
   )
 }
 
-export const trendLegend = (t: TFunction) => [
-  { label: t('financeCharts.invoiced'), color: COLORS.invoiced },
-  { label: t('financeCharts.spent'), color: COLORS.cost },
-  { label: t('common.profit'), color: COLORS.profit, line: true },
-  { label: t('financeCharts.profitLastYear'), color: COLORS.lastYear, dashed: true },
-]
 
 /** Money in (up) and out (down) per bucket, with the running balance. Same
  *  mobile treatment as TrendChart: a guaranteed minimum width per bucket
@@ -230,11 +211,6 @@ export function CashFlowChart({ data }: { data: { label: string; cashIn: number;
   )
 }
 
-export const cashLegend = (t: TFunction) => [
-  { label: t('financeCharts.paidIn'), color: COLORS.cashIn },
-  { label: t('financeCharts.spent'), color: COLORS.cashOut },
-  { label: t('financeCharts.runningBalance'), color: COLORS.balance, line: true },
-]
 
 /** A ranked list with bars: where the money went. */
 export function RankBars({ items, onSelect, empty }: {

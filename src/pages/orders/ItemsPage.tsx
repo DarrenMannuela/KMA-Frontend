@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { Eye, ListOrdered } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { Form, FormField, formatRp, UppercaseField } from '@/components/ui'
+import { Form, FormField, UppercaseField } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { itemHooks, orderHooks } from '@/hooks'
 import type { Item, CreateItemRequest } from '@/types'
 import { stripCommas, formatThousands } from '@/utils/NumberFormat'
+import { changedFields } from '@/utils/changedFields'
 
 // Keeps the caret in place while thousands separators come and go, by
 // restoring how many digits are to its left.
@@ -64,7 +66,11 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
     // OrderDetailPage.tsx's ItemForm for why (NULL vs '' in the unique index).
     const payload: CreateItemRequest = { ...form, size: form.size || '', sub_total: subTotal }
     if (editing) {
-      update.mutate({ id: editing.id, body: payload }, { onSuccess: onClose })
+      // Only what changed: the server works sub_total out from the row as
+      // it is now, so a price edited here and a quantity edited by someone
+      // else both stand.
+      const body = changedFields({ ...form, size: form.size || '' }, { ...editing, size: editing.size || '' })
+      update.mutate({ id: editing.id, body }, { onSuccess: onClose })
     } else {
       create.mutate(payload, { onSuccess: onClose })
     }

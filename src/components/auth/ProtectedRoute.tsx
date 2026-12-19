@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '@/contexts/auth'
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { status, retryMe } = useAuth()
+  const { t } = useTranslation()
   const location = useLocation()
 
   if (status === 'loading') {
@@ -18,8 +20,8 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (status === 'error') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 px-4 text-center">
-        <p className="text-sm text-slate-500 mb-3">Couldn't verify your session — check your connection and try again.</p>
-        <button onClick={retryMe} className="btn-secondary btn-sm">Retry</button>
+        <p className="text-sm text-slate-600 mb-3">{t('auth.sessionCheckFailed')}</p>
+        <button onClick={retryMe} className="btn-secondary btn-sm">{t('common.retry')}</button>
       </div>
     )
   }

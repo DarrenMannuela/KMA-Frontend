@@ -49,11 +49,11 @@ export function editBatch(rows: LedgerRow[], field: EditField, value: unknown): 
     const seen = new Map<string, LedgerRow>()
     rows.forEach(r => seen.set(r.header_id, r))
     return {
-      header_update: [...seen.values()].map(r => ({
-        id: r.header_id,
-        date: field === 'date' ? String(value) : r.date,
-        description: field === 'description' ? String(value) : r.description,
-      })),
+      // Only the field being set: the other one stays as it is now on the
+      // server, not as this page last saw it.
+      header_update: [...seen.values()].map(r => (
+        field === 'date' ? { id: r.header_id, date: String(value) } : { id: r.header_id, description: String(value) }
+      )),
     }
   }
   const batch: FinanceBatch = { production_update: [], operation_update: [] }

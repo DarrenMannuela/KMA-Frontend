@@ -209,6 +209,18 @@
     "userNotFound": "Pengguna tidak ditemukan",
     "passwordMin": "Kata sandi minimal 12 karakter",
     "passwordMax": "Kata sandi maksimal 128 karakter",
-    "passwordMix": "Kata sandi harus campuran huruf dengan angka atau simbol"
+    "passwordMix": "Kata sandi harus campuran huruf dengan angka atau simbol",
+    "crossSiteRefused": "Permintaan ini datang dari situs lain dan ditolak",
+    "changedElsewhere": "Orang lain sudah mengganti nomor atau menghapus data ini. Muat ulang halaman lalu coba lagi.",
+    "invoiceTypeBad": "Jenis invoice harus DP atau Pelunasan",
+    "orderHasInvoiceType": "Pesanan {{order}} sudah punya invoice {{type}} ({{id}}). Buka invoice itu saja.",
+    "invoiceFullyPaid": "Invoice {{id}} sudah lunas oleh baris Bukti Kas-nya",
+    "overDelivery": "Pesanan {{order}} hanya berisi {{ordered}} {{item}}, dan ini akan mengirim {{shipped}} seluruhnya. Kurangi jumlahnya.",
+    "orderMissing": "Pesanan {{id}} tidak ada",
+    "sheetChangedElsewhere": "Orang lain baru saja mengubah format invoice ini. Versi mereka sekarang ditampilkan; ulangi perubahan Anda.",
+    "validEmail": "Masukkan alamat email yang benar",
+    "presenceTab": "Laporan kehadiran butuh id tab",
+    "presenceKind": "Kehadiran hanya untuk invoice, pengiriman, atau pesanan",
+    "historyKind": "Riwayat hanya untuk invoice, pengiriman, atau pesanan"
   }
 }

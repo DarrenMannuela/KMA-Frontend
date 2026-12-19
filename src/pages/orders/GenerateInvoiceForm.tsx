@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
 import { RotateCcw, Building2 } from 'lucide-react'
-import { ConfirmDialog, Form, FormField, formatRp, UppercaseField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { invoicesApi, ApiError } from '@/api'
 import { invoiceHooks, clientHooks, clientContactHooks, buktiKasHooks } from '@/hooks'
@@ -270,10 +271,17 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
     },
     onError: (e: Error) => {
       // Someone else took this number first: say so and offer the next free one.
-      if (e instanceof ApiError && e.status === 409) {
+      if (e instanceof ApiError && e.status === 409 && e.serverMessage === 'An invoice with this ID already exists') {
         toast.error(t('invoiceForm.idTakenRetry'))
         resetIdSuggestion()
         return
+      }
+      // Another refusal (the order got its DP from someone else, or was
+      // cancelled, meanwhile): the server's reason, and the lists refreshed
+      // so the order page shows what's there now.
+      if (e instanceof ApiError && e.status === 409) {
+        qc.invalidateQueries({ queryKey: ['invoices'] })
+        qc.invalidateQueries({ queryKey: ['orders'] })
       }
       toast.error(friendlyError(e))
     },
@@ -288,22 +296,20 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       onClose()
       navigate(`/invoice/${encodeURIComponent(inv.id)}`)
     },
-    onError: (e: Error) => toast.error(friendlyError(e)),
+    onError: (e: Error) => {
+      if (e instanceof ApiError && e.status === 409) {
+        qc.invalidateQueries({ queryKey: ['invoices'] })
+        qc.invalidateQueries({ queryKey: ['orders'] })
+      }
+      toast.error(friendlyError(e))
+    },
   })
 
-  const handleSubmit = (confirmed = false) => {
-    if (blockedByPaidPelunasan) { toast.error(t('invoiceForm.switch.blocked', { id: leftoverPelunasan!.id })); return }
-    if (changesPaidAmount && !confirmed) { setConfirmPaidChange(true); return }
-    if (!form.id) { toast.error(t('invoiceForm.idRequired')); return }
-    if (idAlreadyExists) { toast.error(t('invoiceForm.idExistsToast')); return }
-    if (!form.kepada_yth) { toast.error(t('invoiceForm.kepadaRequired')); return }
-    if (!form.untuk) { toast.error(t('invoiceForm.untukRequired')); return }
-    if (!form.alamat) { toast.error(t('invoiceForm.alamatRequired')); return }
-
+  const buildPayload = () => {
     // A paid date means paid, and none means unpaid (a cancelled invoice
     // stays cancelled; one paid by Bukti Kas is left to it).
     const status = form.status === 'cancelled' || paidVia ? form.status : form.paid_date ? 'paid' : 'unpaid'
-    const payload = {
+    return {
       ...form,
       status,
       down_payment:  downPayment,
@@ -315,9 +321,28 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       due_date:  form.due_date  ? new Date(form.due_date).toISOString()  : null,
       paid_date: form.paid_date ? new Date(form.paid_date).toISOString() : null,
     }
+  }
+  // The form as it opened: an edit sends only what differs from it.
+  const [openedWith] = useState(buildPayload)
 
+  const handleSubmit = (confirmed = false) => {
+    if (blockedByPaidPelunasan) { toast.error(t('invoiceForm.switch.blocked', { id: leftoverPelunasan!.id })); return }
+    if (changesPaidAmount && !confirmed) { setConfirmPaidChange(true); return }
+    if (!form.id) { toast.error(t('invoiceForm.idRequired')); return }
+    if (idAlreadyExists) { toast.error(t('invoiceForm.idExistsToast')); return }
+    if (!form.kepada_yth) { toast.error(t('invoiceForm.kepadaRequired')); return }
+    if (!form.untuk) { toast.error(t('invoiceForm.untukRequired')); return }
+    if (!form.alamat) { toast.error(t('invoiceForm.alamatRequired')); return }
+
+    const payload = buildPayload()
     if (existingInvoice) {
-      update.mutate(payload as UpdateInvoiceRequest)
+      // Only what this person changed since opening the form: someone else
+      // may have marked it paid, or edited its items, meanwhile, and the
+      // form's copies of those would put the old values back.
+      const changed = Object.fromEntries(Object.entries(payload).filter(
+        ([k, v]) => JSON.stringify(v) !== JSON.stringify(openedWith[k as keyof typeof payload]),
+      ))
+      update.mutate(changed as UpdateInvoiceRequest)
     } else {
       create.mutate(payload as CreateInvoiceRequest)
     }

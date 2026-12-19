@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { PageHeader, ErrorState, LoadingState } from '@/components/ui/Page'
 import { productionHooks, operationHooks } from '@/hooks'
 import { BudgetPanel, RecurringPanel } from '@/components/finance/BudgetPanels'
-import { PeriodPicker, currentPeriod } from '@/components/finance/PeriodPicker'
+import { PeriodPicker } from '@/components/finance/PeriodPicker'
+import { currentPeriod } from '@/components/finance/period'
 import { fromOperation, fromProduction, type Period } from '@/components/finance/ledgerModel'
 
 /** Monthly budgets against what was spent, and the costs that repeat each month. */

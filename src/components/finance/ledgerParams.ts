@@ -1,6 +1,6 @@
 import type { LedgerFilters } from './Ledger'
 import type { Period } from './ledgerModel'
-import { currentPeriod } from './PeriodPicker'
+import { currentPeriod } from './period'
 
 // The sheet's starting filters travel in the URL (?group=12&period=2026-10), so
 // other pages can link to a filtered sheet.

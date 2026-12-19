@@ -5,7 +5,7 @@ import { KeyRound, Lock, Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { authApi, AuthApiError } from '@/api/authApi'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 
 // Changing the password ends every session, this one included: go to /login
 // afterwards.

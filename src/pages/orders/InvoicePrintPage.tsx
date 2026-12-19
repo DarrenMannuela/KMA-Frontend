@@ -6,12 +6,16 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n/config'
 import { friendlyError } from '@/utils/friendlyError'
+import { notePresenceEdit, usePresenceHere } from '@/utils/presence'
+import { PresenceNotice } from '@/components/presence/Presence'
+import { HistoryList } from '@/components/history/History'
 import { parseDate } from '@/utils/tableText'
-import type { Invoice, Item } from '@/types'
-import { Receipt, Plus, PackageSearch, X, Rows3, Paintbrush, FileSpreadsheet, PanelLeftOpen, PanelLeftClose, ListTree } from 'lucide-react'
+import type { Item } from '@/types'
+import { Receipt, Plus, PackageSearch, X, Rows3, Paintbrush, FileSpreadsheet, PanelLeftOpen, PanelLeftClose, ListTree, History } from 'lucide-react'
 import { format } from 'date-fns'
 import { invoicesApi, ordersApi, itemsApi } from '@/api'
-import { formatRp, FormField, ConfirmDialog } from '@/components/ui'
+import { FormField, ConfirmDialog } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
 import { useRekening } from '@/utils/RekeningStore'
 import { itemHooks, clientItemHooks, clientItemPriceHooks, invoiceHooks } from '@/hooks'
@@ -364,6 +368,9 @@ export function InvoicePrintPage({ invoiceList }: {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const invoiceId = decodeURIComponent(id ?? '')
+  // Others see that this invoice is open here (and being edited, once a
+  // change is saved).
+  usePresenceHere('invoice', invoiceId || undefined)
   const { rekening, setRekening } = useRekening()
   const signatoryName = useUppercaseField('FIFI LESMANA')
   const signatoryTitle = useUppercaseField('FOUNDER')
@@ -652,35 +659,15 @@ export function InvoicePrintPage({ invoiceList }: {
     }
   }
 
-  const syncInvoiceTotals = async (orderId: string) => {
-    const fresh = await itemsApi.getByOrder(orderId)
-    const total = fresh.reduce((n, i) => n + (i.sub_total ?? i.amount * i.price), 0)
-    // Fresh, not the list loaded with the page: an earlier edit may have changed them.
-    const own = (await invoicesApi.list()).filter((i: Invoice) => i.order_id === orderId)
-    const dpInv = own.find(i => i.type === 'dp')
-    const dpAmount = (() => {
-      if (!dpInv) return 0
-      const dp = dpInv.down_payment ?? 0
-      if (dp === 0) return 0
-      if (dpInv.status === 'paid' || !dpInv.total) return Math.min(dp, total)
-      return Math.round(total * (dp / dpInv.total))
-    })()
-    for (const inv of own) {
-      const dp = inv.type === 'dp' || dpInv ? dpAmount : (inv.down_payment ?? 0)
-      const remaining = total - dp
-      const ar = Math.max(0, remaining - (inv.discount ?? 0))
-      if (inv.total !== total || (inv.down_payment ?? 0) !== dp || inv.remaining !== remaining || inv.ar_receivable !== ar) {
-        await invoicesApi.update(inv.id, { total, down_payment: dp, remaining, ar_receivable: ar })
-      }
-    }
-  }
-
-  const sheetEdit = async (work: () => Promise<void>, done?: string, sync = true) => {
+  // Item changes bring the order's invoice totals in line on the server, in
+  // the same transaction (a second pass from here raced other people's
+  // edits and could write totals from a stale list back over them).
+  const sheetEdit = async (work: () => Promise<void>, done?: string) => {
     if (!invoice) return
     setSheetBusy(true)
     try {
       await work()
-      if (sync) await syncInvoiceTotals(invoice.order_id)
+      notePresenceEdit()
       await Promise.all([
         refetchItems(),
         qc.invalidateQueries({ queryKey: ['invoices'] }),
@@ -706,9 +693,10 @@ export function InvoicePrintPage({ invoiceList }: {
         return
       }
       if (field === 'size') { await itemsApi.update(item.id, { size: raw.trim().toUpperCase() }); return }
-      const amount = field === 'qty' ? Number(raw) || 0 : item.amount
-      const price = field === 'price' ? Number(raw) || 0 : item.price
-      await itemsApi.update(item.id, { amount, price, sub_total: amount * price })
+      // Just the one number: the server multiplies it by the other as it is
+      // now, so someone else's edit to the other one isn't put back.
+      if (field === 'qty') await itemsApi.update(item.id, { amount: Number(raw) || 0 })
+      else await itemsApi.update(item.id, { price: Number(raw) || 0 })
     })
 
   // A blank row: what's typed into it becomes a new line, under the item
@@ -729,7 +717,7 @@ export function InvoicePrintPage({ invoiceList }: {
   // A folded item's one price, typed over: every size takes it.
   const saveGroupPrice = (rows: Item[], raw: string) => sheetEdit(async () => {
     const price = Number(raw) || 0
-    for (const it of rows) await itemsApi.update(it.id, { price, sub_total: it.amount * price })
+    for (const it of rows) await itemsApi.update(it.id, { price })
   })
 
   const deleteItemRow = (item: Item) => sheetEdit(async () => { await itemsApi.delete(item.id) }, t('invoiceSheet.rowDeleted', { name: item.item_name }))
@@ -778,15 +766,14 @@ export function InvoicePrintPage({ invoiceList }: {
     }
     if (field === 'kepada_yth' && !value) return void toast.error(t('invoiceSheet.needClient'))
     if (value === '' && field !== 'kepada_yth' && field !== 'untuk' && field !== 'alamat') value = null
-    // Header details don't change any amount, so no totals to bring in line.
-    sheetEdit(async () => { await invoicesApi.update(invoice.id, { [field]: value }) }, undefined, false)
+    sheetEdit(async () => { await invoicesApi.update(invoice.id, { [field]: value }) })
   }
   const savePoNumber = (raw: string) => {
     if (!order) return
     sheetEdit(async () => {
       await ordersApi.update(order.id, { po_number: raw.trim().toUpperCase() || null })
       await qc.invalidateQueries({ queryKey: ['order', order.id] })
-    }, undefined, false)
+    })
   }
 
   // Add Row creates a real item on the order, so it shows up everywhere. A quick
@@ -794,6 +781,7 @@ export function InvoicePrintPage({ invoiceList }: {
   const createItem = itemHooks.useCreate()
   // Closed by default, and kept open between adds.
   const [showAddItemPanel, setShowAddItemPanel] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const newItemName = useUppercaseField('')
   const newItemSize = useUppercaseField('')
   const [newItemAmount, setNewItemAmount] = useState(1)
@@ -1482,6 +1470,7 @@ export function InvoicePrintPage({ invoiceList }: {
       <PrintToolbar
         onBack={() => navigate('/invoice')}
         onPrint={handlePrint}
+        notice={<PresenceNotice kind="invoice" id={invoice.id} className="bg-white border-b border-slate-200 px-3 py-1.5 sm:px-6 sm:py-2" />}
         layout={{ state: printLayout, open: layoutOpen, onToggle: () => setLayoutOpen(o => !o) }}
         title={<>
           {invoice.id}
@@ -1556,6 +1545,15 @@ export function InvoicePrintPage({ invoiceList }: {
               ? 'btn-secondary !justify-start gap-2'
               : 'px-2 py-1 rounded text-xs font-medium border bg-white text-slate-500 border-slate-200 hover:border-slate-300 disabled:opacity-50 flex items-center gap-1.5'}>
             <FileSpreadsheet size={isMobile ? 16 : 13} aria-hidden /> {excelBusy ? t('invoiceExcel.making') : t('invoiceExcel.button')}
+          </button>
+        </div>
+        {/* Who changed what on this invoice, in a dialog (never printed). */}
+        <div>
+          <button type="button" onClick={() => setHistoryOpen(true)} data-close-tools
+            className={isMobile
+              ? 'btn-secondary !justify-start gap-2'
+              : 'px-2 py-1 rounded text-xs font-medium border bg-white text-slate-500 border-slate-200 hover:border-slate-300 flex items-center gap-1.5'}>
+            <History size={isMobile ? 16 : 13} aria-hidden /> {t('history.button')}
           </button>
         </div>
         {/* Add Row: a toolbar dropdown, so it never pushes the document down. Closed
@@ -1790,6 +1788,11 @@ export function InvoicePrintPage({ invoiceList }: {
         ) : null}</>}
       />
       <PrintLayoutPanel docType="invoice" state={printLayout} open={layoutOpen} onClose={() => setLayoutOpen(false)} />
+      {historyOpen && (
+        <Modal title={t('history.dialogTitle', { id: invoice.id })} onClose={() => setHistoryOpen(false)} guard={false}>
+          <HistoryList kind="invoice" id={invoice.id} />
+        </Modal>
+      )}
 
       {/* The page is a fixed physical width: it scrolls here (and .scale-wrap shrinks
          it to fit) so it doesn't widen the toolbar. Printing uses the real size. */}

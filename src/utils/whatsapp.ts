@@ -1,4 +1,4 @@
-import { formatRp } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import type { ClientContact } from '@/types'
 
 /** The phone number to message for a client: the contact flagged primary,

@@ -7,7 +7,7 @@ import {
   ListOrdered, Moon, PiggyBank, Search, ShieldCheck, ShoppingBag, Truck, Users, Wrench,
 } from 'lucide-react'
 import { useDialog } from '@/hooks/useDialog'
-import { useTheme } from '@/contexts/ThemeContext'
+import { useTheme } from '@/contexts/theme'
 import { clientHooks, deliveryHooks, invoiceHooks, orderHooks } from '@/hooks'
 import { Kbd } from './Kbd'
 

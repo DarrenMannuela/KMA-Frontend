@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
 import { FileSpreadsheet, Upload } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
-import { formatRp } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { financeBatchApi, suppliersApi } from '@/api'
 import { recordBatches, productionHooks, operationHooks } from '@/hooks'
 import { parseDelimited, cellText, type Grid } from '@/utils/tableText'
@@ -134,13 +134,17 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
     const results: FinanceBatchResult[] = []
     try {
       // New suppliers first, so their lines can point at them.
+      // A supplier someone else added since this list loaded (perhaps by
+      // importing the same file) is used rather than added a second time.
       const supplierIdFor = new Map<string, number>()
+      const freshSuppliers = unknownSuppliers.some(n => choiceFor(n).mode === 'create') ? await suppliersApi.list() : []
       for (const name of unknownSuppliers) {
         const c = choiceFor(name)
         if (c.mode === 'existing') supplierIdFor.set(name, c.id)
         else {
-          const created = await suppliersApi.create({ supplier_name: name.toUpperCase(), supplier_category: c.category })
-          supplierIdFor.set(name, created.id)
+          const there = freshSuppliers.find(f => f.supplier_name.trim().toUpperCase() === name.trim().toUpperCase())
+          const id = there ? there.id : (await suppliersApi.create({ supplier_name: name.toUpperCase(), supplier_category: c.category })).id
+          supplierIdFor.set(name, id)
         }
       }
       if (unknownSuppliers.some(n => choiceFor(n).mode === 'create')) qc.invalidateQueries({ queryKey: ['suppliers'] })
@@ -163,7 +167,10 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
           current = { headers: [], production_create: [], operation_create: [] }
           size = 0
         }
-        if (newHeaderIds.includes(id)) current.headers!.push(headerInfo(id))
+        // New Kas Bons must still be new: if someone else has made one with
+        // this number since (the same file imported twice at once), the
+        // import stops instead of adding these lines to theirs.
+        if (newHeaderIds.includes(id)) (current.new_headers ??= []).push(headerInfo(id))
         for (const p of lines) {
           const order_id = p.order && orderIds.has(p.order) ? p.order : null
           if (kind === 'production') {
@@ -181,6 +188,12 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
       onClose()
     } catch (e) {
       toast.error(t(results.length ? 'financeImport.importStoppedPartial' : 'financeImport.importStopped', { error: friendlyError(e) }))
+      // Show what's saved now, so a second try skips what's already there.
+      if (!results.length) {
+        qc.invalidateQueries({ queryKey: ['finance-header'] })
+        production.refetch?.()
+        operations.refetch?.()
+      }
     } finally {
       if (results.length) recordBatches(qc, t('financeImport.imported', { count: good.length }), results)
       setBusy(false)

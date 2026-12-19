@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
-import { FormField, YearInput, formatRp } from '@/components/ui'
+import { FormField, YearInput } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { clientHooks, clientItemHooks } from '@/hooks'
 import { useCatalogueBatch } from '@/hooks/catalogue'
 import type { ClientItem, ClientItemPrice } from '@/types'
 import { adjustPrice, compareSizes, itemKey, itemLabel, yearStart } from './catalogueModel'
-import { ChangeFields, noChange } from './RaisePricesDialog'
+import { ChangeFields } from './RaisePricesDialog'
+import { noChange } from './catalogueModel'
 import { sortPricesByRecency } from '@/utils/PriceHistory'
 
 /** Starts a catalogue from another client's: the items, and optionally their

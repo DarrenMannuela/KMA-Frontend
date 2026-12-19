@@ -8,6 +8,7 @@ import {
   financeHeaderApi, productionItemApi, operationItemApi, financeBatchApi, budgetApi, recurringCostApi,
   buktiKasHeaderApi, buktiKasItemApi, buktiKasBatchApi,
 } from '@/api'
+import { ApiError } from '@/api'
 import type {
   FinanceHeader, ProductionItem, OperationItem, ProductionRow, OperationRow,
   CreateProductionRowRequest, CreateOperationRowRequest,
@@ -120,19 +121,44 @@ const operationFields = (i: OperationItem) => ({
   header_id: i.header_id, category: i.category, description: i.description, price: i.price, order_id: i.order_id ?? null,
 })
 
-/** The batch that puts everything a saved batch changed back as it was. */
-function inverseBatch(r: FinanceBatchResult): FinanceBatch {
+/** Only the keys `sent` changed (all of them when it's not known). Undo
+ *  puts back just what the change touched, so an edit someone else made to
+ *  another field of the same line or Kas Bon since stays. */
+function onlySent<T extends Record<string, unknown>>(before: T, sent: object | undefined): Partial<T> {
+  if (!sent) return before
+  return Object.fromEntries(Object.entries(before).filter(([k]) => k in sent)) as Partial<T>
+}
+
+/** The patches a batch sent, by id. */
+function sentById<P extends { id: string | number }>(patches: P[] | undefined): Map<string, P> {
+  return new Map((patches ?? []).map(p => [String(p.id), p]))
+}
+
+/** The batch that puts back what a saved batch changed. A Kas Bon the
+ *  change deleted comes back as a new one: if someone has used its number
+ *  since, Undo is refused rather than mixing its lines into theirs. */
+function inverseBatch(r: FinanceBatchResult, req?: FinanceBatch): FinanceBatch {
+  const headerSent = req && sentById(req.header_update)
+  const prodSent = req && sentById(req.production_update)
+  const opSent = req && sentById(req.operation_update)
   return {
-    headers: r.headers_deleted ?? [],
-    header_update: r.headers_before ?? [],
+    new_headers: r.headers_deleted ?? [],
+    header_update: (r.headers_before ?? []).map(h => ({
+      id: h.id, ...onlySent({ date: h.date, description: h.description }, headerSent?.get(h.id) ?? (req ? {} : undefined)),
+    })),
     production_create: r.production_deleted ?? [],
     operation_create: r.operation_deleted ?? [],
-    production_update: (r.production_before ?? []).map(i => ({ id: i.id, fields: productionFields(i) })),
-    operation_update: (r.operation_before ?? []).map(i => ({ id: i.id, fields: operationFields(i) })),
+    production_update: (r.production_before ?? []).map(i => ({ id: i.id, fields: onlySent(productionFields(i), prodSent?.get(String(i.id))?.fields ?? (req ? {} : undefined)) })),
+    operation_update: (r.operation_before ?? []).map(i => ({ id: i.id, fields: onlySent(operationFields(i), opSent?.get(String(i.id))?.fields ?? (req ? {} : undefined)) })),
     production_delete: (r.production ?? []).map(i => i.id),
     operation_delete: (r.operation ?? []).map(i => i.id),
   }
 }
+
+/** Whether a failed Undo is worth trying again (the server or the network
+ *  was down), as opposed to refused for good (what it would restore is
+ *  gone or taken). */
+const undoCanRetry = (e: unknown) => !(e instanceof ApiError) || !e.status || e.status >= 500
 
 const isEmptyBatch = (b: FinanceBatch) => Object.values(b).every(v => !v || (Array.isArray(v) && v.length === 0))
 
@@ -153,6 +179,8 @@ export async function undoLast(qc: QueryClient) {
     await financeBatchApi.apply(entry.batch)
     undoMessages.done(entry.label)
   } catch (e) {
+    // Kept for another try when the failure was the connection's.
+    if (undoCanRetry(e)) undoStack.push(entry)
     undoMessages.failed(e)
   } finally {
     invalidateFinance(qc)
@@ -168,9 +196,9 @@ interface BatchRequest {
 
 /** Refreshes the lists after saved batches and remembers how to undo them,
  *  as one step. */
-export function recordBatches(qc: QueryClient, label: string, results: FinanceBatchResult[]) {
+export function recordBatches(qc: QueryClient, label: string, results: FinanceBatchResult[], requests?: FinanceBatch[]) {
   invalidateFinance(qc)
-  const parts = results.map(inverseBatch).reverse()
+  const parts = results.map((r, i) => inverseBatch(r, requests?.[i])).reverse()
   const inverse: FinanceBatch = {}
   for (const p of parts) {
     for (const [k, v] of Object.entries(p) as [keyof FinanceBatch, unknown[]][]) {
@@ -191,8 +219,13 @@ export function useFinanceBatch() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ batch }: BatchRequest) => financeBatchApi.apply(batch),
-    onSuccess: (res, { label }) => recordBatches(qc, label, [res]),
-    onError: (e: Error) => toast.error(friendlyError(e)),
+    onSuccess: (res, { label, batch }) => recordBatches(qc, label, [res], [batch]),
+    onError: (e: Error) => {
+      toast.error(friendlyError(e))
+      // Refused because a line or Kas Bon changed meanwhile: show what's
+      // there now.
+      if (e instanceof ApiError && e.status && e.status < 500) invalidateFinance(qc)
+    },
   })
 }
 
@@ -261,12 +294,16 @@ const buktiKasItemFields = (i: BuktiKasItem) => ({
   invoice_id: i.invoice_id ?? null,
 })
 
-function inverseBuktiKasBatch(r: BuktiKasBatchResult): BuktiKasBatch {
+function inverseBuktiKasBatch(r: BuktiKasBatchResult, req?: BuktiKasBatch): BuktiKasBatch {
+  const headerSent = req && sentById(req.header_update)
+  const itemSent = req && sentById(req.item_update)
   return {
-    headers: r.headers_deleted ?? [],
-    header_update: r.headers_before ?? [],
+    new_headers: r.headers_deleted ?? [],
+    header_update: (r.headers_before ?? []).map(h => ({
+      id: h.id, ...onlySent({ date: h.date, description: h.description }, headerSent?.get(h.id) ?? (req ? {} : undefined)),
+    })),
     item_create: r.items_deleted ?? [],
-    item_update: (r.items_before ?? []).map(i => ({ id: i.id, fields: buktiKasItemFields(i) })),
+    item_update: (r.items_before ?? []).map(i => ({ id: i.id, fields: onlySent(buktiKasItemFields(i), itemSent?.get(String(i.id))?.fields ?? (req ? {} : undefined)) })),
     item_delete: (r.items ?? []).map(i => i.id),
   }
 }
@@ -291,6 +328,7 @@ async function undoLastBuktiKas(qc: QueryClient) {
     await buktiKasBatchApi.apply(entry.batch)
     undoMessages.done(entry.label)
   } catch (e) {
+    if (undoCanRetry(e)) buktiKasUndoStack.push(entry)
     undoMessages.failed(e)
   } finally {
     invalidateBuktiKas(qc)
@@ -298,9 +336,9 @@ async function undoLastBuktiKas(qc: QueryClient) {
 }
 
 
-function recordBuktiKasBatch(qc: QueryClient, label: string, result: BuktiKasBatchResult) {
+function recordBuktiKasBatch(qc: QueryClient, label: string, result: BuktiKasBatchResult, request?: BuktiKasBatch) {
   invalidateBuktiKas(qc)
-  const inverse = inverseBuktiKasBatch(result)
+  const inverse = inverseBuktiKasBatch(result, request)
   if (isEmptyBuktiKasBatch(inverse)) {
     toast.success(label)
     return
@@ -319,8 +357,11 @@ function useBuktiKasBatch() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ batch }: BuktiKasBatchRequest) => buktiKasBatchApi.apply(batch),
-    onSuccess: (res, { label }) => recordBuktiKasBatch(qc, label, res),
-    onError: (e: Error) => toast.error(friendlyError(e)),
+    onSuccess: (res, { label, batch }) => recordBuktiKasBatch(qc, label, res, batch),
+    onError: (e: Error) => {
+      toast.error(friendlyError(e))
+      if (e instanceof ApiError && e.status && e.status < 500) invalidateBuktiKas(qc)
+    },
   })
 }
 

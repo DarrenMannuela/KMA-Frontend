@@ -6,7 +6,8 @@ import toast from 'react-hot-toast'
 import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, Ban, RotateCcw } from 'lucide-react'
 import { format, differenceInCalendarDays } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { ConfirmDialog, Form, FormField, formatRp, UppercaseField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
@@ -24,6 +25,10 @@ import { OrderCosts } from '@/components/finance/OrderCosts'
 import { OrderJourney } from '@/components/orders/OrderJourney'
 import { stripCommas, formatThousands } from '@/utils/NumberFormat'
 import { priceForYear } from '@/utils/PriceHistory'
+import { changedFields } from '@/utils/changedFields'
+import { usePresenceHere } from '@/utils/presence'
+import { PresenceNotice } from '@/components/presence/Presence'
+import { HistoryPanel } from '@/components/history/History'
 
 // Keeps the caret in place while thousands separators come and go, by
 // restoring how many digits are to its left.
@@ -122,7 +127,11 @@ function ItemForm({
     // (SQLite's unique index treats NULLs as distinct).
     const payload: CreateItemRequest = { ...form, size: form.size || '', sub_total: subTotal }
     if (editing) {
-      update.mutate({ id: editing.id, body: payload }, { onSuccess: onClose })
+      // Only what changed: the server works sub_total out from the row as
+      // it is now, so a price edited here and a quantity edited by someone
+      // else both stand.
+      const body = changedFields({ ...form, size: form.size || '' }, { ...editing, size: editing.size || '' })
+      update.mutate({ id: editing.id, body }, { onSuccess: onClose })
     } else {
       // If this exact name+size+price already exists on the order, the
       // backend merges it into that row instead of creating a duplicate
@@ -386,6 +395,7 @@ export function OrderDetailPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const orderId = decodeURIComponent(id ?? '')
+  usePresenceHere('order', orderId || undefined)
   const isMobile = useIsMobile()
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
@@ -561,6 +571,7 @@ export function OrderDetailPage() {
             <Ban size={14} aria-hidden /> <span className="hidden sm:inline">{t('orders.detail.cancel.button')}</span><span className="sm:hidden">{t('orders.detail.cancel.buttonShort')}</span>
           </button>
         )}
+        <PresenceNotice kind="order" id={order.id} className="row-start-3 col-span-3 dock:col-start-2 dock:col-span-1 pt-1" />
       </div>
 
       {order.cancelled_at && (
@@ -809,6 +820,8 @@ export function OrderDetailPage() {
       </div>
 
       <OrderCosts orderId={order.id} value={total} />
+
+      <HistoryPanel kind="order" id={order.id} />
 
       {invoiceFormType && (
         <Modal

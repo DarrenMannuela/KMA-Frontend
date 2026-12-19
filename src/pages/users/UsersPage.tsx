@@ -3,13 +3,14 @@ import type { FormEvent } from 'react'
 import { Plus, UserX, UserCheck, Circle, Loader2, ShieldCheck, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
+import { localizeServerMessage } from '@/api/serverMessages'
 import { usersApi, UsersApiError } from '@/api/usersApi'
 import type { AdminUser } from '@/api/usersApi'
 import { ConfirmDialog } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { PageHeader, LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 
 export function UsersPage() {
   const isMobile = useIsMobile()
@@ -58,6 +59,9 @@ export function UsersPage() {
       setUsers(prev => prev.map(x => (x.id === u.id ? { ...x, active: false } : x)))
     } catch (err) {
       toast.error(err instanceof UsersApiError ? err.message : t('usersAdmin.couldNotDeactivate'))
+      // Another admin got there first (deleted it, or changed it): show the
+      // list as it is now.
+      if (err instanceof UsersApiError && (err.status === 404 || err.status === 400 || err.status === 409)) loadUsers()
     } finally {
       setPendingId(null)
     }
@@ -71,6 +75,9 @@ export function UsersPage() {
       setUsers(prev => prev.map(x => (x.id === u.id ? { ...x, active: true } : x)))
     } catch (err) {
       toast.error(err instanceof UsersApiError ? err.message : t('usersAdmin.couldNotReactivate'))
+      // Another admin got there first (deleted it, or changed it): show the
+      // list as it is now.
+      if (err instanceof UsersApiError && (err.status === 404 || err.status === 400 || err.status === 409)) loadUsers()
     } finally {
       setPendingId(null)
     }
@@ -84,6 +91,9 @@ export function UsersPage() {
       setUsers(prev => prev.filter(x => x.id !== u.id))
     } catch (err) {
       toast.error(err instanceof UsersApiError ? err.message : t('usersAdmin.couldNotDelete'))
+      // Another admin got there first (deleted it, or changed it): show the
+      // list as it is now.
+      if (err instanceof UsersApiError && (err.status === 404 || err.status === 400 || err.status === 409)) loadUsers()
     } finally {
       setPendingId(null)
     }
@@ -283,8 +293,11 @@ function AddUserForm({ onCreated }: { onCreated: (u: AdminUser) => void }) {
     setError(null)
     setSubmitting(true)
     try {
-      const { user } = await usersApi.create({ email, name, role })
-      toast.success(t('usersAdmin.inviteSent', { email: user.email }))
+      const { user, error: mailError } = await usersApi.create({ email: email.trim(), name: name.trim(), role })
+      // The account exists either way; a failed email is said plainly, so
+      // nobody waits for an invite that never went out.
+      if (mailError) toast.error(localizeServerMessage(mailError), { duration: 10_000 })
+      else toast.success(t('usersAdmin.inviteSent', { email: user.email }))
       onCreated(user)
       setEmail('')
       setName('')

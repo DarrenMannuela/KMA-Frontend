@@ -13,6 +13,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { FinanceSection } from '@/components/finance/FinanceSection'
 import { OrdersSection } from '@/components/orders/OrdersSection'
 import { KeyboardShortcuts } from '@/components/shortcuts/KeyboardShortcuts'
+import { PresenceLoop } from '@/components/presence/Presence'
 
 // Each page is its own chunk, loaded the first time its route is visited.
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then(m => ({ default: m.DashboardPage })))
@@ -171,6 +172,10 @@ export default function App() {
             editing an invoice, say) must never end up on the paper. */}
         {/* Ctrl+K, 1–4, [ ], /, N, L and ? everywhere once signed in. */}
         <KeyboardShortcuts />
+
+        {/* Tells the server which invoice, delivery or order this tab is on, and
+            hears where everyone else is (utils/presence). */}
+        <PresenceLoop />
 
         <Toaster
           containerClassName="kma-toaster"

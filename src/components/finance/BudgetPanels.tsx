@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Pencil, Plus, Repeat, Scale, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
-import { Form, FormField, formatRp } from '@/components/ui'
+import { Form, FormField } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
 import {
   useBudgets, useSetBudget, useRecurringCosts, useSaveRecurringCost, useDeleteRecurringCost, usePostRecurringMonth, useFinanceHeaders,

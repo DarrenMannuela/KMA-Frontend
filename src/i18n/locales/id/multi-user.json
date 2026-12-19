@@ -1,0 +1,19 @@
+{
+  "auth": {
+    "sessionCheckFailed": "Sesi Anda tidak bisa diperiksa — periksa koneksi lalu coba lagi.",
+    "login": {
+      "signedOutNotice": "Anda telah keluar: sesi berakhir, atau akun ini masuk di perangkat atau tab lain. Masuk lagi untuk melanjutkan dari halaman tadi."
+    }
+  },
+  "invoiceSheet": {
+    "layoutNotSaved": "Format tidak tersimpan: {{reason}}"
+  },
+  "presence": {
+    "two": "{{a}} dan {{b}}",
+    "more": "{{a}}, {{b}} dan {{count}} lainnya",
+    "editing_other": "{{names}} sedang mengedit ini",
+    "viewing_other": "{{names}} juga sedang membuka ini",
+    "rowEditing": "{{name}} sedang mengedit",
+    "rowViewing": "{{name}} sedang membuka"
+  }
+}

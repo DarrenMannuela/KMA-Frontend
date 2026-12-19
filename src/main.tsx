@@ -1,7 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { notePresenceEdit } from '@/utils/presence'
 import App from './App'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ApiError } from '@/api'
@@ -27,9 +28,24 @@ window.addEventListener('vite:preloadError', (event) => {
 })
 
 const queryClient = new QueryClient({
+  // A saved change marks the invoice, delivery or order open in this tab as
+  // being edited, for the others who have it open (utils/presence), and
+  // brings the change history on screen up to date.
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      notePresenceEdit()
+      queryClient.invalidateQueries({ queryKey: ['history'] })
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      // Two people on the same order, Kas Bon or DO see each other's saves
+      // within a minute, not only when they come back to the tab. Only
+      // while the tab is visible, so a page left open in the background
+      // costs nothing.
+      refetchInterval: 60_000,
+      refetchIntervalInBackground: false,
       // One more try for a dropped connection or a server hiccup (5xx), but
       // not for an answer that won't change: a 404 (a record deleted
       // elsewhere) or a 401/403 showed its error a second later than it

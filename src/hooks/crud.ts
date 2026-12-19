@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tansta
 import toast from 'react-hot-toast'
 import { friendlyError } from '@/utils/friendlyError'
 import { undoToast, undoMessages } from '@/utils/undoToast'
-import { trashApi } from '@/api'
+import { ApiError, trashApi } from '@/api'
 import i18n from '@/i18n/config'
 
 // The entity labels callers pass in (still plain English words), mapped to
@@ -51,6 +51,14 @@ async function restoreDeleted(qc: QueryClient, entry: DeleteUndo) {
 }
 
 /** Puts back the most recent undoable delete (Ctrl+Z on a list page). */
+/** A save refused because the record changed or went meanwhile (409, 404)
+ *  refreshes its lists, so the page shows what's there now: the number
+ *  someone else just took, the line they deleted. */
+export function refreshIfStale(qc: QueryClient, e: unknown, keys: string[]) {
+  if (!(e instanceof ApiError) || (e.status !== 409 && e.status !== 404)) return
+  keys.forEach(k => qc.invalidateQueries({ queryKey: [k] }))
+}
+
 export function undoLastDelete(qc: QueryClient) {
   const entry = deleteUndos[deleteUndos.length - 1]
   if (!entry) { undoMessages.nothing(); return }
@@ -89,7 +97,7 @@ export function makeCrudHooks<T, C, U>(
         // like "remaining quantity" can still read the pre-create state
         // when a second submit becomes possible again.
         onSuccess: async () => { alsoInvalidate.forEach(k => qc.invalidateQueries({ queryKey: [k] })); await qc.invalidateQueries({ queryKey: [key] }); toast.success(crudToast('created', label)) },
-        onError:   (e: Error) => toast.error(friendlyError(e)),
+        onError:   (e: Error) => { toast.error(friendlyError(e)); refreshIfStale(qc, e, [key, ...alsoInvalidate]) },
       })
     },
 
@@ -98,7 +106,7 @@ export function makeCrudHooks<T, C, U>(
       return useMutation({
         mutationFn: ({ id, body }: { id: string | number; body: U }) => api.update(id, body),
         onSuccess: () => { qc.invalidateQueries({ queryKey: [key] }); alsoInvalidate.forEach(k => qc.invalidateQueries({ queryKey: [k] })); toast.success(crudToast('updated', label)) },
-        onError:   (e: Error) => toast.error(friendlyError(e)),
+        onError:   (e: Error) => { toast.error(friendlyError(e)); refreshIfStale(qc, e, [key, ...alsoInvalidate]) },
       })
     },
 
@@ -117,7 +125,7 @@ export function makeCrudHooks<T, C, U>(
           if (deleteUndos.length > DELETE_UNDO_DEPTH) deleteUndos.shift()
           undoToast(message, () => restoreDeleted(qc, entry))
         },
-        onError:   (e: Error) => toast.error(friendlyError(e)),
+        onError:   (e: Error) => { toast.error(friendlyError(e)); refreshIfStale(qc, e, [key, ...alsoInvalidate]) },
       })
     },
   }

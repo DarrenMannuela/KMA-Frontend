@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import {
   Copy, Download, FileUp, Image as ImageIcon, Package, Plus, Search, Trash2, TrendingUp, X,
 } from 'lucide-react'
-import { ConfirmDialog, EditableCell, formatRp } from '@/components/ui'
+import { ConfirmDialog, EditableCell } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
 import { useCatalogueBatch, undoCatalogue, useClientSales, type Sale } from '@/hooks/catalogue'
 import { buildXlsx, downloadBlob, type SheetSpec } from '@/utils/xlsx'

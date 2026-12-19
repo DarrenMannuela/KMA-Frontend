@@ -33,11 +33,19 @@ import type {
 // callers can branch on it (e.g. 409 on a duplicate order ID).
 export class ApiError extends Error {
   status?: number
+  /** The server's own (English) message, for telling refusals apart
+   *  whatever language the app is in; `message` is the translated one. */
+  serverMessage?: string
+  /** The whole error body, for answers that carry more than a message
+   *  (a 409 with the current version of what was being saved). */
+  data?: unknown
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, serverMessage?: string, data?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.serverMessage = serverMessage
+    this.data = data
   }
 }
 
@@ -52,10 +60,8 @@ http.interceptors.response.use(
     // The backend's session check failed: same handling as a 401 from the auth service.
     if (e.response?.status === 401) handleSessionExpired(e.config?.url)
     // In the app's language (the servers answer in English); see serverMessages.ts.
-    return Promise.reject(new ApiError(
-      localizeServerMessage(e.response?.data?.error ?? e.response?.data?.message ?? e.message ?? 'Error'),
-      e.response?.status
-    ))
+    const raw: string = e.response?.data?.error ?? e.response?.data?.message ?? e.message ?? 'Error'
+    return Promise.reject(new ApiError(localizeServerMessage(raw), e.response?.status, raw, e.response?.data))
   }
 )
 
@@ -139,11 +145,48 @@ export const supplierDesignApi = {
 }
 
 // An invoice's sheet layout and formatting, shared by everyone (see utils/InvoiceLayoutStore).
+export interface InvoiceSheetAnswer { invoice_id: string; settings: unknown; updated_at?: string | null }
 export const invoiceSheetApi = {
   get: (invoiceId: string) =>
-    http.get<{ invoice_id: string; settings: unknown }>(`/invoice-sheet?invoice_id=${encodeURIComponent(invoiceId)}`).then(r => r.data),
-  save: (invoiceId: string, settings: object) =>
-    http.put(`/invoice-sheet?invoice_id=${encodeURIComponent(invoiceId)}`, { settings }).then(r => r.data),
+    http.get<InvoiceSheetAnswer>(`/invoice-sheet?invoice_id=${encodeURIComponent(invoiceId)}`).then(r => r.data),
+  /** `base` is the updated_at of the layout the change was made to (null:
+   *  none saved yet). If someone else has saved since, the server answers
+   *  409 with theirs (in the ApiError's data) instead of overwriting it. */
+  save: (invoiceId: string, settings: object, base?: string | null) =>
+    http.put<InvoiceSheetAnswer>(`/invoice-sheet?invoice_id=${encodeURIComponent(invoiceId)}`, base === undefined ? { settings } : { settings, base }).then(r => r.data),
+}
+
+// Who else has which invoice, delivery or order open (see utils/presence).
+export type PresenceKind = 'invoice' | 'delivery' | 'order'
+export interface PresenceEntry { user_id: number; name: string; kind: PresenceKind; id: string; editing: boolean; since: string }
+export interface PresenceReport { tab: string; kind?: PresenceKind; id?: string; editing?: boolean }
+export const presenceApi = {
+  /** Says where this tab is (no kind: on no record) and answers where
+   *  everyone else is, this account's own tabs left out. */
+  report: (body: PresenceReport) =>
+    http.post<{ others: PresenceEntry[] | null }>('/presence', body).then(r => r.data.others ?? []),
+}
+
+// Who changed what on an order, invoice or delivery (see components/history).
+export interface HistoryChange { field: string; from: unknown; to: unknown }
+export interface HistoryEntry {
+  id: number
+  kind: PresenceKind
+  record_id: string
+  action: string
+  /** The line a change was to ("Kaos L"), or "". */
+  subject: string
+  changes: HistoryChange[]
+  user_id: number
+  user_name: string
+  at: string
+}
+export interface HistoryPage { entries: HistoryEntry[]; more: boolean }
+export const historyApi = {
+  /** Newest first; an order's takes in its invoices and deliveries.
+   *  `before` reads on from an earlier page's last entry. */
+  list: (kind: PresenceKind, id: string, before?: number) =>
+    http.get<HistoryPage>('/history', { params: { kind, id, limit: 20, ...(before ? { before } : {}) } }).then(r => r.data),
 }
 
 // Print layouts, one per document, shared by everyone (see utils/printLayout).

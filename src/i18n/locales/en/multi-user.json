@@ -1,0 +1,21 @@
+{
+  "auth": {
+    "sessionCheckFailed": "Couldn't verify your session — check your connection and try again.",
+    "login": {
+      "signedOutNotice": "You were signed out: the session ended, or this account was signed in on another device or tab. Sign in again to carry on where you were."
+    }
+  },
+  "invoiceSheet": {
+    "layoutNotSaved": "The formatting wasn't saved: {{reason}}"
+  },
+  "presence": {
+    "two": "{{a}} and {{b}}",
+    "more": "{{a}}, {{b}} and {{count}} more",
+    "editing_one": "{{names}} is editing this",
+    "editing_other": "{{names}} are editing this",
+    "viewing_one": "{{names}} also has this open",
+    "viewing_other": "{{names}} also have this open",
+    "rowEditing": "{{name}} is editing",
+    "rowViewing": "{{name}} has it open"
+  }
+}

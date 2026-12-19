@@ -6,6 +6,9 @@ import { deliveryHooks } from '@/hooks'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { DeliveryItemsManager } from './DeliveryItemsManager'
+import { usePresenceHere } from '@/utils/presence'
+import { PresenceNotice } from '@/components/presence/Presence'
+import { HistoryPanel } from '@/components/history/History'
 
 export function DeliveryDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -13,6 +16,7 @@ export function DeliveryDetailPage() {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
   const deliveryId = decodeURIComponent(id ?? '')
+  usePresenceHere('delivery', deliveryId || undefined)
 
   const {
     data: delivery,
@@ -85,6 +89,7 @@ export function DeliveryDetailPage() {
               )}
             </div>
           )}
+          <PresenceNotice kind="delivery" id={delivery.id} className="mt-2" />
         </div>
       </div>
 
@@ -92,6 +97,8 @@ export function DeliveryDetailPage() {
           onDeliveryIdChange puts the manager in "locked" mode: a read-only
           chip instead of a Delivery <select>). */}
       <DeliveryItemsManager deliveryId={deliveryId} />
+
+      <HistoryPanel kind="delivery" id={delivery.id} />
     </div>
   )
 }

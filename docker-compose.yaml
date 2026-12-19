@@ -29,7 +29,56 @@ services:
     networks:
       - kma_network
 
+  # KMA's own device on the tailnet, like konveksi's: a small Tailscale node
+  # that joins as a device named kma and passes https://kma.<tailnet>.ts.net
+  # on to nginx above (docker/tailscale/serve.json). Tailnet only, never the
+  # internet. Off until COMPOSE_PROFILES=tailscale is in .env; until then the
+  # Mac's own Tailscale app serves the address (`tailscale serve`). Switching
+  # over is in README.md, "Tailscale in its own container".
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: kma_tailscale
+    profiles: ["tailscale"]
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      # The device's name, and so the address: kma.<tailnet>.ts.net.
+      TS_HOSTNAME: ${TS_HOSTNAME:-kma}
+      # Used to sign in on the first start only. Leave it empty and run
+      # docker/tailscale/login.sh instead.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      # No network device of its own: works as is on Docker Desktop.
+      TS_USERSPACE: "true"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    volumes:
+      # Its identity on the tailnet. Keep it: without it, it signs in again
+      # as a new device (kma-1).
+      - kma_tailscale:/var/lib/tailscale
+      - ./docker/tailscale/serve.json:/config/serve.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - kma_network
+
 networks:
   kma_network:
     external: true
     name: kma_network
+
+volumes:
+  kma_tailscale:

@@ -4,7 +4,8 @@ import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { Form, FormField, UppercaseField, formatRp } from '@/components/ui'
+import { Form, FormField, UppercaseField } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { orderPaymentStatus } from '@/utils/orderStatus'
 import { orderHooks, clientHooks, itemHooks, invoiceHooks } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
@@ -13,6 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { todayISODate } from '@/utils/MonthUtils'
+import { PresenceDots } from '@/components/presence/Presence'
 
 // ─── ID auto-numbering ────────────────────────────────────────────────────
 // Order IDs are "NNN/KMA/YY", numbered from 001 each year.
@@ -223,7 +225,7 @@ export function OrdersPage() {
       // The order number too: staff look an order up by "015/KMA".
       searchKeys={['id', 'company', 'po_number']}
       columns={[
-        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta',         render: r => <span className="id-chip">{r.id}</span> },
+        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta',         render: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="order" id={r.id} /></span> },
         { header: t('orders.columns.company'),   key: 'company', card: 'title',     edit: { type: 'text', uppercase: true },
           // The table cell's minimum width is for the desktop column; on a
           // phone card it pushed the name under the amount.

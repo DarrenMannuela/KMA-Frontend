@@ -8,6 +8,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { deliveryHooks, deliveryItemHooks, useOrderRemainingItems } from '@/hooks'
 import { OrderItemSelect } from './DeliveryOrderItemSelect'
 import type { DeliveryItem, CreateDeliveryItemRequest } from '@/types'
+import { changedFields } from '@/utils/changedFields'
 
 // Adding, editing and viewing one delivery's items (DeliveryDetailPage):
 // fill the boxes with what the client ordered, then print.
@@ -567,7 +568,10 @@ function DeliveryItemRow({
       toast.error(t('delivery.items.onlyMaxLeft', { max: maxAmount }))
       return
     }
-    update.mutate({ id: item.id, body: { amount, box_number } }, { onSuccess: () => setEditing(false) })
+    // Only what changed, so someone else's edit to the other field stands.
+    const body = changedFields({ amount, box_number }, { amount: item.amount, box_number: item.box_number ?? null })
+    if (!Object.keys(body).length) { setEditing(false); return }
+    update.mutate({ id: item.id, body }, { onSuccess: () => setEditing(false) })
   }
 
   if (editing) {

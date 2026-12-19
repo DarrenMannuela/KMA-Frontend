@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2, BookOpen, Images } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
-import { Form, FormField, formatRp } from '@/components/ui'
+import { Form, FormField } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { SI_UNITS } from '@/utils/Units'
 import { todayISODate } from '@/utils/MonthUtils'
 import { suggestNextKasBonId } from '@/utils/KasBonId'
@@ -182,7 +183,11 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
       else list.push({ id: row.id, fields })
     }
     if (v.date !== row.date.slice(0, 10) || v.description !== row.description) {
-      batch.header_update = [{ id: row.header_id, date: v.date, description: v.description.toUpperCase() }]
+      batch.header_update = [{
+        id: row.header_id,
+        ...(v.date !== row.date.slice(0, 10) ? { date: v.date } : {}),
+        ...(v.description !== row.description ? { description: v.description.toUpperCase() } : {}),
+      }]
     }
     if (!changes.length && !batch.header_update) return onClose()
     onApply(batch, t('ledger.changedLine', { name: row.name || row.category }))

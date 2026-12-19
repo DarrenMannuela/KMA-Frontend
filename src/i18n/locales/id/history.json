@@ -1,0 +1,93 @@
+{
+  "history": {
+    "title": "Riwayat perubahan",
+    "button": "Riwayat",
+    "dialogTitle": "Riwayat {{id}}",
+    "loading": "Memuat riwayat…",
+    "loadError": "Riwayat tidak bisa dimuat.",
+    "empty": "Belum ada perubahan yang tercatat. Perubahan mulai sekarang akan muncul di sini.",
+    "older": "Tampilkan perubahan sebelumnya",
+    "latest": "Terakhir: {{text}}, {{time}}",
+    "you": "Anda",
+    "someone": "Seseorang",
+    "yesterday": "kemarin {{time}}",
+    "about": {
+      "order": "Pesanan",
+      "invoice": "Invoice",
+      "delivery": "Pengiriman"
+    },
+    "created": {
+      "order": "{{who}} membuat pesanan",
+      "invoice": "{{who}} membuat invoice",
+      "delivery": "{{who}} membuat pengiriman"
+    },
+    "updated": "{{who}} mengubah",
+    "renamed": "{{who}} mengganti nomor dari {{from}} menjadi {{to}}",
+    "cancelled": {
+      "order": "{{who}} membatalkan pesanan",
+      "invoice": "{{who}} membatalkan pesanan, jadi invoice ini ikut dibatalkan"
+    },
+    "reactivated": {
+      "order": "{{who}} mengaktifkan kembali pesanan",
+      "invoice": "{{who}} mengaktifkan kembali pesanan, jadi invoice ini bisa dibayar lagi"
+    },
+    "deleted": {
+      "order": "{{who}} menghapus pesanan",
+      "invoice": "{{who}} menghapus invoice",
+      "delivery": "{{who}} menghapus pengiriman"
+    },
+    "restored": {
+      "order": "{{who}} mengembalikan pesanan (Urungkan)",
+      "invoice": "{{who}} mengembalikan invoice (Urungkan)",
+      "delivery": "{{who}} mengembalikan pengiriman (Urungkan)"
+    },
+    "lineAdded": "{{who}} menambahkan {{line}}",
+    "lineChanged": "{{who}} mengubah {{line}}",
+    "lineRemoved": "{{who}} menghapus {{line}}",
+    "lineRestored": "{{who}} mengembalikan {{line}} (Urungkan)",
+    "formatted": "{{who}} mengubah format invoice",
+    "recalculated": "Invoice mengikuti item pesanan (diubah oleh {{who}})",
+    "changed": "{{who}} membuat perubahan",
+    "reason": "Alasan: {{reason}}",
+    "fields": {
+      "id": "Nomor",
+      "company": "Perusahaan",
+      "po_number": "No. PO",
+      "date": "Tanggal",
+      "client": "Klien",
+      "client_contact": "Kontak",
+      "cancel_reason": "Alasan",
+      "order_id": "Pesanan",
+      "type": "Jenis",
+      "kepada_yth": "Kepada Yth",
+      "untuk": "Untuk",
+      "alamat": "Alamat",
+      "email": "Email",
+      "telp": "Telepon",
+      "start_produksi": "Mulai produksi",
+      "lama_produksi": "Lama produksi",
+      "total": "Total",
+      "down_payment": "DP",
+      "discount": "Diskon",
+      "remaining": "Sisa",
+      "ar_receivable": "Piutang",
+      "tanggal": "Tanggal",
+      "due_date": "Jatuh tempo",
+      "paid_date": "Tanggal lunas",
+      "status": "Status",
+      "address": "Alamat",
+      "phone_number": "Telepon",
+      "contact_person": "Narahubung",
+      "item_name": "Nama",
+      "size": "Ukuran",
+      "amount": "Jumlah",
+      "price": "Harga",
+      "box_number": "Kotak"
+    },
+    "status": {
+      "unpaid": "Belum Lunas",
+      "paid": "Lunas",
+      "cancelled": "Dibatalkan"
+    }
+  }
+}

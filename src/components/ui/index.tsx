@@ -355,12 +355,4 @@ export function UppercaseField(props: UppercaseInputProps | UppercaseTextareaPro
   )
 }
 
-// ─── Currency formatter ───────────────────────────────────────────────────────
-export function formatRp(value: number | null | undefined) {
-  if (value == null) return '—'
-  return 'Rp ' + value.toLocaleString('id-ID')
-}
-
-
-
-export * from './EditableCell'
+export { EditableCell } from './EditableCell'

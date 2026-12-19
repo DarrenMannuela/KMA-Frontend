@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 
 // Inside ProtectedRoute: a temporary password goes to /change-password first.
 // /change-password itself isn't wrapped in this (it would loop).

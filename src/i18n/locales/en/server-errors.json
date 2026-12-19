@@ -209,6 +209,18 @@
     "userNotFound": "user not found",
     "passwordMin": "password must be at least 12 characters",
     "passwordMax": "password must be at most 128 characters",
-    "passwordMix": "password must mix letters with numbers or symbols"
+    "passwordMix": "password must mix letters with numbers or symbols",
+    "crossSiteRefused": "this request came from another site and was refused",
+    "changedElsewhere": "Someone else renamed or deleted this in the meantime. Refresh the page and try again.",
+    "invoiceTypeBad": "Invoice type must be DP or Pelunasan",
+    "orderHasInvoiceType": "Order {{order}} already has a {{type}} invoice ({{id}}). Open that one instead.",
+    "invoiceFullyPaid": "Invoice {{id}} is already fully paid by its Bukti Kas lines",
+    "overDelivery": "Order {{order}} has {{ordered}} of {{item}}, and this would deliver {{shipped}} in all. Lower the quantity.",
+    "orderMissing": "Order {{id}} doesn't exist",
+    "sheetChangedElsewhere": "Someone else changed this invoice's formatting meanwhile. Their version is shown now; make your change again.",
+    "validEmail": "enter a valid email address",
+    "presenceTab": "presence needs a tab id",
+    "presenceKind": "presence is for an invoice, delivery or order",
+    "historyKind": "history is for an invoice, delivery or order"
   }
 }

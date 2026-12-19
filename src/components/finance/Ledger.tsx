@@ -8,7 +8,8 @@ import {
   ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Download, FileUp, Link2, Plus, Printer, Rows2, Rows3, Search, Trash2, X,
   ArrowRightLeft, Tag, Copy, CheckSquare, BookOpen, Images, SlidersHorizontal,
 } from 'lucide-react'
-import { EditableCell, TableSkeleton, formatRp } from '@/components/ui'
+import { EditableCell, TableSkeleton } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import { ErrorState } from '@/components/ui/Page'
 import { ScrollX } from '@/components/ui/ScrollX'
 import { ConfirmDialog } from '@/components/ui'
@@ -32,7 +33,8 @@ import {
   supplierLabel, supplierWithCategory, orderLabel, newDraft,
   type Kind, type LedgerRow, type EditField, type Period, type DraftLine,
 } from './ledgerModel'
-import { PeriodPicker, periodLabel, periodSlug, currentPeriod } from './PeriodPicker'
+import { PeriodPicker } from './PeriodPicker'
+import { periodLabel, periodSlug, currentPeriod } from './period'
 import { KasBonForm } from './KasBonForm'
 import { ImportDialog } from './ImportDialog'
 import { MoveDialog, SetFieldDialog, LineEditor } from './LedgerDialogs'
@@ -733,7 +735,12 @@ export function Ledger({ kind, initial, title }: {
       {
         production_update: [],
         operation_update: [],
-        header_update: [{ id: key, date: patch.date ?? first.date.slice(0, 10), description: (patch.description ?? first.description ?? '').toUpperCase() }],
+        // Just the field edited: someone else's edit to the other stands.
+        header_update: [{
+          id: key,
+          ...(patch.date != null ? { date: patch.date } : {}),
+          ...(patch.description != null ? { description: patch.description.toUpperCase() } : {}),
+        }],
       },
       patch.date ? t('ledger.changedDateOf', { id: key }) : t('ledger.changedDescriptionOf', { id: key }),
     )

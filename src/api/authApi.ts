@@ -43,7 +43,16 @@ authHttp.interceptors.request.use((config) => {
 export function handleSessionExpired(requestUrl?: string) {
   if (requestUrl?.includes('/login')) return
   if (window.location.pathname.startsWith('/login')) return
-  window.location.href = '/login'
+  // The login page says why (signed out, perhaps by a sign-in elsewhere)
+  // and goes back to this page after signing in again.
+  const here = window.location.pathname + window.location.search
+  window.location.href = `/login?signedOut=1&next=${encodeURIComponent(here)}`
+}
+
+/** A page path from ?next= that's safe to go to after signing in: this
+ *  app's own (one leading slash), never another site's. */
+export function safeNext(next: string | null): string | null {
+  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') && !next.startsWith('/login') ? next : null
 }
 
 authHttp.interceptors.response.use(

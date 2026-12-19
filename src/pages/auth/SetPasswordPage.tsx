@@ -5,7 +5,7 @@ import { KeyRound, Lock, Eye, EyeOff, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { AuthApiError } from '@/api/authApi'
-import { useAuth } from '@/contexts/AuthContext'
+import { useAuth } from '@/contexts/auth'
 
 // Where an invite link lands ("…/set-password?token=…"). Public: there's no
 // session yet.

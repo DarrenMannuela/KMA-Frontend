@@ -6,7 +6,7 @@ import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, productionH
 import { receivables, budgetUsage, monthKey, dueOn } from '@/components/finance/financeStats'
 import { fromProduction, fromOperation } from '@/components/finance/ledgerModel'
 import { invoiceAmount } from '@/utils/invoiceAmount'
-import { formatRp } from '@/components/ui'
+import { formatRp } from '@/utils/money'
 import type { Invoice } from '@/types'
 
 /** What needs attention, worked out from data the app already has — no

@@ -8,6 +8,7 @@ import { supplierHooks } from '@/hooks'
 import { CATEGORY_LABELS } from '@/constants/supplierCategories'
 import { SupplierCatalogueModal } from './SupplierCatalogueModal'
 import type { Supplier, CreateSupplierRequest, SupplierCategory } from '@/types'
+import { changedFields } from '@/utils/changedFields'
 
 // The category values in display order; labels from CATEGORY_LABELS.
 const SUPPLIER_CATEGORIES: SupplierCategory[] = [
@@ -35,7 +36,8 @@ function SupplierForm({ editing, onClose }: { editing: Supplier | null; onClose:
 
   const handleSubmit = () => {
     if (editing) {
-      update.mutate({ id: editing.id, body: form }, { onSuccess: onClose })
+      // Only what changed here, so someone else's edit to another field stands.
+      update.mutate({ id: editing.id, body: changedFields(form, editing) }, { onSuccess: onClose })
     } else {
       create.mutate(form, { onSuccess: onClose })
     }

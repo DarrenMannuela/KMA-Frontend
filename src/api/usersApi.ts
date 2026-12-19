@@ -20,7 +20,9 @@ export const usersApi = {
 
   // No password: the auth service emails the new user a link to set one.
   create: (payload: { email: string; name: string; role: 'admin' | 'staff' }) =>
-    authHttp.post<{ user: AdminUser }>('/users', payload).then(r => r.data),
+    // `error` is set when the account was made but its invite email failed
+    // (already translated, like any other server message).
+    authHttp.post<{ user: AdminUser; error?: string }>('/users', payload).then(r => r.data),
 
   deactivate: (id: number) =>
     authHttp.post<{ ok: boolean }>(`/users/${id}/deactivate`).then(r => r.data),

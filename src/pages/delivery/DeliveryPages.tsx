@@ -14,6 +14,7 @@ import { useDateLocale } from '@/i18n/dateLocale'
 import type {
   Delivery, CreateDeliveryRequest, Order, Invoice,
 } from '@/types'
+import { PresenceDots } from '@/components/presence/Presence'
 
 // ─── Delivery ─────────────────────────────────────────────────────────────────
 
@@ -451,7 +452,7 @@ export function DeliveryPage() {
       // The number too ("SJ", "05/KMA/DO"): it's what's on the paper.
       searchKeys={['id', 'company', 'address', 'contact_person', 'po_number']}
       columns={[
-        { header: t('delivery.columns.deliveryId'),     key: 'id', card: 'meta',             render: r => <span className="id-chip">{r.id}</span> },
+        { header: t('delivery.columns.deliveryId'),     key: 'id', card: 'meta',             render: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="delivery" id={r.id} /></span> },
         // Phone cards only: whether it's a DO or a Surat Jalan, at a glance
         // beside the company (on a computer the number column says it).
         { header: t('qShell.delivery.type'), key: 'type', card: 'badge', mobileOnly: true, render: r => (

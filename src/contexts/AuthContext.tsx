@@ -1,29 +1,27 @@
-import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { authApi, AuthApiError } from '@/api/authApi'
 import { endClosedSession, forgetTab, markTabSignedIn, visitIsStillOpen } from '@/utils/tabSession'
 import { clearAllDrafts } from '@/hooks/useUnsavedChanges'
-import {AuthUser} from '@/types'
+import type { AuthUser } from '@/types'
+import { AuthContext, type AuthContextValue } from './auth'
 
-interface AuthContextValue {
-  user: AuthUser | null
-  // 'error': the session couldn't be checked (network, 5xx), unlike
-  // 'unauthenticated' (a real 401). Route guards offer Retry instead of /login.
-  status: 'loading' | 'authenticated' | 'unauthenticated' | 'error'
-  // Resolves { mfaRequired: true } without signing in, for an account
-  // with 2FA on — the caller (LoginPage) then collects a code and calls
-  // mfaLogin to finish. Otherwise resolves { mfaRequired: false } having
-  // already signed in, same as before 2FA existed.
-  login: (email: string, password: string, takeOver?: boolean) => Promise<{ mfaRequired: boolean }>
-  // The second step of signing in to an account with 2FA on. Pass
-  // exactly one of code or recoveryCode.
-  mfaLogin: (code?: string, recoveryCode?: string) => Promise<{ recoveryCodeUsed?: boolean; recoveryCodesRemaining?: number }>
-  acceptInvite: (token: string, newPassword: string) => Promise<void>
-  logout: () => Promise<void>
-  retryMe: () => void
+// Signing in or out in one tab tells this browser's other KMA tabs, so a
+// tab left open doesn't keep showing (and saving as) an account that has
+// signed out there, or that someone else has since signed in as.
+type AuthMessage = { type: 'signed-out' } | { type: 'signed-in'; userId: number }
+const AUTH_CHANNEL = 'kma-auth'
+
+// One channel for sending and hearing: a channel doesn't hear its own
+// messages, so a tab never reacts to its own sign-in or sign-out. Without
+// BroadcastChannel each tab finds out on its next request instead.
+const authChannel: BroadcastChannel | null = (() => {
+  try { return typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(AUTH_CHANNEL) } catch { return null }
+})()
+
+function tellOtherTabs(message: AuthMessage) {
+  try { authChannel?.postMessage(message) } catch { /* the others find out on their next request */ }
 }
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -64,12 +62,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const retryMe = useCallback(() => setAttempt(a => a + 1), [])
 
+  // Another tab signed out, or signed in as someone else: this one starts
+  // over on the login page (a full load, so nothing of the old session's
+  // cached data stays on screen).
+  useEffect(() => {
+    const ch = authChannel
+    if (!ch) return
+    ch.onmessage = (e: MessageEvent<AuthMessage>) => {
+      const m = e.data
+      if (window.location.pathname.startsWith('/login')) {
+        // Signed in elsewhere while this tab waited on the login page.
+        if (m?.type === 'signed-in') window.location.reload()
+        return
+      }
+      if (m?.type === 'signed-out' || (m?.type === 'signed-in' && user && m.userId !== user.id)) {
+        const here = window.location.pathname + window.location.search
+        window.location.href = `/login?signedOut=1&next=${encodeURIComponent(here)}`
+      }
+    }
+    return () => { ch.onmessage = null }
+  }, [user])
+
   const login = useCallback(async (email: string, password: string, takeOver = false) => {
     const result = await authApi.login(email, password, takeOver)
     if ('mfa_required' in result) {
       return { mfaRequired: true }
     }
     markTabSignedIn()
+    tellOtherTabs({ type: 'signed-in', userId: result.user.id })
     setUser(result.user)
     setStatus('authenticated')
     return { mfaRequired: false }
@@ -78,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const mfaLogin = useCallback(async (code?: string, recoveryCode?: string) => {
     const result = await authApi.mfaLogin(code, recoveryCode)
     markTabSignedIn()
+    tellOtherTabs({ type: 'signed-in', userId: result.user.id })
     setUser(result.user)
     setStatus('authenticated')
     return { recoveryCodeUsed: result.recovery_code_used, recoveryCodesRemaining: result.recovery_codes_remaining }
@@ -87,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const acceptInvite = useCallback(async (token: string, newPassword: string) => {
     const { user } = await authApi.acceptInvite(token, newPassword)
     markTabSignedIn()
+    tellOtherTabs({ type: 'signed-in', userId: user.id })
     setUser(user)
     setStatus('authenticated')
   }, [])
@@ -99,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // clicked logout and expects to land back at the login screen.
       forgetTab()
       clearAllDrafts()
+      tellOtherTabs({ type: 'signed-out' })
       setUser(null)
       setStatus('unauthenticated')
     }
@@ -116,10 +139,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within an AuthProvider')
-  return ctx
 }

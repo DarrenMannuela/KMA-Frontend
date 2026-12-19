@@ -25,6 +25,8 @@ This frontend is a static SPA that talks to **two separate backend services**, b
 
 In production (see `nginx.conf`), nginx proxies `/api/` and `/uploads/` to `kma_backend` and `/auth/` to `kma_auth_backend`, and serves the built SPA for everything else. In dev, `vite.config.ts` only proxies `/api` and `/uploads` — see the note below if you need real login while running `npm run dev`.
 
+Component files (`.tsx`) export only components. The helpers and hooks that go with them sit beside them in `.ts` files (`contexts/auth.ts` for `useAuth`, `contexts/theme.ts` for `useTheme`, `utils/money.ts` for `formatRp`, `components/finance/period.ts`, `components/finance/chartParts.ts`), so with `npm run dev` an edited page reloads in place, keeping what was typed, instead of reloading the whole app. `npm run lint` checks this, and it's clean (no warnings).
+
 ## Getting Started
 
 ### 1. Start the backends
@@ -258,7 +260,7 @@ For every other supplier the catalogue is:
 
 ### Users (admins only)
 
-- **Invite** a staff member by email: they get a link to set their own password (the link expires after a couple of days). There's no self-signup.
+- **Invite** a staff member by email: they get a link to set their own password (the link expires after a couple of days, and works once). The email is in Indonesian with the English under it. Spaces around the email and name are dropped, and an address that isn't one is refused. If the account was made but the email couldn't be sent, the page says so (for 10 seconds) instead of reporting success. There's no self-signup.
 - Choose the account's **role** (admin or staff) when inviting it. Later you can **deactivate** an account (signed out everywhere at once, and can be turned back on) or **permanently delete** it. Your own account is marked **Anda** and can't be deactivated or deleted from the list. This page has no role change or password reset.
 - Everyone can change their own password and turn on **two-factor sign-in** from the account menu (top right).
 
@@ -285,7 +287,47 @@ Limits: a browser that reopens its tabs within 2 minutes of being closed keeps y
 
 ## Signed in somewhere else
 
-The auth service allows one session per account. When a login is refused because the account is signed in on another device, the login page says when that session ends by itself and offers **Sign out the other device and sign in here** (`src/pages/auth/LoginPage.tsx`), so a phone that died signed in doesn't lock its owner out for hours.
+The auth service allows one session per account. When a login is refused because the account is signed in on another device, the login page says when that session ends by itself and offers **Sign out the other device and sign in here** (`src/pages/auth/LoginPage.tsx`), so a phone that died signed in doesn't lock its owner out for hours. On an account with two-factor sign-in, the other device is signed out only once the code has been entered, so someone who has just the password can't kick the owner out.
+
+**Being signed out tells you why.** When a session ends (it timed out, or the account signed in on another device or tab), the app goes to the login page with a notice saying so ("You were signed out: …"), and signing in again goes back to the page you were on. Signing out, or signing in as someone else, in one tab does the same to every other open KMA tab in that browser straight away (over a `BroadcastChannel`), instead of leaving them on a page whose saves would fail. Only KMA's own pages are returned to: a `next=` pointing at another site is ignored (`safeNext` in `src/api/authApi.ts`, `src/contexts/AuthContext.tsx`).
+
+## Several people at once
+
+Several staff can work on the same order, invoice or Kas Bon at the same time without overwriting each other:
+
+- **Who's working on what.** On an invoice, a delivery or an order, a strip under the title says who else has it open right now, with their initials: blue "Budi juga sedang membuka ini" (Budi also has this open) while they're just looking, amber "Budi sedang mengedit ini" (Budi is editing this) once they've saved a change to it in the last two minutes or are typing in one of its fields. In the Invoice, Delivery and All Orders lists the same initials sit beside the number of each record someone has open (an amber ring while they edit; point at them for the name). You never see yourself. Each open tab tells the server where it is every 15 seconds while it's in front, and at once when it opens another record, saves a change, goes to the background or closes; someone whose phone died drops off within 45 seconds. A tab in the background doesn't count as working on anything. While someone else is editing the record you have open, your page fetches their changes every 15 seconds instead of every minute. The strip is screen only and never prints, and screen readers hear when someone comes or goes. Nothing is stored: it's kept in the backend's memory, and a restart forgets it until the tabs report again (`src/utils/presence.ts`, `src/components/presence/Presence.tsx`).
+- **Who changed what.** An order's page has a **Change history** card at the bottom (Riwayat perubahan); closed, it shows the latest change in one line ("Terakhir: Budi mengubah APRON, 14:32"), and open, every change newest first, with who made it, when, and what it was: "Budi mengubah APRON · Jumlah: 35 → 38", "Sari menambahkan KAOS POLO L · Jumlah: 50 · Harga: Rp 20.000", "Andi membatalkan pesanan · Alasan: …", a new number, a delete and its Undo. An order's history takes in its invoices and deliveries too, each marked with its number ("Pengiriman 01/KMA/DO/26"). A delivery's page has the same card for the delivery and its lines, and an invoice's print page has **Riwayat** in its toolbar (in Tools on a phone), which opens the invoice's own: what was edited, paid (also when paid from a Bukti Kas line in Finance), cancelled with its order, its formatting changed, and its total following the order's items. Your own changes say "Anda"; money is in Rupiah and dates as dates. Quick edits by one person a moment apart show as one change, and an edit put back as it was within two minutes doesn't show at all. Twenty at a time, with **Show earlier changes** for more. While someone else is editing the same record, a change they save shows up in your open history within about 15 seconds. Changes made before this was added (20 Dec 2026) aren't in it. The server writes each entry together with the change itself (see the backend README); the page only shows them (`src/components/history/History.tsx`).
+- **Edits send only what changed.** Saving an item, an invoice, a delivery line, a client, a supplier or a Kas Bon / Bukti Kas header sends just the fields that were changed in that form or cell (`src/utils/changedFields.ts`), so one person changing an item's quantity and another its price at the same moment keeps both changes. On the invoice sheet, typing a quantity or a price sends only that one figure; the server works out the subtotal from the other one as it is then.
+- **One DP and one Pelunasan per order.** If two people make the DP (or the Pelunasan) for the same order at once, the second is refused ("Order … already has a DP invoice … Open that one instead") and both screens refresh to show the one that was made. A new invoice is always worked out from the order's items as they are when it's saved, not as they were when the form was opened.
+- **Deliveries stop at what was ordered.** A delivery line that would bring an item's delivered total over the order's quantity is refused, with the numbers ("Order … has 50 of KAOS - L, and this would deliver 60 in all"), so two people packing the same order can't send more than was ordered between them.
+- **Invoice formatting.** Two people formatting the same invoice: the one who saves second is told "Someone else changed this invoice's formatting meanwhile. Their version is shown now; make your change again.", and sees the other person's version instead of overwriting it (`src/utils/InvoiceLayoutStore.ts`).
+- **Something renamed or deleted meanwhile.** Saving a change to a record someone else has just deleted or renamed says so ("Someone else renamed or deleted this in the meantime. Refresh the page and try again.") and refreshes the list, instead of a database error. A paid invoice can't be made unpaid while a Bukti Kas line pays it, even if both happen at once.
+- **Lists refresh on their own** every minute while the tab is in front (and when you come back to the tab), so other people's changes show up without a reload. It isn't instant: for that, reload the page. A refresh that finds nothing changed costs almost nothing: the server answers "not modified" with no data, and the browser uses the copy it has (see the backend README's ETag note).
+- **Undo puts back only what you changed.** Undoing an edit restores just the fields that edit touched, so it doesn't wipe out what someone else changed on the same line since. Undo of an Import removes the Kas Bon headers the import created.
+- **Import reuses suppliers** that someone else added while the file was being checked, instead of making a second one with the same name.
+
+The server enforces all of this (see the backend README), so it holds even for two tabs or an old copy of the app.
+
+**How many people at once.** Tested in December 2026 on this Mac, with the live images running on a private copy of the data and 200 test accounts, each with its own session and address:
+
+- 200 people working flat out at once (a page refresh every minute, a click every 15 to 45 seconds and an edit every 20 to 60 seconds each) got no errors, 95% of answers within 0.03 seconds, and the backend used about 5% of one core. With 20 times today's data (about 4,000 orders, 5,600 items, 3,500 invoices) the same 200 people still got 95% of answers within 0.1 seconds.
+- The ceiling is about 100 full page loads a second (some 1,400 requests a second) before answers slow down to seconds, on this Mac with the test running on it too; that's thousands of busy people. Edits top out at about 100 a second, set by the auth service's limit on sign-in checks, which turns more away with "auth service busy".
+- So the number of staff isn't what limits KMA. What does: the Mac has to be on and awake, with Docker and Tailscale running; and every page loads the whole order, item and invoice lists, so they grow with the years (a first page load is 15 KB compressed today, 112 KB at 20 times the data). Loading only recent records was considered and left out: the dashboard's totals, the reminders and Finance's reports work from every record, and would quietly go wrong. Instead, a list that hasn't changed since the browser last had it isn't sent again (the server answers "not modified"), which matters most while someone else is editing the page you have open and it refreshes every 15 seconds; and lists show 100 rows at a time, so a phone never draws thousands.
+- nginx limits each device to 30 requests a second (bursts of 100). A page load is about 14, so a person never comes near it; Tailscale passes each device's own address on, so one device's limit doesn't affect another's.
+
+## Tailscale in its own container (optional, like konveksi)
+
+Today the Mac itself is the tailnet device named `kma`, and the Tailscale app on the Mac serves `https://kma.corvus-grouper.ts.net` with `tailscale serve`, passing it to nginx on `127.0.0.1:8088`. KMA can instead have a small Tailscale container of its own, the same set-up as the konveksi app: it joins the tailnet as its own device, starts and stops with Docker, and reaches nginx over KMA's Docker network, so the address no longer depends on the Tailscale app on the Mac or on `tailscale serve` being set (`tailscale` in `docker-compose.yaml`, `docker/tailscale/serve.json`). It also means the whole of KMA could move to another computer later and keep its address. It's off until `COMPOSE_PROFILES=tailscale` is in `.env`.
+
+Switching over keeps the same address (so installed apps, bookmarks and the auth service's settings carry on), with a minute or two offline in between:
+
+1. In the Tailscale admin console, **Machines → kma (the Mac) → ⋯ → Edit machine name**, and give the Mac another name (e.g. `darren-mac`), so `kma` is free for the container.
+2. On the Mac: `tailscale serve --https=443 off`.
+3. In KMA-Frontend's `.env`: `COMPOSE_PROFILES=tailscale`.
+4. `./docker/tailscale/login.sh` shows a sign-in link and waits: open it and approve the device. (Or put an auth key from **Settings → Keys** in `TS_AUTHKEY` in `.env` first.) It then starts the container.
+5. In the admin console, **Machines → kma → ⋯ → Disable key expiry**, or it has to sign in again in about six months.
+
+To go back: remove `COMPOSE_PROFILES` from `.env`, `docker compose --profile tailscale stop tailscale`, rename the Mac back to `kma` and run `tailscale serve --bg 8088` again. Its sign-in is kept in the Docker volume `kma_tailscale`; deleting that makes it sign in again as a new device (`kma-1`). `KMA_WEB_BIND` stays `127.0.0.1` either way: the container reaches nginx inside Docker, and `127.0.0.1:8088` stays for checks from the Mac. nginx still sees each device's own address, which Tailscale passes on.
 
 ## Install it as an app (phone or computer)
 
@@ -300,6 +342,7 @@ Browsers only install from an `https://` address (or `localhost`), so this doesn
 ## Security
 
 - **This repository is public**, history included. Nothing secret belongs in the frontend anyway (all of it is sent to every browser), and `.gitignore` keeps `.env` files, keys and certificates out regardless; `.dockerignore` keeps `.env`, `node_modules` and `.git` out of image builds.
+- nginx doesn't pass `/auth/internal/` on to the auth service (it answers 404): those endpoints are for the backend only.
 - nginx adds `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` (other sites can't frame KMA) and `Referrer-Policy: same-origin` (KMA addresses, with order numbers in them, aren't sent to other sites) to every response (`security-headers.conf`).
 - The image is built with Node 22 (Node 20 stopped getting security fixes in April 2026), and Vite 6: Vite 5's esbuild let any website read the dev server's responses while `npm run dev` ran. `npm audit` still lists `braces`, which every version is affected by, through Tailwind 3's file watcher at build time; it goes with a move to Tailwind 4.
 

@@ -8,7 +8,11 @@
 // time it's opened). Nothing here is the invoice's data, only how it's shown.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { invoiceSheetApi } from '@/api'
+import { notePresenceEdit } from '@/utils/presence'
+import toast from 'react-hot-toast'
+import { ApiError, invoiceSheetApi, type InvoiceSheetAnswer } from '@/api'
+import i18n from '@/i18n/config'
+import { friendlyError } from '@/utils/friendlyError'
 
 export type InvoiceColumn = 'no' | 'size' | 'qty' | 'hargaNet' | 'jumlah'
 /** Every column, KETERANGAN included, for formatting. */
@@ -182,6 +186,12 @@ export function useInvoiceLayout(invoiceId: string | undefined, alive: ((rowKey:
   const loadedFor = useRef<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<{ id: string; layout: InvoiceLayout } | null>(null)
+  // The saved version this page's changes build on (its updated_at; null
+  // for none saved yet), sent with each save so one person's formatting
+  // doesn't silently replace another's.
+  const base = useRef<string | null | undefined>(undefined)
+  // Saves go one at a time, each with the version the previous one made.
+  const saving = useRef<Promise<void>>(Promise.resolve())
   const aliveRef = useRef(alive)
   aliveRef.current = alive
 
@@ -191,9 +201,29 @@ export function useInvoiceLayout(invoiceId: string | undefined, alive: ((rowKey:
     pending.current = null
     if (!p) return
     const settings = forSaving(p.layout, aliveRef.current)
-    invoiceSheetApi.save(p.id, settings)
-      .then(() => qc.setQueryData(['invoice-sheet', p.id], { invoice_id: p.id, settings: Object.keys(settings).length ? settings : null }))
-      .catch(() => { /* kept on screen; the next change tries again */ })
+    saving.current = saving.current.then(() => invoiceSheetApi.save(p.id, settings, base.current)
+      .then(saved => {
+        base.current = saved.updated_at ?? null
+        qc.setQueryData(['invoice-sheet', p.id], saved)
+        notePresenceEdit()
+      })
+      .catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 409 && e.data && typeof e.data === 'object') {
+          // Someone else saved first: theirs is shown (with the server's
+          // explanation), and changes made here since go with it.
+          const theirs = e.data as Partial<InvoiceSheetAnswer>
+          const answer: InvoiceSheetAnswer = { invoice_id: p.id, settings: theirs.settings ?? null, updated_at: theirs.updated_at ?? null }
+          base.current = answer.updated_at
+          if (timer.current) { clearTimeout(timer.current); timer.current = null }
+          pending.current = null
+          setLayout(answer.settings == null ? EMPTY : normalize(answer.settings))
+          qc.setQueryData(['invoice-sheet', p.id], answer)
+          toast.error(e.message)
+          return
+        }
+        // Kept on screen; the next change tries again.
+        toast.error(i18n.t('invoiceSheet.layoutNotSaved', { reason: friendlyError(e) }))
+      }))
   }, [qc])
 
   // Load once the invoice's saved layout arrives; an invoice with none yet
@@ -201,6 +231,7 @@ export function useInvoiceLayout(invoiceId: string | undefined, alive: ((rowKey:
   useEffect(() => {
     if (!invoiceId || !data || loadedFor.current === invoiceId) return
     loadedFor.current = invoiceId
+    base.current = data.updated_at ?? null
     const saved = data.settings == null ? null : normalize(data.settings)
     const local = legacyLocal(invoiceId)
     if (!saved && local && !isEmpty(local)) {

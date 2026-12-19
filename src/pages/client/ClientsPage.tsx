@@ -7,6 +7,7 @@ import { CrudPage } from '@/components/ui/CrudPage'
 import { Form, FormField, UppercaseField } from '@/components/ui'
 import { clientHooks } from '@/hooks'
 import type { Client, CreateClientRequest } from '@/types'
+import { changedFields } from '@/utils/changedFields'
 
 function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -21,7 +22,8 @@ function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () 
 
   const handleSubmit = () => {
     if (editing) {
-      update.mutate({ id: editing.id, body: form }, { onSuccess: onClose })
+      // Only what changed here, so someone else's edit to another field stands.
+      update.mutate({ id: editing.id, body: changedFields(form, editing) }, { onSuccess: onClose })
     } else {
       create.mutate(form, { onSuccess: onClose })
     }
