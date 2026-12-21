@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Image as ImageIcon, Pencil, X, Check, Tag, Trash2, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, Image as ImageIcon, Pencil, X, Check, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { EditableCell, Form, FormField, UppercaseField, YearInput } from '@/components/ui'
@@ -33,7 +33,7 @@ function ItemPhotoPanel({ item }: { item: ClientItem }) {
   }
 
   return (
-    <div className="card p-3 sm:p-4 flex flex-col items-center gap-2 sm:gap-3">
+    <div className="flex flex-col items-center gap-2 sm:gap-3">
       {item.photo_path && !imgFailed ? (
         <a href={item.photo_path} target="_blank" rel="noopener noreferrer" title={t('catalogue.item.viewFullSize')} className="w-full">
           <img
@@ -106,7 +106,7 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
 
   if (!editing) {
     return (
-      <div className="card p-4 flex-1 min-w-0">
+      <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-navy-900 break-words dark:text-slate-50">{item.item_name}</h2>
@@ -122,7 +122,7 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
   }
 
   return (
-    <Form onSubmit={save} className="card p-4 flex-1 min-w-0 space-y-3">
+    <Form onSubmit={save} className="flex-1 min-w-0 space-y-3">
       <FormField label={t('orders.itemForm.itemName')} required>
         <UppercaseField className="field" value={form.item_name ?? ''}
           onChange={v => setForm(p => ({ ...p, item_name: v }))} />
@@ -170,7 +170,7 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
   const last = rows[0]
 
   return (
-    <Card title={t('catalogue.item.pricesByYear')} icon={Tag} bodyClassName="p-0 pt-2">
+    <Card title={t('catalogue.item.pricesByYear')} bodyClassName="p-0 pt-2">
       {/* overflow-x-auto: the fixed-width columns alone (Year/vs year
          before/From/delete) already add up to more than a phone's width,
          with nothing here to hide below a breakpoint the way the main
@@ -259,7 +259,7 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
   for (const s of lines) byYear.set(new Date(s.date).getFullYear(), (byYear.get(new Date(s.date).getFullYear()) ?? 0) + s.qty)
 
   return (
-    <Card title={t('catalogue.item.orders')} icon={ShoppingBag} bodyClassName="p-0 pt-2"
+    <Card title={t('catalogue.item.orders')} bodyClassName="p-0 pt-2"
       actions={byYear.size > 0 && (
         <span className="text-xs text-slate-500 dark:text-slate-400">
           {[...byYear].sort((a, b) => b[0] - a[0]).map(([y, q]) => `${y}: ${q.toLocaleString('id-ID')} pcs`).join(' · ')}
@@ -275,8 +275,8 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
                 <th className="text-left font-medium pl-4 pr-2 sm:px-5 py-2">{t('catalogue.item.order')}</th>
                 <th className="text-left font-medium px-2 py-2">{t('common.date')}</th>
                 <th className="text-right font-medium px-2 py-2">{t('orders.detail.qty')}</th>
-                <th className="text-right font-medium px-2 py-2">{t('orders.detail.price')}</th>
-                <th className="text-right font-medium pr-4 pl-2 sm:px-5 py-2 whitespace-nowrap">{t('catalogue.catalogue')}</th>
+                <th className="text-right font-medium pl-2 pr-4 sm:pr-2 py-2">{t('orders.detail.price')}</th>
+                <th className="hidden sm:table-cell text-right font-medium pr-4 pl-2 sm:px-5 py-2 whitespace-nowrap">{t('catalogue.catalogue')}</th>
               </tr>
             </thead>
             <tbody>
@@ -288,8 +288,8 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
                     <td className="pl-4 pr-2 sm:px-5 py-1.5 whitespace-nowrap"><Link to={`/orders/${encodeURIComponent(s.orderId)}`} className="text-navy-700 hover:underline font-mono text-xs dark:text-slate-200">{s.orderId}</Link></td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-slate-500 dark:text-slate-400">{formatDateShort(s.date)}</td>
                     <td className="px-2 py-1.5 text-right font-mono">{s.qty.toLocaleString('id-ID')}</td>
-                    <td className={`px-2 py-1.5 whitespace-nowrap text-right font-mono ${off ? 'text-amber-700 dark:text-amber-400' : 'text-navy-900 dark:text-slate-100'}`}>{formatRp(s.price)}</td>
-                    <td className="pr-4 pl-2 sm:px-5 py-1.5 whitespace-nowrap text-right font-mono text-slate-500 dark:text-slate-400">{listed ? formatRp(listed.price) : '—'}</td>
+                    <td className={`pl-2 pr-4 sm:pr-2 py-1.5 whitespace-nowrap text-right font-mono ${off ? 'text-amber-700 dark:text-amber-400' : 'text-navy-900 dark:text-slate-100'}`}>{formatRp(s.price)}</td>
+                    <td className="hidden sm:table-cell pr-4 pl-2 sm:px-5 py-1.5 whitespace-nowrap text-right font-mono text-slate-500 dark:text-slate-400">{listed ? formatRp(listed.price) : '—'}</td>
                   </tr>
                 )
               })}
@@ -348,7 +348,7 @@ export function ClientItemDetailPage() {
           <nav aria-label={t('qOrders.sizes', { name: item.item_name })} className="w-full sm:w-auto sm:ml-auto flex flex-wrap sm:justify-end gap-1">
             {sizes.map(s => (
               <Link key={s.id} to={`/clients/${clientId}/items/${s.id}`} aria-current={s.id === item.id ? 'page' : undefined}
-                className={`tap-square px-2.5 py-1 rounded-lg text-xs border ${s.id === item.id ? 'bg-navy-900 text-white border-navy-900 dark:bg-gold-500 dark:text-navy-950 dark:border-gold-500' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
+                className={`tap-square px-2.5 py-1 rounded-lg text-xs border ${s.id === item.id ? 'bg-navy-900 text-white border-navy-900 dark:bg-white/15 dark:text-slate-50 dark:border-navy-500' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
                 {s.size || t('catalogue.oneSize')}
               </Link>
             ))}
@@ -356,9 +356,10 @@ export function ClientItemDetailPage() {
         )}
       </div>
 
-      {/* Photo beside the details at every width: on a phone a full-width
-          empty photo square took the whole first screen. */}
-      <div className="flex flex-row gap-3 md:gap-4 items-stretch">
+      {/* Photo beside the details at every width (on a phone a full-width
+          empty photo square took the whole first screen), in one card
+          rather than a card each. */}
+      <div className="card p-3 sm:p-4 flex flex-row gap-3 md:gap-5 items-start">
         <div className="w-32 sm:w-44 md:w-64 shrink-0">
           <ItemPhotoPanel item={item} />
         </div>

@@ -213,8 +213,11 @@ export function ColourReader({ supplier, document: doc, onClose }: { supplier: S
         <p className="text-xs text-slate-600 dark:text-slate-300">{t('colourReader.intro')}</p>
 
         {/* Where the colours go, and how they're numbered */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 rounded-xl bg-slate-50 p-3 dark:bg-navy-950">
-          <label className="block lg:col-span-2">
+        {/* From lg, one row: material, codes, first code (narrow) and numbering,
+            each wide enough for its longest choice ("Dinomori dari kode
+            pertama", "Turun per kolom" were cut off in equal quarters). */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1.5fr)_8rem_minmax(0,1.2fr)] items-end rounded-xl bg-slate-50 p-3 dark:bg-navy-950">
+          <label className="block">
             <span className="field-label">{t('colourReader.material')}</span>
             <select className="field" value={String(target)} onChange={e => setTarget(e.target.value === 'new' ? 'new' : Number(e.target.value))}>
               {materials.map(m => <option key={m.id} value={m.id}>{m.brand ? `${m.brand} - ${m.name}` : m.name}</option>)}
@@ -229,7 +232,7 @@ export function ColourReader({ supplier, document: doc, onClose }: { supplier: S
             </select>
           </label>
           {codeSource === 'numbered' ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-end gap-2 lg:contents">
               <label className="block">
                 <span className="field-label">{t('colourReader.firstCode')}</span>
                 <input className="field font-mono" value={start} onChange={e => { setStart(e.target.value); setOverrides({}) }} />
@@ -242,7 +245,7 @@ export function ColourReader({ supplier, document: doc, onClose }: { supplier: S
                 </select>
               </label>
             </div>
-          ) : <p className="self-end pb-2 text-xs text-slate-500 dark:text-slate-400">{t('colourReader.printedHint')}</p>}
+          ) : <p className="self-end pb-2 text-xs text-slate-500 lg:col-span-2 dark:text-slate-400">{t('colourReader.printedHint')}</p>}
           {target === 'new' && (
             <>
               <label className="block lg:col-span-2">
@@ -282,7 +285,7 @@ export function ColourReader({ supplier, document: doc, onClose }: { supplier: S
           return (
             <section key={page.n} className="space-y-2 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:gap-x-5 lg:gap-y-2 lg:items-start">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 lg:col-span-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   {t('colourReader.pageN', { n: page.n, count: onPage.length })}
                 </h3>
                 {removed.length > 0 && (

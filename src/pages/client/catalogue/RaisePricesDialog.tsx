@@ -24,7 +24,7 @@ export function ChangeFields({ change, onChange }: { change: Change & { text: st
         <div className="flex rounded-xl border border-slate-200 overflow-hidden text-sm dark:border-navy-700">
           {(['pct', 'rp'] as const).map(m => (
             <button key={m} type="button" aria-pressed={change.mode === m} onClick={() => onChange({ ...change, mode: m, text: '', amount: 0 })}
-              className={`tap justify-center flex-1 py-2 ${change.mode === m ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-white/5'}`}>
+              className={`tap justify-center flex-1 py-2 ${change.mode === m ? 'bg-navy-900 text-white dark:bg-navy-600' : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-white/5'}`}>
               {m === 'pct' ? t('catalogue.raise.percent') : t('catalogue.raise.rupiah')}
             </button>
           ))}
@@ -106,13 +106,15 @@ export function RaisePricesDialog({ clientId, items, pricesByItem, defaultYear, 
           {skipped > 0 && <> {t('catalogue.raise.skipped', { count: skipped })}</>}
         </p>
 
-        <div className="border border-slate-100 rounded-xl max-h-[45vh] overflow-auto dark:border-navy-800">
+        {/* A Tab stop and a name: on a phone it scrolls with nothing inside to focus. */}
+        <div tabIndex={0} role="region" aria-label={t('catalogue.raise.preview')} className="border border-slate-100 rounded-xl max-h-[45vh] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:border-navy-800 dark:focus-visible:outline-gold-400">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500 dark:bg-navy-950 dark:text-slate-400">
               <tr>
                 <th className="text-left px-3 py-2 font-medium">{t('orders.detail.item')}</th>
                 <th className="text-right px-3 py-2 font-medium">{t('catalogue.raise.now')}</th>
-                <th className="px-1" />
+                {/* The arrow's column: nothing to name (a <th> would be an empty heading). */}
+                <td className="px-1" aria-hidden />
                 <th className="text-right px-3 py-2 font-medium">{year}</th>
                 <th className="text-right px-3 py-2 font-medium">{t('catalogue.change')}</th>
               </tr>
@@ -133,7 +135,7 @@ export function RaisePricesDialog({ clientId, items, pricesByItem, defaultYear, 
                         <span className="block text-[10px] font-normal text-amber-700 dark:text-amber-400">{t('catalogue.raise.replaces', { amount: formatRp(current.price) })}</span>
                       )}
                     </td>
-                    <td className={`px-3 py-1.5 text-right text-xs ${pct == null ? 'text-slate-300 dark:text-navy-700' : pct > 0 ? 'text-green-700 dark:text-green-400' : pct < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                    <td className={`px-3 py-1.5 text-right text-xs ${pct == null ? 'text-slate-300 dark:text-navy-700' : pct > 0 ? 'text-green-700 dark:text-green-400' : pct < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
                       {pct == null ? '' : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`}
                     </td>
                   </tr>

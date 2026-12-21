@@ -71,7 +71,7 @@ function NavItemLink({ item, onNavigate, collapsed }: { item: NavItem; onNavigat
     >
       {({ isActive }) => (
         <>
-          <item.icon className={`w-4 h-4 shrink-0 ${(isActive || extraActive) ? 'text-gold-400' : 'text-navy-400 group-hover:text-navy-200'}`} />
+          <item.icon className={`w-4 h-4 shrink-0 ${(isActive || extraActive) ? 'text-white' : 'text-navy-400 group-hover:text-navy-200'}`} />
           {/* `dock:hidden`, not a plain `hidden` — `collapsed` is a
              docked-only concept, so the mobile drawer (same tree, same prop
              value whenever a desktop toggle happened to leave it `true`)
@@ -113,7 +113,9 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: Sidebar
   // A drawer (not docked: a phone, upright or sideways) rather than the
   // permanent sidebar.
   const isDrawer = useIsMobile()
-  const asideRef = useRef<HTMLElement>(null)
+  // A div, not <aside>: as the phone drawer it's a dialog, a role <aside>
+  // can't take; the <nav> inside is the landmark either way.
+  const asideRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const drawerOpen = isDrawer && open
   // A closed drawer is only slid off screen, so its links were still in the
@@ -145,7 +147,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: Sidebar
         />
       )}
       {drawerOpen && <DrawerKeys panelRef={asideRef} initialFocus={closeRef} onClose={onClose} />}
-      <aside
+      <div
         id="app-sidebar"
         ref={asideRef}
         tabIndex={-1}
@@ -232,7 +234,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: Sidebar
             <p className="text-navy-600 text-[10px] font-mono pt-1">{t('shell.devVersion')}</p>
           </div>
         )}
-      </aside>
+      </div>
     </>
   )
 }

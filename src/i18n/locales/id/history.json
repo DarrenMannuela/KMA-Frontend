@@ -21,7 +21,11 @@
       "invoice": "{{who}} membuat invoice",
       "delivery": "{{who}} membuat pengiriman"
     },
-    "updated": "{{who}} mengubah",
+    "updated": {
+      "order": "{{who}} mengubah pesanan",
+      "invoice": "{{who}} mengubah invoice",
+      "delivery": "{{who}} mengubah pengiriman"
+    },
     "renamed": "{{who}} mengganti nomor dari {{from}} menjadi {{to}}",
     "cancelled": {
       "order": "{{who}} membatalkan pesanan",

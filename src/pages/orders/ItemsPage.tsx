@@ -156,14 +156,18 @@ export function ItemsPage() {
       // By order number too ("015/KMA"), not only the item's name.
       searchKeys={['item_name', 'order_id']}
       columns={[
-        { header: t('items.columns.orderId'),  key: 'order_id', card: 'meta', secondary: true, render: r => <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{r.order_id}</span> },
+        { header: t('items.columns.orderId'),  key: 'order_id', card: 'meta', secondary: true, render: r => <span className="font-mono text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{r.order_id}</span> },
         // A key of its own, distinct from the Order ID column's.
-        { header: t('items.columns.client'),    key: 'client',   secondary: true, sortValue: r => clientNameByOrderId.get(r.order_id), render: r => clientNameByOrderId.get(r.order_id) ?? '—' },
+        { header: t('items.columns.client'),    key: 'client',   secondary: true, wideOnly: 'xl', sortValue: r => clientNameByOrderId.get(r.order_id), render: r => clientNameByOrderId.get(r.order_id) ?? '—' },
         { header: t('items.columns.item'),      key: 'item_name', card: 'title', primary: true, render: r => <span className="font-medium">{r.item_name}</span> },
         { header: t('items.columns.size'),      key: 'size', card: 'meta', cardRender: r => r.size ? <span className="badge-slate">{r.size}</span> : null, render: r => r.size ? <span className="badge-slate">{r.size}</span> : '—' },
-        { header: t('items.columns.qty'),       key: 'amount', card: 'meta', cardRender: r => `× ${r.amount}` },
-        { header: t('items.columns.price'),     key: 'price',     secondary: true, render: r => <span className="currency">{formatRp(r.price)}</span> },
-        { header: t('items.columns.subtotal'),  key: 'sub_total', card: 'amount', render: r => <span className="currency font-semibold">{formatRp(r.sub_total)}</span> },
+        { header: t('items.columns.qty'),       key: 'amount', card: 'meta', align: 'right', cardRender: r => `× ${r.amount}` },
+        { header: t('items.columns.price'),     key: 'price',     secondary: true, align: 'right', wideOnly: 'lg', render: r => <span className="currency">{formatRp(r.price)}</span> },
+        // Upright tablet: the price as "qty × price" under the subtotal, its column left out.
+        { header: t('items.columns.subtotal'),  key: 'sub_total', card: 'amount', align: 'right', render: r => <>
+            <span className="currency font-semibold">{formatRp(r.sub_total)}</span>
+            <span className="tablet-only text-[11px] font-mono tabular-nums whitespace-nowrap text-slate-500 dark:text-slate-400">{r.amount} × {formatRp(r.price)}</span>
+          </> },
       ]}
       formTitle={e => e ? t('items.formTitleEdit') : t('items.formTitleNew')}
       renderForm={(editing, onClose) => <ItemForm editing={editing} onClose={onClose} />}
@@ -174,7 +178,7 @@ export function ItemsPage() {
       rowHref={orderHref}
       rowActions={r => (
         <button
-          className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
+          className="btn-ghost btn-sm !px-2"
           onClick={() => navigate(orderHref(r))}
           title={t('qOrders.openOrder')} aria-label={t('qOrders.openOrder')}
         >

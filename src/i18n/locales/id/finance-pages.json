@@ -20,7 +20,7 @@
     "vsLastYear": "{{arrow}} {{percent}}% dari tahun lalu",
     "spentSub": "{{production}} bahan · {{operation}} operasional",
     "marginSub": "margin {{percent}}%",
-    "cashInMinusOut": "Kas, masuk dikurangi keluar",
+    "cashInMinusOut": "Kas masuk − keluar",
     "cashSub": "{{paidIn}} diterima · {{share}} dari tagihan",
     "owedToYou": "Piutang",
     "overdueAmount": "{{amount}} jatuh tempo",
@@ -112,5 +112,18 @@
     "budgets": {
       "saveFailed": "Sisanya tersimpan, tapi gagal menyimpan: {{items}}"
     }
+  },
+  "printPages": {
+    "reportYear": "Laporan Tahunan — {{period}}",
+    "reportMonth": "Laporan Bulanan — {{period}}",
+    "loadingReport": "Memuat laporan…",
+    "reportData": "data keuangan",
+    "kasBonOne": "Kas Bon {{id}}",
+    "kasBonYear": "Kas Bon {{year}}",
+    "kasBonRange": "Kas Bon",
+    "kasBonAll": "Semua Kas Bon",
+    "kasBonMonth": "Kas Bon {{month}}",
+    "loadingKasBon": "Memuat baris Kas Bon…",
+    "kasBonLines": "baris Kas Bon"
   }
 }

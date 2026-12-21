@@ -117,7 +117,9 @@ function AccountMenu() {
   }
   const choose = (run: () => void) => () => { setOpen(false); run() }
 
-  const initial = user?.email?.[0]?.toUpperCase() ?? 'A'
+  // The name's first letter, as people see each other in History and on a
+  // record (the email's when there's no name).
+  const initial = (user?.name?.trim() || user?.email)?.[0]?.toUpperCase() ?? 'A'
 
   async function handleLogout() {
     setOpen(false)
@@ -139,8 +141,8 @@ function AccountMenu() {
         {/* Named by text inside it rather than an aria-label that the
             visible initial isn't part of (axe: label-content-name-mismatch). */}
         <span className="sr-only">{t('qShell.topbar.accountMenu')}</span>
-        <div aria-hidden className="w-8 h-8 rounded-full bg-navy-900 flex items-center justify-center shrink-0 dark:bg-gold-500">
-          <span className="text-white text-xs font-semibold dark:text-navy-950">{initial}</span>
+        <div aria-hidden className="w-8 h-8 rounded-full bg-navy-900 flex items-center justify-center shrink-0 dark:bg-navy-600">
+          <span className="text-white text-xs font-semibold">{initial}</span>
         </div>
         <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
@@ -152,12 +154,14 @@ function AccountMenu() {
           role="menu"
           aria-label={t('qShell.topbar.accountMenu')}
           onKeyDown={onMenuKey}
-          className="absolute right-0 top-[calc(100%+8px)] w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-100 shadow-card py-1.5 z-40 dark:bg-navy-900 dark:border-navy-800"
+          className="absolute right-0 top-[calc(100%+8px)] w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] py-1.5 z-40 dark:bg-navy-900 dark:border-navy-700"
         >
+          {/* Who's signed in: the name, then the email under it. */}
           {user?.email && (
-            <div className="px-3.5 py-2 border-b border-slate-100 mb-1 dark:border-navy-800" role="presentation">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-navy-900 min-w-0 dark:text-slate-100">
-                <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden />
+            <div className="px-3.5 pt-1.5 pb-2.5 border-b border-slate-100 mb-1 min-w-0 dark:border-navy-800" role="presentation">
+              {user.name?.trim() && <p className="text-sm font-semibold text-navy-900 truncate dark:text-slate-50">{user.name}</p>}
+              <p className={`flex items-center gap-1.5 min-w-0 ${user.name?.trim() ? 'text-xs text-slate-500 dark:text-slate-400' : 'text-xs font-medium text-navy-900 dark:text-slate-100'}`}>
+                {!user.name?.trim() && <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden />}
                 <span className="truncate">{user.email}</span>
               </p>
             </div>
@@ -264,7 +268,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
           {/* Only while something's wrong (offline, or still connecting): a
               working server isn't news. Below sm only the dot shows. */}
           {isUp !== true && <div role="status" className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
-            isUp === false ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400'    :
+            isUp === false ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400'    :
             'bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400'
           }`}>
             <span className={`w-1.5 h-1.5 rounded-full ${

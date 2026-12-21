@@ -38,7 +38,16 @@
       "editContact": "Edit Contact",
       "removeConfirm": "Remove contact \"{{name}}\"?"
     },
-    "printPriceListEmpty": "Nothing to print yet: add items under Catalogue & Pricing first"
+    "printPriceListEmpty": "Nothing to print yet: add items under Catalogue & Pricing first",
+    "ordersTab": "Orders ({{count}})",
+    "orders": {
+      "errorWhat": "this client's orders",
+      "none": "No orders linked to this client yet",
+      "noneHint": "An order is linked when this client is picked on its form.",
+      "summary_one": "{{count}} order · worth {{total}}",
+      "summary_other": "{{count}} orders · worth {{total}}",
+      "owed": "{{amount}} unpaid"
+    }
   },
   "catalogue": {
     "catalogue": "Catalogue",
@@ -211,6 +220,7 @@
       "now": "Now",
       "noPrice": "no price",
       "replaces": "replaces {{amount}}",
+      "preview": "New prices, item by item",
       "save_one": "Save {{count}} price for {{year}}",
       "save_other": "Save {{count}} prices for {{year}}"
     }
@@ -331,5 +341,14 @@
     "cancelled": "cancelled {{date}}, stopped here",
     "invoiceCancelled": "cancelled",
     "partial": "partly sent · {{shipped}}/{{ordered}}"
+  },
+  "priceListPrint": {
+    "title": "Price List {{year}} — {{client}}",
+    "print": "Print",
+    "itemsOnList": "Items on this list",
+    "checkAll": "Check all",
+    "uncheckAll": "Uncheck all",
+    "noPriced": "No priced items yet for this client.",
+    "noneChecked": "No items checked above — pick at least one to print."
   }
 }

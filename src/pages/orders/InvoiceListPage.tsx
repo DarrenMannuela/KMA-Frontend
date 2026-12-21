@@ -10,6 +10,7 @@ import { invoiceHooks, buktiKasHooks } from '@/hooks'
 import { MarkPaidDialog } from '@/components/orders/MarkPaid'
 import { useMarkPaid } from '@/hooks/useMarkPaid'
 import { useDateLocale } from '@/i18n/dateLocale'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import type { Invoice } from '@/types'
 import { isPastDue } from '@/utils/orderStatus'
 import { PresenceDots } from '@/components/presence/Presence'
@@ -30,6 +31,7 @@ export function InvoiceListPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
+  const isMobile = useIsMobile()
 
   // Defaults to Unpaid (the receivables). Kept in sessionStorage so it survives
   // opening an invoice and coming back.
@@ -46,6 +48,12 @@ export function InvoiceListPage() {
   }
   const filteredData = data?.filter(inv => statusFilter === 'all' || inv.status === statusFilter)
 
+  const typeBadge = (r: Invoice) => (
+    <span className={`badge ${TYPE_BADGE[r.type] ?? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+      {isFull(r) ? t('invoiceList.fullInvoice') : r.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
+    </span>
+  )
+
   const statusLabel = (r: Invoice) =>
     r.status === 'cancelled' ? t('dashboardKpi.paymentStatus.cancelled') : r.status === 'paid' ? t('common.paid') : isPastDue(r) ? t('dashboardKpi.paymentStatus.overdue') : t('common.unpaid')
 
@@ -61,6 +69,26 @@ export function InvoiceListPage() {
     if (row.status === 'paid') { markPaid.unpaid(row); return }
     setPayFor(row)
   }
+
+  // The status badge, a button to mark paid / unpaid. A cancelled one isn't
+  // marked paid from here: reactivate its order.
+  const statusCell = (r: Invoice) => r.status === 'paid' && paidByBuktiKas(r.id) ? (
+      <span className={`badge ${statusBadge(r)} min-w-16 justify-center`} title={t('invoiceList.paidByBuktiKas', { id: paidByBuktiKas(r.id) })}>{statusLabel(r)}</span>
+    ) : r.status === 'cancelled' ? (
+      <span className={`badge ${statusBadge(r)} min-w-16 justify-center`} title={t('invoiceList.cancelledTitle')}>{statusLabel(r)}</span>
+    ) : (
+      <button
+        type="button"
+        className={`badge ${statusBadge(r)} cursor-pointer hover:opacity-75 transition-opacity min-w-16 justify-center tap`}
+        onClick={() => toggleStatus(r)}
+        disabled={markPaid.isPending}
+        title={r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}
+        // The badge is also the button: its name says what a click does.
+        aria-label={`${statusLabel(r)} · ${r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}`}
+      >
+        {statusLabel(r)}
+      </button>
+    )
 
   return (
     <>
@@ -80,7 +108,7 @@ export function InvoiceListPage() {
               type="button"
               aria-pressed={statusFilter === f}
               onClick={() => setStatusFilter(f)}
-              className={`tap justify-center min-w-[2.75rem] px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${
+              className={`tap flex-1 sm:flex-none justify-center min-w-[2.75rem] px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${
                 statusFilter === f ? 'bg-white shadow-sm text-navy-900 dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 hover:text-navy-700 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
@@ -91,21 +119,27 @@ export function InvoiceListPage() {
       }
       columns={[
         { header: t('common.invoiceNo'), key: 'id', card: 'meta',
-          render: r => <span className="whitespace-nowrap"><span className="id-chip font-mono">{r.id}</span><PresenceDots kind="invoice" id={r.id} /></span> },
-        { header: t('common.orderId'), key: 'order_id',          secondary: true,
-          render: r => <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{r.order_id}</span> },
+          cardRender: r => <span className="whitespace-nowrap"><span className="id-chip font-mono">{r.id}</span><PresenceDots kind="invoice" id={r.id} /></span>,
+          // Its kind (DP, Pelunasan, full) under the number, as on the
+          // dashboard: a column of its own left the client's name a
+          // narrow strip, three or four lines tall. (A phone's ⋯ details
+          // list the kind on a line of its own.)
+          render: r => (
+            <div className="space-y-1">
+              <span className="whitespace-nowrap"><span className="id-chip font-mono">{r.id}</span><PresenceDots kind="invoice" id={r.id} /></span>
+              {!isMobile && <div>{typeBadge(r)}</div>}
+            </div>
+          ) },
+        { header: t('common.orderId'), key: 'order_id',          secondary: true, wideOnly: true,
+          render: r => <span className="font-mono text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{r.order_id}</span> },
         { header: t('common.client'), key: 'kepada_yth', card: 'title',
-          render: r => <span className="font-medium">{r.kepada_yth}</span> },
-        { header: t('common.type'), key: 'type',              secondary: true,
-          render: r => {
-            const isFullInvoice = isFull(r)
-            return (
-              <span className={`badge ${TYPE_BADGE[r.type] ?? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
-                {isFullInvoice ? t('invoiceList.fullInvoice') : r.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
-              </span>
-            )
-          }},
-        { header: t('dashboard.amountDue'), key: 'total', card: 'amount',
+          // Upright tablet: the date under the client, its column left out.
+          render: r => <>
+            <span className="font-medium">{r.kepada_yth}</span>
+            {r.tanggal && <span className="tablet-only text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{format(new Date(r.tanggal), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+          </> },
+        { header: t('common.type'), key: 'type', secondary: true, mobileOnly: true, render: typeBadge },
+        { header: t('dashboard.amountDue'), key: 'total', card: 'amount', align: 'right',
           // Sorts by what the column shows: what's due, not the order total.
           sortValue: r => invoiceAmount(r, data),
           // A phone card shows what's due alone: "of total …" beside it took
@@ -122,32 +156,17 @@ export function InvoiceListPage() {
                 {/* The total only when it differs from what's due (a DP or
                     Pelunasan is part of it); a full invoice's would repeat it. */}
                 {due !== r.total && <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('invoiceList.ofTotal', { amount: formatRp(r.total) })}</div>}
+                {/* Upright tablet: the status under the amount, its column left out. */}
+                <div className="tablet-only mt-1">{statusCell(r)}</div>
               </div>
             )
           }},
-        { header: t('common.date'), key: 'tanggal', card: 'meta',
+        { header: t('common.date'), key: 'tanggal', card: 'meta', wideOnly: 'lg',
           render: r => r.tanggal ? <span className="whitespace-nowrap">{format(new Date(r.tanggal), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
-        { header: t('common.status'), key: 'status', card: 'badge',
+        { header: t('common.status'), key: 'status', card: 'badge', wideOnly: 'lg',
           // The card shows a plain badge; marking paid is in its ⋯ details.
           cardRender: r => <span className={`badge ${statusBadge(r)}`}>{statusLabel(r)}</span>,
-          // A cancelled one isn't marked paid from here: reactivate its order.
-          render: r => r.status === 'paid' && paidByBuktiKas(r.id) ? (
-            <span className={`badge ${statusBadge(r)} min-w-16 justify-center`} title={t('invoiceList.paidByBuktiKas', { id: paidByBuktiKas(r.id) })}>{statusLabel(r)}</span>
-          ) : r.status === 'cancelled' ? (
-            <span className={`badge ${statusBadge(r)} min-w-16 justify-center`} title={t('invoiceList.cancelledTitle')}>{statusLabel(r)}</span>
-          ) : (
-            <button
-              type="button"
-              className={`badge ${statusBadge(r)} cursor-pointer hover:opacity-75 transition-opacity min-w-16 justify-center tap`}
-              onClick={() => toggleStatus(r)}
-              disabled={markPaid.isPending}
-              title={r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}
-              // The badge is also the button: its name says what a click does.
-              aria-label={`${statusLabel(r)} · ${r.status === 'paid' ? t('invoiceList.markUnpaid') : t('invoiceList.markPaid')}`}
-            >
-              {statusLabel(r)}
-            </button>
-          )},
+          render: statusCell },
       ]}
       formTitle={() => ''}
       renderForm={() => null}
@@ -164,14 +183,14 @@ export function InvoiceListPage() {
       rowActions={row => (
         <>
           <button
-            className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
+            className="btn-ghost btn-sm !px-2"
             onClick={() => navigate(`/invoice/${encodeURIComponent(row.id)}`)}
             title={t('invoiceList.viewInvoice')} aria-label={t('invoiceList.viewInvoice')}
           >
             <Eye className="w-3.5 h-3.5" />
           </button>
           <button
-            className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
+            className="btn-ghost btn-sm !px-2"
             onClick={() => navigate(`/invoice/${encodeURIComponent(row.id)}/kwitansi`)}
             title={t('invoiceList.printKwitansi')} aria-label={t('invoiceList.printKwitansi')}
           >

@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { AlertCircle, BarChart3, CheckCircle2, ChevronRight, Download, Hourglass, MessageCircle, PiggyBank, Printer, Receipt, Repeat, Scale, TrendingUp, Unlink, Wallet } from 'lucide-react'
+import { format, parseISO } from 'date-fns'
 import { formatRp } from '@/utils/money'
+import { useDateLocale } from '@/i18n/dateLocale'
 import { PageHeader, Card, LoadingState, ErrorState } from '@/components/ui/Page'
 import { ScrollX } from '@/components/ui/ScrollX'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -21,7 +23,7 @@ import { PeriodPicker } from '@/components/finance/PeriodPicker'
 import { periodLabel, periodSlug, currentPeriod } from '@/components/finance/period'
 import { periodParam, sheetParams } from '@/components/finance/ledgerParams'
 import {
-  monthly, totals, cashFlow, receivables, orderStats, clientStats, dueOn, AGING, budgetUsage, monthKey,
+  monthly, totals, cashFlow, receivables, orderStats, clientStats, dueOn, AGING, budgetUsage, budgetLabel, monthKey,
 } from '@/components/finance/financeStats'
 import { TrendChart, CashFlowChart, Legend, RankBars, SplitBar } from '@/components/finance/FinanceCharts'
 import { trendLegend, cashLegend, shortRp } from '@/components/finance/chartParts'
@@ -50,12 +52,13 @@ function Kpi({ label, value, sub, icon: Icon, tone = 'default', className = '' }
 function Attention({ icon: Icon, tone, children, action, onAction }: {
   icon: React.ElementType; tone: 'bad' | 'warn' | 'info'; children: React.ReactNode; action: string; onAction: () => void
 }) {
-  const color = tone === 'bad' ? 'text-red-600 bg-red-50 dark:bg-red-500/10 dark:text-red-400' : tone === 'warn' ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400' : 'text-navy-600 bg-navy-50 dark:bg-white/10 dark:text-slate-300'
+  const color = tone === 'bad' ? 'text-red-600 dark:text-red-400' : tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : 'text-navy-500 dark:text-navy-300'
   return (
     // The button wraps under the text when both don't fit: beside it on a
     // phone, it squeezed the sentence into a column six lines tall.
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-      <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${color}`}><Icon size={16} /></span>
+      {/* The icon alone, in the row's colour: a tinted square round it was a box in the card's box. */}
+      <Icon size={16} aria-hidden className={`shrink-0 ${color}`} />
       <span className="flex-1 min-w-[min(14rem,100%)] text-sm text-slate-700 dark:text-slate-300">{children}</span>
       <button className="btn-ghost btn-sm shrink-0 ml-auto" onClick={onAction}>{action} <ChevronRight size={14} /></button>
     </li>
@@ -115,6 +118,10 @@ export function FinancePage() {
   // Phones get the three tables below as rows that fit the screen: as
   // tables, everything past the name (the amounts) was off to the right.
   const isMobile = useIsMobile()
+  const dateLocale = useDateLocale()
+  // "06 Mei 2026", as every other list shows a date (the export keeps the
+  // sortable 2026-05-06).
+  const dueLabel = (inv: Invoice) => { const d = dueOn(inv); return d ? format(parseISO(d), 'dd MMM yyyy', { locale: dateLocale }) : '—' }
   const ROW_PREVIEW = 5
 
   const ordersQ = orderHooks.useList()
@@ -275,7 +282,7 @@ export function FinancePage() {
             )}
             {tight.map(u => (
               <Attention key={u.budget.id} icon={Scale} tone={u.share > 1 ? 'bad' : 'warn'} action={t('financeOverview.budgets')} onAction={() => navigate('/finance/budgets')}>
-                <Trans i18nKey="financeOverview.budgetTight" values={{ label: u.label, percent: Math.round(u.share * 100), spent: formatRp(u.spent), budget: formatRp(u.budget.amount) }} components={{ b: <b /> }} />
+                <Trans i18nKey="financeOverview.budgetTight" values={{ label: budgetLabel(u.budget, t), percent: Math.round(u.share * 100), spent: formatRp(u.spent), budget: formatRp(u.budget.amount) }} components={{ b: <b /> }} />
               </Attention>
             ))}
             {recurringDue.length > 0 && (
@@ -387,7 +394,7 @@ export function FinancePage() {
                     <td className="font-medium">{r.client}</td>
                     <td><span className="font-mono text-xs">{r.invoice.id}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{r.invoice.type === 'dp' ? 'DP' : 'pelunasan'}</span></td>
                     <td className="font-mono text-xs">{r.invoice.order_id}</td>
-                    <td className="text-xs">{dueOn(r.invoice)}</td>
+                    <td className="text-xs">{dueLabel(r.invoice)}</td>
                     <td className={`!text-right text-xs ${lateClass(r.daysLate)}`}>{r.daysLate > 0 ? t('financeOverview.daysLate', { days: r.daysLate }) : t('financeOverview.notDue')}</td>
                     <td className="!text-right font-mono tabular-nums">{formatRp(r.amount)}</td>
                     <td className="!text-right">
@@ -470,7 +477,7 @@ export function FinancePage() {
             </>
           )}
         </Card>
-        <Card title={t('financeOverview.ordersProfit')} icon={PiggyBank} bodyClassName="p-5">
+        <Card title={t('financeOverview.ordersProfit')} bodyClassName="p-5">
           {!periodStats.length ? <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('financeOverview.noOrdersInPeriod')}</p> : (
             <>
               {isMobile ? (

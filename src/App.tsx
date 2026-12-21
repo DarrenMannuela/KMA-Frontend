@@ -1,4 +1,4 @@
-import { Suspense, lazy, useLayoutEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -10,10 +10,12 @@ import { AdminRoute } from '@/components/auth/AdminRoute'
 import { MustChangePasswordRoute } from '@/components/auth/MustChangePasswordRoute'
 import { RedirectDirectAccess } from '@/components/auth/RedirectDirectAccess'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import i18n from '@/i18n/config'
 import { FinanceSection } from '@/components/finance/FinanceSection'
 import { OrdersSection } from '@/components/orders/OrdersSection'
 import { KeyboardShortcuts } from '@/components/shortcuts/KeyboardShortcuts'
 import { PresenceLoop } from '@/components/presence/Presence'
+import { LiveUpdates } from '@/components/live/LiveUpdates'
 
 // Each page is its own chunk, loaded the first time its route is visited.
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then(m => ({ default: m.DashboardPage })))
@@ -45,11 +47,13 @@ const UsersPage = lazy(() => import('@/pages/users/UsersPage').then(m => ({ defa
 
 // Full-page variant for the top-level Routes (login, print pages, the
 // AppShell route itself) — nothing else is on screen yet at that point,
-// same visual language as ProtectedRoute's own loading state.
+// same visual language as ProtectedRoute's own loading state. A status with
+// "Memuat…" for screen readers, which heard nothing while it spun.
 function FullPageSpinner() {
   return (
-    <div className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-navy-950">
-      <div className="w-8 h-8 rounded-full border-2 border-navy-200 dark:border-navy-800 border-t-navy-900 dark:border-t-gold-400 animate-spin" />
+    <div role="status" className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-navy-950">
+      <div aria-hidden className="w-8 h-8 rounded-full border-2 border-navy-200 dark:border-navy-800 border-t-navy-900 dark:border-t-slate-200 animate-spin" />
+      <span className="sr-only">{i18n.t('common.loading')}</span>
     </div>
   )
 }
@@ -59,11 +63,15 @@ function FullPageSpinner() {
 // screen blanking out on every in-app navigation.
 function ContentSpinner() {
   return (
-    <div className="flex items-center justify-center py-24">
-      <div className="w-8 h-8 rounded-full border-2 border-navy-200 dark:border-navy-800 border-t-navy-900 dark:border-t-gold-400 animate-spin" />
+    <div role="status" className="flex items-center justify-center py-24">
+      <div aria-hidden className="w-8 h-8 rounded-full border-2 border-navy-200 dark:border-navy-800 border-t-navy-900 dark:border-t-slate-200 animate-spin" />
+      <span className="sr-only">{i18n.t('common.loading')}</span>
     </div>
   )
 }
+
+// Below this width the docked sidebar starts as an icon rail.
+const NARROW_SIDEBAR = '(max-width: 1359px)'
 
 // Print pages and login render outside the sidebar/topbar shell.
 function AppShell() {
@@ -72,9 +80,32 @@ function AppShell() {
   // dock:translate-x-0, which keeps it permanently visible once docked
   // (tailwind config's `dock` screen) regardless of this.
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem('kma.sidebar.collapsed') === '1' } catch { return false }
+  // Icon rail or full sidebar: the person's own choice once they've made
+  // one (Ciutkan / expand), otherwise by the window's width. Below 1360px
+  // the full 240px sidebar left a laptop's or tablet's tables scrolling
+  // sideways and a tablet's Finance tabs cut off.
+  const [sidebarChoice, setSidebarChoice] = useState<boolean | null>(() => {
+    try {
+      const v = localStorage.getItem('kma.sidebar.rail')
+      if (v === '1' || v === '0') return v === '1'
+      // The old key was written on every visit, so only its '1' (collapsed
+      // on purpose) was ever a choice.
+      return localStorage.getItem('kma.sidebar.collapsed') === '1' ? true : null
+    } catch { return null }
   })
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_SIDEBAR).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW_SIDEBAR)
+    const onChange = () => setNarrow(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  const sidebarCollapsed = sidebarChoice ?? narrow
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed
+    setSidebarChoice(next)
+    try { localStorage.setItem('kma.sidebar.rail', next ? '1' : '0') } catch { /* private mode */ }
+  }
   // A CSS var, not just this component's own margin below, because a couple
   // of pages (Ledger's and the catalogue's bulk-action bars) are fixed-
   // position and need to clear the docked sidebar's actual width too, with
@@ -83,11 +114,10 @@ function AppShell() {
   // render against whatever `--sidebar-w` last was (or nothing at all).
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--sidebar-w', sidebarCollapsed ? '72px' : '240px')
-    try { localStorage.setItem('kma.sidebar.collapsed', sidebarCollapsed ? '1' : '0') } catch { /* private mode */ }
   }, [sidebarCollapsed])
   return (
     <div className="flex min-h-screen">
-      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed(c => !c)} />
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
       {/* min-w-0 lets this flex item shrink below its content's width, so wide
          tables scroll inside their own containers instead of the whole page. */}
       <div className={`flex-1 flex flex-col min-h-screen min-w-0 transition-[margin] duration-200 ${sidebarCollapsed ? 'dock:ml-[72px]' : 'dock:ml-[240px]'}`}>
@@ -177,6 +207,9 @@ export default function App() {
             hears where everyone else is (utils/presence). */}
         <PresenceLoop />
 
+        {/* Others' saves on screen within a second (utils/liveUpdates). */}
+        <LiveUpdates />
+
         <Toaster
           containerClassName="kma-toaster"
           position="bottom-right"
@@ -189,7 +222,7 @@ export default function App() {
               borderRadius: '10px',
               border: '1px solid #1e2748',
             },
-            success: { iconTheme: { primary: '#fbbf24', secondary: '#131a32' } },
+            success: { iconTheme: { primary: '#4ade80', secondary: '#131a32' } },
             error:   { iconTheme: { primary: '#ef4444', secondary: '#131a32' } },
           }}
         />

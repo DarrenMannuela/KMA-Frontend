@@ -11,7 +11,7 @@ import { PresenceNotice } from '@/components/presence/Presence'
 import { HistoryList } from '@/components/history/History'
 import { parseDate } from '@/utils/tableText'
 import type { Item } from '@/types'
-import { Receipt, Plus, PackageSearch, X, Rows3, Paintbrush, FileSpreadsheet, PanelLeftOpen, PanelLeftClose, ListTree, History } from 'lucide-react'
+import { Receipt, Plus, PackageSearch, X, Rows3, Paintbrush, FileSpreadsheet, PanelLeftOpen, PanelLeftClose, ListTree, History, Check, FoldVertical, Eraser, RotateCcw, FileText } from 'lucide-react'
 import { format } from 'date-fns'
 import { invoicesApi, ordersApi, itemsApi } from '@/api'
 import { FormField, ConfirmDialog } from '@/components/ui'
@@ -293,15 +293,16 @@ function parsePastedItems(text: string): { item_name: string; size: string; amou
 // ─── Page-flag badge ───────────────────────────────────────────────────────
 // A screen-only "PAGE X OF Y" pill on the seam between pages in the preview,
 // from the predicted page count. Printing gets the real count from @page.
-// `edge`: 'top' pokes out above its box (page 1), 'bottom' below it (inside a
-// PageBreakGap).
-function PageFlag({ page, total, edge = 'top' }: { page: number; total: number; edge?: 'top' | 'bottom' }) {
+// `edge`: 'inside' sits in the sheet's blank top margin (page 1: above the
+// sheet, the preview's scaled box cut it in half), 'bottom' pokes out below
+// its box (inside a PageBreakGap).
+function PageFlag({ page, total, edge }: { page: number; total: number; edge: 'inside' | 'bottom' }) {
   return (
     <div
       className="print:hidden"
       style={{
         position: 'absolute',
-        [edge]: '-13px',
+        ...(edge === 'inside' ? { top: '10px' } : { bottom: '-13px' }),
         left: '50%',
         transform: 'translateX(-50%)',
         background: '#1e293b',
@@ -1464,13 +1465,172 @@ export function InvoicePrintPage({ invoiceList }: {
     window.print()
   }
 
+  // ── The toolbar's tools ──
+  // The Add Row form: in a dialog on a phone, in a panel under the bar on a
+  // computer.
+  const addRowForm = (
+    <div className="space-y-5">
+      {catalogue.length > 0 && (
+        <FormField label={t('invoicePage.pickFromCatalogue')}>
+          <div className="relative">
+            <PackageSearch size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <select className="field pl-8" value={catalogueItemId} onChange={e => handlePickCatalogueItem(e.target.value)}>
+              <option value="">{t('invoicePage.typeManually')}</option>
+              {catalogue.map(c => (
+                <option key={c.id} value={c.id}>{c.item_name}{c.size ? ` (${c.size})` : ''}</option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('invoicePage.catalogueHint')}</p>
+        </FormField>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <FormField label={t('invoicePage.itemName')} required>
+          <input
+            ref={newItemName.ref}
+            value={newItemName.value}
+            onChange={newItemName.onChange}
+            placeholder={t('invoicePage.itemNamePlaceholder')}
+            className="field"
+          />
+        </FormField>
+        <FormField label={t('invoicePage.size')}>
+          <input
+            ref={newItemSize.ref}
+            value={newItemSize.value}
+            onChange={newItemSize.onChange}
+            placeholder={t('invoicePage.sizePlaceholder')}
+            className="field"
+          />
+        </FormField>
+        <FormField label={t('invoicePage.qty')} required>
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={newItemAmount || ''}
+            onChange={e => {
+              const digits = e.target.value.replace(/\D/g, '')
+              setNewItemAmount(digits === '' ? 0 : Math.trunc(Number(digits)))
+            }}
+            className="field"
+          />
+        </FormField>
+        <FormField label={t('invoicePage.unitPrice')} required>
+          <input
+            className="field font-mono"
+            type="text"
+            inputMode="numeric"
+            ref={newItemPriceField.ref}
+            value={newItemPriceField.display}
+            onChange={newItemPriceField.onChange}
+          />
+        </FormField>
+      </div>
+      <div className="bg-slate-50 rounded-lg px-5 py-4 flex justify-between items-center dark:bg-white/5">
+        <span className="text-base text-slate-500 dark:text-slate-400">{t('invoicePage.subtotal')}</span>
+        <span className="font-mono font-semibold text-lg dark:text-slate-50">{formatRp(newItemAmount * newItemPrice)}</span>
+      </div>
+      <button
+        type="button"
+        onClick={handleAddItem}
+        disabled={createItem.isPending || !newItemName.value.trim()}
+        className="btn-primary w-full flex items-center justify-center gap-1.5 !py-3 !text-base"
+      >
+        <Plus size={14} /> {createItem.isPending ? t('invoicePage.adding') : t('invoicePage.addRow')}
+      </button>
+    </div>
+  )
+  const kwitansiButton = (
+    <button
+      onClick={() => navigate(`/invoice/${encodeURIComponent(invoice.id)}/kwitansi`)}
+      className="btn-secondary flex items-center gap-2"
+    >
+      <Receipt size={14} /> Kwitansi
+    </button>
+  )
+  // Computer: Kwitansi stays on the bar, the rest is under Alat, so the bar
+  // is one row and the invoice number stays readable (with all of them on
+  // it, it took two rows at 1440px and squeezed the number to "012/").
+  const desktopMenu = (
+    <>
+      {/* Fit to 1 page (on by default): scales the whole invoice down just
+         enough to fit one page, never below 70%. See fitOnePage. */}
+      <button type="button" className="menu-item" aria-pressed={fitOnePage} onClick={() => setFitOnePage(f => !f)}
+        title={fitOnePage ? t('invoiceSheet.fitOffTitle') : t('invoiceSheet.fitOnTitle')}>
+        <Rows3 size={15} aria-hidden />
+        <span className="flex-1">{t('invoiceSheet.fit')}{fitActive && fitZoom < 1 && <span className="text-slate-500 dark:text-slate-400"> · {Math.round(fitZoom * 100)}%</span>}</span>
+        {fitOnePage && <Check size={15} aria-hidden className="text-navy-600 dark:text-navy-300" />}
+      </button>
+      {fitOnePage && manualBreaks.size > 0 && <p className="px-3 pb-1.5 text-xs text-slate-500 dark:text-slate-400">{t('invoiceSheet.fitOffBreaks')}</p>}
+      {fitOnePage && manualBreaks.size === 0 && tooLongForOnePage && <p className="px-3 pb-1.5 text-xs text-amber-700 dark:text-amber-400">{t('invoiceSheet.tooLong')}</p>}
+      {foldable.length > 0 && (
+        // "Fold all" until every item with several sizes is folded.
+        <button type="button" className="menu-item" onClick={() => setFolded(foldable.every(isFolded) ? [] : foldable)}>
+          <FoldVertical size={15} aria-hidden /> {foldable.every(isFolded) ? t('invoiceSheet.unfoldAll') : t('invoiceSheet.foldAll')}
+        </button>
+      )}
+      <button type="button" className="menu-item" data-close-tools onClick={() => setShowAddItemPanel(true)} title={t('invoicePage.addRowTitle')}>
+        <Plus size={15} aria-hidden /> {t('invoicePage.addRow')}
+      </button>
+      {/* Who changed what on this invoice, in a dialog (never printed). */}
+      <button type="button" className="menu-item" data-close-tools onClick={() => setHistoryOpen(true)}>
+        <History size={15} aria-hidden /> {t('history.button')}
+      </button>
+      {/* The print view as an Excel file. */}
+      <button type="button" className="menu-item" data-close-tools onClick={downloadExcel} disabled={excelBusy} title={t('invoiceExcel.title')}>
+        <FileSpreadsheet size={15} aria-hidden /> {excelBusy ? t('invoiceExcel.making') : t('invoiceExcel.button')}
+      </button>
+      {/* Paper format, saved per invoice (PaperFormatStore); sets both the
+         printed @page size and the preview. */}
+      <label className="menu-item hover:!bg-transparent">
+        <FileText size={15} aria-hidden />
+        <span className="flex-1">{t('invoicePage.paperFormat')}</span>
+        <select value={paperFormat} onChange={e => setPaperFormat(e.target.value as PaperFormat)} className="field text-sm !w-auto !py-1">
+          {(Object.keys(PAPER_FORMATS) as PaperFormat[]).map(key => (
+            <option key={key} value={key}>{PAPER_FORMATS[key].label}</option>
+          ))}
+        </select>
+      </label>
+      {(Object.keys(layout.widths).length > 0 || hasFormatting) && <div className="my-1 border-t border-slate-100 dark:border-navy-800" />}
+      {Object.keys(layout.widths).length > 0 && (
+        <button type="button" className="menu-item" data-close-tools onClick={resetWidths}>
+          <RotateCcw size={15} aria-hidden /> {t('invoiceSheet.resetWidths')}
+        </button>
+      )}
+      {hasFormatting && (
+        <button type="button" className="menu-item" data-close-tools onClick={() => { clearAllFormatting(); setSelectedCell(null) }}>
+          <Eraser size={15} aria-hidden /> {t('invoiceFormat.clearAll')}
+        </button>
+      )}
+    </>
+  )
+  // Phone: everything in the Tools sheet, the same rows as the Alat menu.
+  const phoneTools = (
+    <>
+      {invoiceList && (
+        <button type="button" className="menu-item" data-close-tools onClick={invoiceList.onToggle}>
+          <ListTree size={16} aria-hidden /> {t('invoiceSwitcher.other')}
+        </button>
+      )}
+      <button type="button" className="menu-item" data-close-tools onClick={() => { setFormatMode(true); setSelectedCell(null) }}>
+        <Paintbrush size={16} aria-hidden /> {t('invoiceFormat.formatCells')}
+      </button>
+      <button type="button" className="menu-item" data-close-tools onClick={() => navigate(`/invoice/${encodeURIComponent(invoice.id)}/kwitansi`)}>
+        <Receipt size={16} aria-hidden /> Kwitansi
+      </button>
+      <div className="my-1 border-t border-slate-100 dark:border-navy-800" />
+      {desktopMenu}
+    </>
+  )
+
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="print-shell">
       {/* Toolbar (screen only); wraps on narrow screens. */}
       <PrintToolbar
         onBack={() => navigate('/invoice')}
         onPrint={handlePrint}
-        notice={<PresenceNotice kind="invoice" id={invoice.id} className="bg-white border-b border-slate-200 px-3 py-1.5 sm:px-6 sm:py-2" />}
+        notice={<PresenceNotice kind="invoice" id={invoice.id} className="bg-white border-b border-slate-200 px-3 py-1.5 sm:px-6 sm:py-2 dark:bg-navy-900 dark:border-navy-700" />}
         layout={{ state: printLayout, open: layoutOpen, onToggle: () => setLayoutOpen(o => !o) }}
         title={<>
           {invoice.id}
@@ -1484,283 +1644,17 @@ export function InvoicePrintPage({ invoiceList }: {
         </>}
         leading={invoiceList && (
           <button type="button" onClick={invoiceList.onToggle} aria-pressed={invoiceList.open}
-            className={`btn-secondary flex items-center gap-1.5 text-sm ${invoiceList.open ? '!bg-navy-50 !border-navy-200 text-navy-900' : ''}`}
+            className={`btn-secondary flex items-center gap-1.5 text-sm ${invoiceList.open ? '!bg-navy-50 !border-navy-200 text-navy-900 dark:!bg-white/10 dark:!border-navy-500 dark:text-slate-50' : ''}`}
             title={t(invoiceList.open ? 'invoiceSwitcher.hide' : 'invoiceSwitcher.show')}>
             {invoiceList.open ? <PanelLeftClose size={14} aria-hidden /> : <PanelLeftOpen size={14} aria-hidden />} {t('invoiceSwitcher.title')}
           </button>
         )}
-        tools={<>
-        {isMobile && invoiceList && (
-          <div>
-            <button type="button" data-close-tools onClick={invoiceList.onToggle} className="btn-secondary !justify-start gap-2">
-              <ListTree size={16} aria-hidden /> {t('invoiceSwitcher.other')}
-            </button>
-          </div>
-        )}
-        {isMobile && (
-          <div>
-            <button type="button" data-close-tools onClick={() => { setFormatMode(true); setSelectedCell(null) }}
-              className="btn-secondary !justify-start gap-2">
-              <Paintbrush size={16} aria-hidden /> {t('invoiceFormat.formatCells')}
-            </button>
-          </div>
-        )}
-        <div className="flex items-center gap-1.5">
-          {/* Fit to 1 page (on by default): scales the whole invoice down just
-             enough to fit one page, never below 70%. See fitOnePage. */}
-          <button
-            type="button"
-            onClick={() => setFitOnePage(f => !f)}
-            title={fitOnePage ? t('invoiceSheet.fitOffTitle') : t('invoiceSheet.fitOnTitle')}
-            className={`px-2 py-1 rounded text-xs font-medium border transition-colors flex items-center gap-1.5 ${
-              fitOnePage
-                ? 'bg-navy-900 text-white border-navy-900'
-                : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            <Rows3 size={13} /> {t('invoiceSheet.fit')}
-            {fitActive && fitZoom < 1 && <span className="opacity-75">· {Math.round(fitZoom * 100)}%</span>}
-          </button>
-          {fitOnePage && manualBreaks.size > 0 && <span className="text-xs text-slate-400">{t('invoiceSheet.fitOffBreaks')}</span>}
-          {fitOnePage && manualBreaks.size === 0 && tooLongForOnePage && <span className="text-xs text-amber-700">{t('invoiceSheet.tooLong')}</span>}
-          {foldable.length > 0 && (
-            // "Fold all" until every item with several sizes is folded.
-            <button type="button" onClick={() => setFolded(foldable.every(isFolded) ? [] : foldable)}
-              className="px-2 py-1 rounded text-xs font-medium border bg-white text-slate-500 border-slate-200 hover:border-slate-300">
-              {foldable.every(isFolded) ? t('invoiceSheet.unfoldAll') : t('invoiceSheet.foldAll')}
-            </button>
-          )}
-          {Object.keys(layout.widths).length > 0 && (
-            <button type="button" onClick={resetWidths} className="text-xs text-slate-400 hover:text-slate-600 underline">{t('invoiceSheet.resetWidths')}</button>
-          )}
-          {hasFormatting && (
-            <button type="button" onClick={() => { clearAllFormatting(); setSelectedCell(null) }} className="text-xs text-slate-400 hover:text-slate-600 underline">{t('invoiceFormat.clearAll')}</button>
-          )}
-        </div>
-        {/* The print view as an Excel file. */}
-        <div>
-          <button type="button" onClick={downloadExcel} disabled={excelBusy} data-close-tools
-            title={t('invoiceExcel.title')}
-            className={isMobile
-              ? 'btn-secondary !justify-start gap-2'
-              : 'px-2 py-1 rounded text-xs font-medium border bg-white text-slate-500 border-slate-200 hover:border-slate-300 disabled:opacity-50 flex items-center gap-1.5'}>
-            <FileSpreadsheet size={isMobile ? 16 : 13} aria-hidden /> {excelBusy ? t('invoiceExcel.making') : t('invoiceExcel.button')}
-          </button>
-        </div>
-        {/* Who changed what on this invoice, in a dialog (never printed). */}
-        <div>
-          <button type="button" onClick={() => setHistoryOpen(true)} data-close-tools
-            className={isMobile
-              ? 'btn-secondary !justify-start gap-2'
-              : 'px-2 py-1 rounded text-xs font-medium border bg-white text-slate-500 border-slate-200 hover:border-slate-300 flex items-center gap-1.5'}>
-            <History size={isMobile ? 16 : 13} aria-hidden /> {t('history.button')}
-          </button>
-        </div>
-        {/* Add Row: a toolbar dropdown, so it never pushes the document down. Closed
-           only by its own buttons. */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowAddItemPanel(a => !a)}
-            title={showAddItemPanel ? t('common.close') : t('invoicePage.addRowTitle')}
-            className={`px-2 py-1 rounded text-xs font-medium border transition-colors flex items-center gap-1.5 ${
-              showAddItemPanel
-                ? 'bg-navy-900 text-white border-navy-900'
-                : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            <Plus size={13} /> {t('invoicePage.addRow')}
-          </button>
-          {showAddItemPanel && isMobile && (
-            <Modal title={t('invoicePage.addRow')} onClose={() => setShowAddItemPanel(false)}>
-              <div className="space-y-5">
-                {catalogue.length > 0 && (
-                  <FormField label={t('invoicePage.pickFromCatalogue')}>
-                    <div className="relative">
-                      <PackageSearch size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                      <select className="field pl-8" value={catalogueItemId} onChange={e => handlePickCatalogueItem(e.target.value)}>
-                        <option value="">{t('invoicePage.typeManually')}</option>
-                        {catalogue.map(c => (
-                          <option key={c.id} value={c.id}>{c.item_name}{c.size ? ` (${c.size})` : ''}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Fills in the name, size, and latest catalogue price below — everything stays editable, or just skip this and type the item directly.
-                    </p>
-                  </FormField>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField label={t('invoicePage.itemName')} required>
-                    <input
-                      ref={newItemName.ref}
-                      value={newItemName.value}
-                      onChange={newItemName.onChange}
-                      placeholder="e.g. APRON"
-                      className="field"
-                    />
-                  </FormField>
-                  <FormField label={t('invoicePage.size')}>
-                    <input
-                      ref={newItemSize.ref}
-                      value={newItemSize.value}
-                      onChange={newItemSize.onChange}
-                      placeholder="e.g. S, M, L"
-                      className="field"
-                    />
-                  </FormField>
-                  <FormField label={t('invoicePage.qty')} required>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      value={newItemAmount || ''}
-                      onChange={e => {
-                        const digits = e.target.value.replace(/\D/g, '')
-                        setNewItemAmount(digits === '' ? 0 : Math.trunc(Number(digits)))
-                      }}
-                      className="field"
-                    />
-                  </FormField>
-                  <FormField label={t('invoicePage.unitPrice')} required>
-                    <input
-                      className="field font-mono"
-                      type="text"
-                      inputMode="numeric"
-                      ref={newItemPriceField.ref}
-                      value={newItemPriceField.display}
-                      onChange={newItemPriceField.onChange}
-                    />
-                  </FormField>
-                </div>
-                <div className="bg-slate-50 rounded-lg px-5 py-4 flex justify-between items-center">
-                  <span className="text-base text-slate-500">{t('invoicePage.subtotal')}</span>
-                  <span className="font-mono font-semibold text-lg">{formatRp(newItemAmount * newItemPrice)}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  disabled={createItem.isPending || !newItemName.value.trim()}
-                  className="btn-primary w-full flex items-center justify-center gap-1.5 !py-3 !text-base"
-                >
-                  <Plus size={14} /> {createItem.isPending ? t('invoicePage.adding') : t('invoicePage.addRow')}
-                </button>
-              </div>
-            </Modal>
-          )}
-          {showAddItemPanel && !isMobile && (
-            <div
-              onClick={e => e.stopPropagation()}
-              className="absolute right-0 mt-2 w-[28rem] space-y-5 bg-white border border-slate-200 rounded-lg shadow-lg p-6 z-20"
-            >
-              <div className="flex justify-between items-center">
-                <span className="text-base font-semibold text-slate-700">{t('invoicePage.addRow')}</span>
-                <button
-                  type="button"
-                  onClick={() => setShowAddItemPanel(false)}
-                  className="btn-ghost btn-sm !px-1.5"
-                  title={t('common.close')}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              {catalogue.length > 0 && (
-                <FormField label={t('invoicePage.pickFromCatalogue')}>
-                  <div className="relative">
-                    <PackageSearch size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                    <select className="field pl-8" value={catalogueItemId} onChange={e => handlePickCatalogueItem(e.target.value)}>
-                      <option value="">{t('invoicePage.typeManually')}</option>
-                      {catalogue.map(c => (
-                        <option key={c.id} value={c.id}>{c.item_name}{c.size ? ` (${c.size})` : ''}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Fills in the name, size, and latest catalogue price below — everything stays editable, or just skip this and type the item directly.
-                  </p>
-                </FormField>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label={t('invoicePage.itemName')} required>
-                  <input
-                    ref={newItemName.ref}
-                    value={newItemName.value}
-                    onChange={newItemName.onChange}
-                    placeholder="e.g. APRON"
-                    className="field"
-                  />
-                </FormField>
-                <FormField label={t('invoicePage.size')}>
-                  <input
-                    ref={newItemSize.ref}
-                    value={newItemSize.value}
-                    onChange={newItemSize.onChange}
-                    placeholder="e.g. S, M, L"
-                    className="field"
-                  />
-                </FormField>
-                <FormField label={t('invoicePage.qty')} required>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={newItemAmount || ''}
-                    onChange={e => {
-                      const digits = e.target.value.replace(/\D/g, '')
-                      setNewItemAmount(digits === '' ? 0 : Math.trunc(Number(digits)))
-                    }}
-                    className="field"
-                  />
-                </FormField>
-                <FormField label={t('invoicePage.unitPrice')} required>
-                  <input
-                    className="field font-mono"
-                    type="text"
-                    inputMode="numeric"
-                    ref={newItemPriceField.ref}
-                    value={newItemPriceField.display}
-                    onChange={newItemPriceField.onChange}
-                  />
-                </FormField>
-              </div>
-              <div className="bg-slate-50 rounded-lg px-5 py-4 flex justify-between items-center">
-                <span className="text-base text-slate-500">{t('invoicePage.subtotal')}</span>
-                <span className="font-mono font-semibold text-lg">{formatRp(newItemAmount * newItemPrice)}</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleAddItem}
-                disabled={createItem.isPending || !newItemName.value.trim()}
-                className="btn-primary w-full flex items-center justify-center gap-1.5 !py-3 !text-base"
-              >
-                <Plus size={14} /> {createItem.isPending ? t('invoicePage.adding') : t('invoicePage.addRow')}
-              </button>
-            </div>
-          )}
-        </div>
-        {/* Paper format, saved per invoice (PaperFormatStore); sets both the printed
-           @page size and the preview. */}
-        <select
-          value={paperFormat}
-          onChange={e => setPaperFormat(e.target.value as PaperFormat)}
-          className="field text-sm !w-auto"
-          title={t('invoicePage.paperFormat')}
-        >
-          {(Object.keys(PAPER_FORMATS) as PaperFormat[]).map(key => (
-            <option key={key} value={key}>{PAPER_FORMATS[key].label}</option>
-          ))}
-        </select>
-        <button
-          onClick={() => navigate(`/invoice/${encodeURIComponent(invoice.id)}/kwitansi`)}
-          className="btn-secondary flex items-center gap-2"
-        >
-          <Receipt size={14} /> Kwitansi
-        </button>
-        </>}
+        tools={isMobile ? phoneTools : kwitansiButton}
+        menu={!isMobile && desktopMenu}
         pinned={!isMobile && formatBar}
         below={<>{groupNames.length > 1 ? (
-        <div className={`print:hidden bg-white border-b border-slate-200 px-6 py-2 flex items-center gap-1.5 flex-wrap ${sideListOpen ? 'dock:pl-[19.5rem]' : ''}`}>
-          <span className="text-xs text-slate-400 mr-0.5">{t('invoicePage.newPageBefore')}</span>
+        <div className={`print:hidden flex items-center gap-1.5 flex-wrap border-slate-200 dark:border-navy-700 ${isMobile ? 'mt-1 border-t px-3 pt-3' : 'bg-white border-b px-6 py-2 dark:bg-navy-900'} ${sideListOpen ? 'dock:pl-[19.5rem]' : ''}`}>
+          <span className="text-xs text-slate-500 mr-0.5 dark:text-slate-400">{t('invoicePage.newPageBefore')}</span>
           {groupNames.map(name => (
             <button
               key={name}
@@ -1768,8 +1662,8 @@ export function InvoicePrintPage({ invoiceList }: {
               onClick={() => toggleManualBreak(name)}
               className={`px-2 py-0.5 rounded text-xs font-medium border transition-colors ${
                 manualBreaks.has(name)
-                  ? 'bg-navy-900 text-white border-navy-900'
-                  : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
+                  ? 'bg-navy-900 text-white border-navy-900 dark:bg-navy-600 dark:border-navy-500'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'
               }`}
             >
               {name}
@@ -1779,7 +1673,7 @@ export function InvoicePrintPage({ invoiceList }: {
             <button
               type="button"
               onClick={() => setManualBreaks(new Set())}
-              className="text-xs text-slate-400 hover:text-slate-600 underline ml-1"
+              className="text-xs text-slate-500 hover:text-slate-700 underline ml-1 dark:text-slate-400 dark:hover:text-slate-200"
             >
               {t('invoicePage.clearBreaks')}
             </button>
@@ -1788,6 +1682,26 @@ export function InvoicePrintPage({ invoiceList }: {
         ) : null}</>}
       />
       <PrintLayoutPanel docType="invoice" state={printLayout} open={layoutOpen} onClose={() => setLayoutOpen(false)} />
+      {showAddItemPanel && isMobile && (
+        <Modal title={t('invoicePage.addRow')} onClose={() => setShowAddItemPanel(false)}>
+          {addRowForm}
+        </Modal>
+      )}
+      {/* Closed only by its own buttons, as before (it was a dropdown of the
+          old Add Row button; Add Row is now under Alat). */}
+      {showAddItemPanel && !isMobile && (
+        <div
+          className="print:hidden fixed right-6 top-[calc(var(--print-toolbar-h,4rem)+0.5rem)] z-30 w-[28rem] max-h-[calc(100vh-var(--print-toolbar-h,4rem)-1.5rem)] overflow-y-auto space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-lg dark:border-navy-700 dark:bg-navy-900"
+        >
+          <div className="flex justify-between items-center">
+            <h2 className="text-base font-semibold text-slate-700 dark:text-slate-100">{t('invoicePage.addRow')}</h2>
+            <button type="button" onClick={() => setShowAddItemPanel(false)} className="btn-ghost btn-sm !px-1.5" title={t('common.close')} aria-label={t('common.close')}>
+              <X size={16} />
+            </button>
+          </div>
+          {addRowForm}
+        </div>
+      )}
       {historyOpen && (
         <Modal title={t('history.dialogTitle', { id: invoice.id })} onClose={() => setHistoryOpen(false)} guard={false}>
           <HistoryList kind="invoice" id={invoice.id} />
@@ -1812,8 +1726,9 @@ export function InvoicePrintPage({ invoiceList }: {
           }}
           className="mx-auto"
         >
-          {/* Page 1's badge sits at the sheet's top-right corner. */}
-          <PageFlag page={1} total={previewTotalPages} />
+          {/* Page 1's badge, in the sheet's top margin; a one-page invoice
+              has none ("PAGE 1 OF 1" said nothing). */}
+          {previewTotalPages > 1 && <PageFlag page={1} total={previewTotalPages} edge="inside" />}
           <CancelledStamp show={invoice.status === 'cancelled'} />
           <div
             id="invoice"
@@ -2185,7 +2100,7 @@ export function InvoicePrintPage({ invoiceList }: {
                 <div style={{ paddingLeft: '18px', fontFamily: fonts.main, fontWeight: 'bold' }}>
                   <span style={{ display: 'inline-flex', gap: '4px', whiteSpace: 'nowrap' }}>No. Rek. <SheetCell value={rekening.accountNumber} onSave={v => setRekening({ accountNumber: v })} uppercase={false} /></span>
                 </div>
-                <button ref={addNoteBtnRef} type="button" onClick={addNote} className="print:hidden btn-secondary flex items-center gap-1.5" style={{ marginTop: '8px', fontSize: '12px', padding: '4px 10px', fontFamily: 'Arial, sans-serif' }}>
+                <button ref={addNoteBtnRef} type="button" onClick={addNote} className="print:hidden sheet-btn flex items-center gap-1.5" style={{ marginTop: '8px', fontSize: '12px', padding: '4px 10px', fontFamily: 'Arial, sans-serif' }}>
                   <Plus size={12} /> {t('invoicePage.addNote')}
                 </button>
               </div>

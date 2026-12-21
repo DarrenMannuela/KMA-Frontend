@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
+import { useTranslation } from 'react-i18next'
 import { productionHooks, operationHooks, supplierHooks } from '@/hooks'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { formatRp } from '@/utils/money'
@@ -30,6 +31,7 @@ function kasBonOrder(id: string): number {
  *  opened from — that's what the real voucher is, read-only here. */
 export function KasBonPrintPage() {
   usePrintLightBody()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const singleId = params.get('id')
@@ -86,18 +88,19 @@ export function KasBonPrintPage() {
   const zoom = usePreviewZoom()
   const { containerRef: scaleContainerRef, docRef: scaleDocRef, scale, scaledWidth, scaledHeight } = useScaleToFit(zoom.fit)
 
-  if (queries.some(q => q.isLoading)) return <LoadingState label="Loading the Kas Bon lines…" />
+  if (queries.some(q => q.isLoading)) return <LoadingState label={t('printPages.loadingKasBon')} />
   if (queries.some(q => q.isError)) {
-    return <div className="p-4 md:p-6"><div className="card"><ErrorState what="the Kas Bon lines" onRetry={() => queries.forEach(q => q.refetch())} /></div></div>
+    return <div className="p-4 md:p-6"><div className="card"><ErrorState what={t('printPages.kasBonLines')} onRetry={() => queries.forEach(q => q.refetch())} /></div></div>
   }
 
   const rangeText = `${from ? format(new Date(from), 'd MMM yyyy') : 'the start'} – ${to ? format(new Date(to), 'd MMM yyyy') : 'now'}`
+  // The bar's title, in the app's language (screen only).
   const title = singleId
-    ? `Kas Bon ${singleId}`
-    : mode === 'year' ? `${year} Kas Bon`
-    : mode === 'range' ? 'Kas Bon'
-    : mode === 'all' ? 'All Kas Bon'
-    : `${monthLabel(year, month)} Kas Bon`
+    ? t('printPages.kasBonOne', { id: singleId })
+    : mode === 'year' ? t('printPages.kasBonYear', { year })
+    : mode === 'range' ? t('printPages.kasBonRange')
+    : mode === 'all' ? t('printPages.kasBonAll')
+    : t('printPages.kasBonMonth', { month: monthLabel(year, month) })
   const periodText = singleId
     ? (groups[0] ? format(new Date(groups[0].rows[0].date), 'd MMMM yyyy') : '')
     : mode === 'year' ? String(year)
@@ -114,7 +117,7 @@ export function KasBonPrintPage() {
   let lastMonthKey: string | null = null
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="print-shell">
       <PrintToolbar title={title} onBack={() => navigate(-1)} onPrint={() => window.print()} />
 
       {/* The page is a fixed physical width (A4); on a phone or tablet it's

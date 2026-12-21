@@ -229,13 +229,15 @@ export function RankBars({ items, onSelect, empty }: {
           <button className="w-full text-left rounded-lg px-2 py-1.5 hover:bg-slate-50 group dark:hover:bg-white/5" onClick={() => onSelect?.(i.id)} disabled={!onSelect}>
             <div className="flex items-baseline gap-2 text-sm">
               {i.color && <span className="w-2 h-2 rounded-full shrink-0 self-center" style={{ background: i.color }} />}
-              <span className="truncate text-slate-700 group-hover:text-navy-900 dark:text-slate-300 dark:group-hover:text-slate-50">{i.label}</span>
+              {/* Up to two lines: beside an amount in the billions a phone
+                  had room for "PT. TEKSTIL…" alone. */}
+              <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] text-slate-700 group-hover:text-navy-900 dark:text-slate-300 dark:group-hover:text-slate-50" title={i.label}>{i.label}</span>
               {i.sub && <span className="text-xs text-slate-500 truncate dark:text-slate-400">{i.sub}</span>}
               <span className="ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatRp(i.value)}</span>
               <span className="w-10 shrink-0 text-right text-xs text-slate-500 tabular-nums dark:text-slate-400">{Math.round((i.value / total) * 100)}%</span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden dark:bg-white/10">
-              <div className="h-full rounded-full bg-navy-500 group-hover:bg-navy-700 transition-colors" style={{ width: `${(i.value / max) * 100}%` }} />
+              <div className="h-full rounded-full bg-navy-500 group-hover:bg-navy-700 dark:group-hover:bg-navy-400 transition-colors" style={{ width: `${(i.value / max) * 100}%` }} />
             </div>
           </button>
         </li>
@@ -371,16 +373,20 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
             const p = profit(i)
             const isCurrent = i === current
             const profitLabel = invoiced[i] || costs[i] ? `${p > 0 ? '+' : ''}${shortRp(p)}` : '–'
-            // Small enough to fit its month (DM Mono is ~0.6em a character):
-            // in a narrow card "+212 jt" ran into the next month's figure.
-            const profitSize = Math.max(8, Math.min(10, (slot - 4) / (profitLabel.length * 0.6)))
+            // Drawn without its inner space ("-6,1jt"), and small enough to
+            // leave a clear gap to the next month (DM Mono is ~0.6em a
+            // character): with the space, the gap between two months'
+            // figures was no wider than the one inside each, and on a phone
+            // "-6,1 jt -9,3 jt" read as one run.
+            const profitText = profitLabel.replace(/\s+/g, '')
+            const profitSize = Math.max(8, Math.min(10, (slot - 10) / (profitText.length * 0.6)))
             return (
               <g
                 key={i}
                 tabIndex={0}
                 role="button"
-                // Starts with what's printed under the month ("Jul -4 jt"), then the full month and figures.
-                aria-label={`${d.label} ${profitLabel} (${d.name}): ${t('dashboardChart.invoiced')} ${formatRp(invoiced[i])}, ${t('dashboardChart.costs')} ${formatRp(costs[i])}, ${t('common.profit')} ${formatRp(p)}`}
+                // Starts with what's printed under the month ("Jul -4jt"), then the full month and figures.
+                aria-label={`${d.label} ${profitText} (${d.name}): ${t('dashboardChart.invoiced')} ${formatRp(invoiced[i])}, ${t('dashboardChart.costs')} ${formatRp(costs[i])}, ${t('common.profit')} ${formatRp(p)}`}
                 className="outline-none [&:focus-visible>rect:first-child]:stroke-navy-400"
                 onMouseEnter={() => { if (!isMobile) setActive(i) }}
                 onMouseLeave={() => { if (!isMobile) setActive(null) }}
@@ -396,7 +402,7 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
                 <text x={cx(i)} y={height - 23} textAnchor="middle" fontSize="11" fill="var(--chart-text)" fontWeight={isCurrent ? 700 : 400}>{d.label}</text>
                 <text x={cx(i)} y={height - 8} textAnchor="middle" fontSize={profitSize} fontFamily="DM Mono, monospace"
                   className={p < 0 ? 'fill-red-600 dark:fill-red-400' : 'fill-slate-500 dark:fill-slate-400'}>
-                  {profitLabel}
+                  {profitText}
                 </text>
               </g>
             )
@@ -423,7 +429,7 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
       )}
       {/* Phones: the picked month's figures under the chart. */}
       {tip && shown != null && isMobile && (
-        <div className="mt-2 rounded-xl bg-slate-50 px-3.5 py-3 text-sm dark:bg-white/[0.04]" aria-live="polite">
+        <div className="mt-3 border-t border-slate-100 pt-3 text-sm dark:border-navy-800" aria-live="polite">
           <div className="font-semibold text-navy-900 mb-2 dark:text-slate-50">{tip.name}</div>
           <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
             <span className="font-medium text-slate-700 dark:text-slate-200">{t('dashboardChart.invoiced')}</span><span className="font-mono text-right text-navy-900 dark:text-slate-50">{formatRp(invoiced[shown])}</span>

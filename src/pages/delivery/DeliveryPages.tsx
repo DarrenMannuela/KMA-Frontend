@@ -452,7 +452,12 @@ export function DeliveryPage() {
       // The number too ("SJ", "05/KMA/DO"): it's what's on the paper.
       searchKeys={['id', 'company', 'address', 'contact_person', 'po_number']}
       columns={[
-        { header: t('delivery.columns.deliveryId'),     key: 'id', card: 'meta',             render: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="delivery" id={r.id} /></span> },
+        // On an upright tablet the Date and Contact columns are left out:
+        // the date sits under the number, the contact under the company.
+        { header: t('delivery.columns.deliveryId'),     key: 'id', card: 'meta',             render: r => <>
+            <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="delivery" id={r.id} /></span>
+            {r.date && <span className="tablet-only text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+          </> },
         // Phone cards only: whether it's a DO or a Surat Jalan, at a glance
         // beside the company (on a computer the number column says it).
         { header: t('qShell.delivery.type'), key: 'type', card: 'badge', mobileOnly: true, render: r => (
@@ -461,8 +466,11 @@ export function DeliveryPage() {
               {r.type === 'SJ' ? 'SJ' : 'DO'}
             </span>
           ) },
-        { header: t('delivery.columns.company'),         key: 'company', card: 'title',        render: r => <span className="block font-semibold text-navy-900 xl:min-w-[12rem] dark:text-slate-50">{r.company ?? '—'}</span> },
-        { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, sortValue: false, render: r => r.client_id ? (
+        { header: t('delivery.columns.company'),         key: 'company', card: 'title',        render: r => <>
+            <span className="block font-semibold text-navy-900 xl:min-w-[11rem] dark:text-slate-50">{r.company ?? '—'}</span>
+            {(r.contact_person || r.phone_number) && <span className="tablet-only text-xs text-slate-500 dark:text-slate-400">{[r.contact_person, r.phone_number].filter(Boolean).join(' · ')}</span>}
+          </> },
+        { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, wideOnly: 'xl', sortValue: false, render: r => r.client_id ? (
             <button
               onClick={(e) => { e.stopPropagation(); navigate(`/clients/${r.client_id}`) }}
               // An icon, as on Orders: "View →" on every row made this one
@@ -473,16 +481,20 @@ export function DeliveryPage() {
             >
               <Building2 size={14} />
             </button>
-          ) : <span className="text-slate-500 text-xs dark:text-slate-400">{t('delivery.notLinked')}</span> },
-        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet',        render: r => <span className="block font-medium xl:min-w-[11rem]">{r.address}</span> },
-        { header: t('delivery.columns.contact'),         key: 'contact_person', secondary: true, render: r => r.contact_person || r.phone_number ? (
-            <div className="leading-tight">
-              {r.contact_person && <div className="whitespace-nowrap">{r.contact_person}</div>}
+          // A dash, as in the orders list: the words took the narrow
+          // column to two lines and the row with it.
+          ) : <span className="text-slate-500 dark:text-slate-400" title={t('delivery.notLinked')}><span aria-hidden>—</span><span className="sr-only">{t('delivery.notLinked')}</span></span> },
+        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet',        render: r => <span className="block font-medium xl:min-w-[10rem] table-clamp-3" title={r.address}>{r.address}</span> },
+        { header: t('delivery.columns.contact'),         key: 'contact_person', secondary: true, wideOnly: 'lg', render: r => r.contact_person || r.phone_number ? (
+            // A long name wraps within the column instead of widening it
+            // (it squeezed the address to nine lines).
+            <div className="leading-tight max-w-[12rem]">
+              {r.contact_person && <div>{r.contact_person}</div>}
               {r.phone_number && <div className="font-mono text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{r.phone_number}</div>}
             </div>
           ) : '—' },
-        { header: t('delivery.columns.po'),              key: 'po_number',      secondary: true, render: r => <span className="font-mono text-xs whitespace-nowrap">{r.po_number ?? '—'}</span> },
-        { header: t('delivery.columns.date'),            key: 'date', card: 'meta',           render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
+        { header: t('delivery.columns.po'),              key: 'po_number',      secondary: true, wideOnly: 'xl', render: r => <span className="block max-w-[7rem] truncate font-mono text-xs" title={r.po_number ?? undefined}>{r.po_number ?? '—'}</span> },
+        { header: t('delivery.columns.date'),            key: 'date', card: 'meta',           wideOnly: 'lg', render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
       ]}
       formTitle={e => e ? t('delivery.formTitleEdit') : t('delivery.formTitleNew')}
       renderForm={(editing, onClose) => <DeliveryForm editing={editing} initialOrderId={editing ? null : forOrder} onPrefilled={() => setForOrder(null)} onClose={onClose} />}
@@ -493,13 +505,13 @@ export function DeliveryPage() {
       rowActions={row => (
         <>
           <button
-            className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
+            className="btn-ghost btn-sm !px-2"
             onClick={() => navigate(`/delivery/${encodeURIComponent(row.id)}`)}
             title={t('delivery.viewContents')} aria-label={t('delivery.viewContents')}>
             <Eye className="w-3.5 h-3.5" />
           </button>
           <button
-            className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
+            className="btn-ghost btn-sm !px-2"
             onClick={() => navigate(`/delivery/${encodeURIComponent(row.id)}/print`)}
             title={t('delivery.printDeliveryOrder')} aria-label={t('delivery.printDeliveryOrder')}>
             <Printer className="w-3.5 h-3.5" />

@@ -51,5 +51,13 @@
   },
   "printStamp": {
     "cancelled": "Cancelled"
+  },
+  "printSheet": {
+    "addAttachment": "+ Add attachment line",
+    "removeLine": "Remove this line",
+    "attachmentPlaceholder": "Attachment…",
+    "thisInvoice": "this invoice",
+    "thisDelivery": "this delivery",
+    "deliveryNotFound": "Delivery not found."
   }
 }

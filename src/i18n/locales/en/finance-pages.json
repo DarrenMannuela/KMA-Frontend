@@ -115,5 +115,18 @@
     "budgets": {
       "saveFailed": "Saved the rest, but couldn't save: {{items}}"
     }
+  },
+  "printPages": {
+    "reportYear": "Yearly Report — {{period}}",
+    "reportMonth": "Monthly Report — {{period}}",
+    "loadingReport": "Loading the report…",
+    "reportData": "the finance data",
+    "kasBonOne": "Kas Bon {{id}}",
+    "kasBonYear": "{{year}} Kas Bon",
+    "kasBonRange": "Kas Bon",
+    "kasBonAll": "All Kas Bon",
+    "kasBonMonth": "{{month}} Kas Bon",
+    "loadingKasBon": "Loading the Kas Bon lines…",
+    "kasBonLines": "the Kas Bon lines"
   }
 }

@@ -8,6 +8,9 @@ import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { clientHooks, clientContactHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
 import { ClientPriceListPrint } from './ClientPriceListPrint'
 import { CatalogueTab } from './catalogue/CatalogueTab'
+import { ClientOrdersTab } from './ClientOrdersTab'
+import { useClientOrders } from './useClientOrders'
+import { formatRp } from '@/utils/money'
 import type { ClientContact, CreateClientContactRequest, ClientItemPrice } from '@/types'
 
 function ClientContactForm({ clientId, editing, onClose }: { clientId: number; editing: ClientContact | null; onClose: () => void }) {
@@ -108,8 +111,10 @@ export function ClientDetailPage() {
   const [printYear, setPrintYear] = useState<number | null>(null)
   // The tab lives in ?tab= so coming back from an item page keeps it.
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') === 'catalogue' ? 'catalogue' : 'contacts'
-  const setTab = (next: 'contacts' | 'catalogue') => setSearchParams({ tab: next }, { replace: true })
+  const tabParam = searchParams.get('tab')
+  const tab = tabParam === 'catalogue' || tabParam === 'orders' ? tabParam : 'contacts'
+  const setTab = (next: 'contacts' | 'catalogue' | 'orders') => setSearchParams({ tab: next }, { replace: true })
+  const clientOrders = useClientOrders(clientId)
   // Loaded, and nothing in it: nothing to print yet.
   const noCatalogue = !itemsLoading && !itemsError && catalogueItems.length === 0
 
@@ -127,13 +132,22 @@ export function ClientDetailPage() {
   return (
     <div className="p-4 md:p-6 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+        {/* Back sits level with the name on a phone, where the name can
+            wrap; beside the whole block once docked. */}
+        <div className="flex items-start dock:items-center gap-3 min-w-0">
           <button onClick={() => navigate('/clients')} className="btn-secondary !px-2.5 shrink-0" title={t('clientsArea.backToClients')} aria-label={t('clientsArea.backToClients')}>
             <ArrowLeft size={14} />
           </button>
           <div className="min-w-0">
             <h1 className="font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{client.client_name}</h1>
             {client.address && <p className="text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">{client.address}</p>}
+            {/* What they owe, at a glance; the Orders tab has the detail. */}
+            {clientOrders.owed > 0 && (
+              <button type="button" onClick={() => setTab('orders')}
+                className={`tap mt-0.5 text-xs font-medium hover:underline ${clientOrders.overdue ? 'text-red-600 dark:text-red-400' : 'text-navy-700 dark:text-navy-200'}`}>
+                {t('clientsArea.orders.owed', { amount: formatRp(clientOrders.owed) })}
+              </button>
+            )}
           </div>
         </div>
         {/* Greyed out with nothing to print: the reason shows under it (a
@@ -161,11 +175,12 @@ export function ClientDetailPage() {
         </div>
       )}
 
-      {/* Tabs: Contacts, and Catalogue with its prices. */}
+      {/* Tabs: Contacts, Catalogue with its prices, and the client's orders. */}
       <div role="tablist" aria-label={client.client_name} className="flex gap-1 border-b border-slate-200 dark:border-navy-700">
         {([
           ['contacts', t('clientsArea.contactsTab', { count: contacts.length })],
           ['catalogue', t('clientsArea.catalogueTab', { count: catalogueItems.length })],
+          ['orders', t('clientsArea.ordersTab', { count: clientOrders.orders.length })],
         ] as const).map(([key, label]) => (
           <button
             key={key}
@@ -174,8 +189,10 @@ export function ClientDetailPage() {
             aria-selected={tab === key}
             aria-controls={`client-panel-${key}`}
             onClick={() => setTab(key)}
-            className={`tap px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-              tab === key ? 'border-navy-900 text-navy-900 dark:border-gold-500 dark:text-slate-50' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            // On a phone the three share the width (a long label wraps in
+            // its own tab) instead of running off the right edge.
+            className={`tap flex-1 sm:flex-none justify-center text-center px-2 sm:px-4 py-2 text-sm font-medium sm:whitespace-nowrap border-b-2 -mb-px transition-colors ${
+              tab === key ? 'border-navy-900 text-navy-900 dark:border-slate-200 dark:text-slate-50' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             {label}
@@ -201,16 +218,18 @@ export function ClientDetailPage() {
                 {r.is_primary && <span className="badge bg-amber-50 text-amber-700 text-[10px] dark:bg-amber-500/10 dark:text-amber-400">{t('clientsArea.contact.primary')}</span>}
               </span>
             )},
-            { header: t('clientsArea.contact.role'), key: 'role', card: 'meta',           render: r => <span className="text-slate-500 dark:text-slate-400">{r.role ?? '—'}</span> },
+            // A card leaves an empty role or phone off its line (a lone "—" there read as a value).
+            { header: t('clientsArea.contact.role'), key: 'role', card: 'meta',           cardRender: r => r.role || null, render: r => <span className="text-slate-500 dark:text-slate-400">{r.role ?? '—'}</span> },
             // Tap to call or write (a card's tap otherwise opens the contact).
-            { header: t('clientsArea.contact.phone'), key: 'phone_number', card: 'meta',    render: r => r.phone_number
+            { header: t('clientsArea.contact.phone'), key: 'phone_number', card: 'meta',    cardRender: r => r.phone_number || null, render: r => r.phone_number
                 ? <a href={`tel:${r.phone_number.replace(/[^\d+]/g, '')}`} className={contactLink} title={t('qOrders.callContact', { name: r.name })}>{r.phone_number}</a>
                 : <span className="text-slate-500 dark:text-slate-400">—</span> },
             // A link only for a plain address: anything after it ("?subject=…&body=…")
             // would pre-fill a message, so an odd value shows as text.
             { header: t('clientsArea.contact.email'), key: 'email', card: 'sheet',           render: r => r.email
                 ? (/^[^\s@?&#/:]+@[^\s@?&#/:]+\.[^\s@?&#/:]+$/.test(r.email.trim())
-                    ? <a href={`mailto:${r.email.trim()}`} className={contactLink} title={t('qOrders.emailContact', { name: r.name })}>{r.email}</a>
+                    // A long address breaks anywhere rather than widening the table.
+                    ? <a href={`mailto:${r.email.trim()}`} className={`${contactLink} [overflow-wrap:anywhere]`} title={t('qOrders.emailContact', { name: r.name })}>{r.email}</a>
                     : <span className="break-all">{r.email}</span>)
                 : <span className="text-slate-500 dark:text-slate-400">—</span> },
             { header: t('clientsArea.contact.location'), key: 'location_label', card: 'sheet',  render: r => <span className="text-slate-500 dark:text-slate-400">{r.location_label ?? '—'}</span> },
@@ -235,6 +254,12 @@ export function ClientDetailPage() {
           pricesByItem={pricesByItem}
           onPrint={setPrintYear}
         />
+        </div>
+      )}
+
+      {tab === 'orders' && (
+        <div role="tabpanel" id="client-panel-orders" aria-labelledby="client-tab-orders">
+          <ClientOrdersTab data={clientOrders} />
         </div>
       )}
 

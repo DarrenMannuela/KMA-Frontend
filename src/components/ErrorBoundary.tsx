@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
       // Dark mode too: the routed boundary shows inside the dark app shell.
       // role=alert so a screen reader says the page broke, not just silence.
       <div className={this.props.fullPage ? 'min-h-screen flex items-center justify-center bg-slate-100 px-4 dark:bg-navy-950' : 'flex items-center justify-center py-24 px-4'}>
-        <div role="alert" className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm text-center dark:bg-navy-900 dark:shadow-none dark:border dark:border-navy-800">
+        <div role="alert" className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 w-full max-w-sm text-center dark:bg-navy-900 dark:border-navy-800">
           <AlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-3" aria-hidden />
           <p className="text-sm font-medium text-slate-700 dark:text-slate-100">{t('errorScreen.title')}</p>
           <p className="text-xs text-slate-500 mt-1 mb-4 dark:text-slate-400">{t('errorScreen.body')}</p>

@@ -144,7 +144,7 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
 
   const dot: Record<StepState, string> = {
     done: 'bg-green-600 border-green-600 text-white dark:bg-green-500 dark:border-green-500',
-    now: 'bg-white border-gold-500 dark:bg-navy-900',
+    now: 'bg-white border-navy-700 dark:bg-navy-900 dark:border-navy-200',
     late: 'bg-white border-red-500 dark:bg-navy-900',
     todo: 'bg-white border-slate-300 dark:bg-navy-900 dark:border-navy-600',
   }

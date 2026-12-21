@@ -220,4 +220,11 @@ export function budgetUsage(budgets: Budget[], costs: LedgerRow[], key: string):
   }).sort((a, b) => Number(!!a.budget.category) - Number(!!b.budget.category) || b.share - a.share)
 }
 
+/** A budget's name: its category, or "All production / operations" in the
+ *  app's language for a budget on the whole scope (budgetUsage's own label
+ *  is English, for code that has no translations). */
+export function budgetLabel(b: { scope: string; category: string }, t: (k: string) => string): string {
+  return b.category || t(b.scope === 'production' ? 'finance.budgets.allProduction' : 'finance.budgets.allOperations')
+}
+
 export const monthKey = (year: number, month: number) => `${year}-${String(month + 1).padStart(2, '0')}`

@@ -53,9 +53,9 @@ export function MoveDialog({ rows, headers, saving, onApply, onClose }: {
         <button type="button" className="tap text-xs text-navy-600 hover:underline dark:text-navy-300" onClick={() => setId(suggestNextKasBonId(headers))}>
           {t('ledger.useNextNumber')}
         </button>
-        <div className="form-actions flex justify-end gap-2">
-          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <div className="form-actions flex gap-2">
           <button type="submit" className="btn-primary" disabled={saving}>{t('ledger.move')}</button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
         </div>
       </Form>
     </Modal>
@@ -112,9 +112,9 @@ export function SetFieldDialog({ rows, field, suppliers, orders, categories, sav
           </>
         )}
         {error && <p role="alert" className="text-xs text-red-500 dark:text-red-400">{error}</p>}
-        <div className="form-actions flex justify-end gap-2">
-          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <div className="form-actions flex gap-2">
           <button type="submit" className="btn-primary" disabled={saving}>{t('ledger.apply')}</button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
         </div>
       </Form>
     </Modal>
@@ -300,11 +300,12 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
         <p className="text-sm text-slate-500 dark:text-slate-400">{t('ledger.columns.total')} <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{formatRp(total)}</span></p>
         {error && <p role="alert" className="text-xs text-red-500 dark:text-red-400">{error}</p>}
         <div className="form-actions flex items-center gap-2 pt-1">
-          <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>
-          {/* The gap only on a computer: on a phone the three buttons share the row. */}
-          <span className="hidden dock:block flex-1" />
-          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          {/* Save first, as in every form; Delete apart at the far end (the
+              gap only on a computer: on a phone the three share the row). */}
           <button type="submit" className="btn-primary" disabled={saving}>{t('common.save')}</button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <span className="hidden dock:block flex-1" />
+          <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>
         </div>
       </Form>
     </Modal>

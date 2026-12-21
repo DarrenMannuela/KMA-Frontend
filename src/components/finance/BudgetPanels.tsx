@@ -12,8 +12,14 @@ import { suggestNextKasBonId } from '@/utils/KasBonId'
 import { monthLabel } from '@/utils/MonthUtils'
 import type { RecurringCost } from '@/types'
 import { Meter } from './FinanceCharts'
-import { budgetUsage, monthKey } from './financeStats'
+import { budgetLabel, budgetUsage, monthKey } from './financeStats'
 import type { LedgerRow } from './ledgerModel'
+
+/** "2026-11" (a recurring cost's last month added) as "November 2026". */
+function postedLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number)
+  return y && m ? monthLabel(y, m - 1) : key
+}
 
 /** An empty panel: what goes here, and the one button that starts it — the
  *  small text link in the corner was easy to miss beside a blank card. */
@@ -35,12 +41,13 @@ export function BudgetPanel({ year, month, costs, categories }: { year: number; 
   const { t } = useTranslation()
   const { data: budgets = [] } = useBudgets()
   const [editing, setEditing] = useState(false)
-  const lines = useMemo(() => budgetUsage(budgets, costs, monthKey(year, month)).map(u => ({ b: u.budget, label: u.label, spent: u.spent })), [budgets, costs, year, month])
+  // A whole-scope budget (no category) is named in the app's language, as the
+  // notifications and the Finance overview name it.
+  const lines = useMemo(() => budgetUsage(budgets, costs, monthKey(year, month)).map(u => ({ b: u.budget, label: budgetLabel(u.budget, t), spent: u.spent })), [budgets, costs, year, month, t])
 
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <Scale size={15} className="text-navy-500 dark:text-slate-400" aria-hidden />
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.budgetsHeading', { month: monthLabel(year, month) })}</h3>
         {lines.length > 0 && <button className="ml-auto btn-ghost btn-sm" onClick={() => setEditing(true)}><Pencil size={13} /> {t('finance.budgets.setBudgets')}</button>}
       </div>
@@ -51,10 +58,14 @@ export function BudgetPanel({ year, month, costs, categories }: { year: number; 
         <ul className="space-y-3">
           {lines.map(({ b, label, spent: s }) => (
             <li key={b.id}>
-              <div className="flex items-baseline gap-2 text-sm mb-1">
-                <span className={b.category ? 'text-slate-700 dark:text-slate-300' : 'font-medium text-navy-900 dark:text-slate-50'}>{label}</span>
-                <span className="ml-auto font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">{formatRp(s)} / {formatRp(b.amount)}</span>
-                <span className={`w-10 text-right text-xs tabular-nums ${s > b.amount ? 'text-red-600 font-semibold dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>{Math.round((s / b.amount) * 100)}%</span>
+              {/* The figures stay whole: on a phone they sit under the name on
+                  every row (not only where they'd break mid-amount beside it). */}
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm mb-1">
+                <span className={`min-w-0 basis-full sm:basis-auto ${b.category ? 'text-slate-700 dark:text-slate-300' : 'font-medium text-navy-900 dark:text-slate-50'}`}>{label}</span>
+                <span className="ml-auto flex items-baseline gap-2 whitespace-nowrap">
+                  <span className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">{formatRp(s)} / {formatRp(b.amount)}</span>
+                  <span className={`w-10 text-right text-xs tabular-nums ${s > b.amount ? 'text-red-600 font-semibold dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>{Math.round((s / b.amount) * 100)}%</span>
+                </span>
               </div>
               <Meter value={s} max={b.amount} />
             </li>
@@ -120,9 +131,9 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
             aria-label={t('finance.budgets.amountEachMonth')}
             onChange={e => setValues(v => ({ ...v, __new: e.target.value.replace(/\D/g, '').slice(0, 12) }))} />
         </div>
-        <div className="form-actions flex justify-end gap-2 pt-2">
-          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+        <div className="form-actions flex gap-2 pt-2">
           <button type="submit" className="btn-primary" disabled={setBudget.isPending}>{t('finance.budgets.saveBudgets')}</button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
         </div>
       </Form>
     </Modal>
@@ -155,7 +166,6 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <Repeat size={15} className="text-navy-500 dark:text-slate-400" aria-hidden />
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.recurringCosts')}</h3>
         {costs.length > 0 && <>
           <span className="text-xs text-slate-500 dark:text-slate-400">{t('finance.budgets.aMonth', { amount: formatRp(monthlyTotal) })}</span>
@@ -174,7 +184,7 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
               </label>
               <button className="flex-1 min-w-0 text-left min-h-[2.75rem] dock:min-h-0" onClick={() => setEditing(c)}>
                 <span className={`block truncate ${c.active ? 'text-slate-700 dark:text-slate-300' : 'text-slate-500 line-through dark:text-slate-400'}`}>{c.description || c.category}</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400">{c.category}{c.last_posted ? ` ${t('finance.budgets.lastAdded', { date: c.last_posted })}` : ''}</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">{c.category}{c.last_posted ? ` ${t('finance.budgets.lastAdded', { date: postedLabel(c.last_posted) })}` : ''}</span>
               </button>
               <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatRp(c.price)}</span>
             </li>
@@ -226,10 +236,10 @@ function RecurringEditor({ value, categories, onSave, onDelete, onClose }: {
           <input className="field font-mono" inputMode="numeric" pattern=".*[1-9].*" value={v.price ? v.price.toLocaleString('id-ID') : ''} onChange={e => setV({ ...v, price: Number(e.target.value.replace(/\D/g, '').slice(0, 12)) })} />
         </FormField>
         <div className="form-actions flex items-center gap-2 pt-1">
-          {onDelete && <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>}
-          <span className="hidden dock:block flex-1" />
-          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
           <button type="submit" className="btn-primary">{t('common.save')}</button>
+          <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <span className="hidden dock:block flex-1" />
+          {onDelete && <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} /> {t('common.delete')}</button>}
         </div>
       </Form>
     </Modal>

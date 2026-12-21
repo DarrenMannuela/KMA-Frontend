@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpRight, PiggyBank } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { formatRp } from '@/utils/money'
 import { productionHooks, operationHooks, supplierHooks } from '@/hooks'
 import { formatDateShort } from '@/utils/MonthUtils'
@@ -27,7 +27,6 @@ export function OrderCosts({ orderId, value }: { orderId: string; value: number 
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <PiggyBank size={16} className="text-navy-500" />
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('orderCosts.title')}</h3>
         {/* Open this order's lines in the Kas Bon sheet. Outlined with an
             arrow, so they read as links out and not as column labels. */}

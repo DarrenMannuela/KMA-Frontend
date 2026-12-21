@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { X, Printer } from 'lucide-react'
+import { useDialog } from '@/hooks/useDialog'
 import { format } from 'date-fns'
 import { formatRp } from '@/utils/money'
 import { priceForYear, sortPricesByRecency } from '@/utils/PriceHistory'
@@ -35,6 +37,11 @@ function PrintPhotoCell({ item }: { item: ClientItem }) {
 }
 
 export function ClientPriceListPrint({ client, year, items, pricesByItem, onClose }: ClientPriceListPrintProps) {
+  const { t } = useTranslation()
+  // A window like the app's others: Tab stays inside, Esc closes it, and
+  // focus goes back to Print Price List afterwards.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useDialog(panelRef, onClose)
   type Row = { item: ClientItem; latest: ClientItemPrice | undefined; previous: ClientItemPrice | undefined }
 
   const allRows = useMemo(() => {
@@ -85,15 +92,18 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
         }
       `}</style>
 
-      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl print:shadow-none print:rounded-none print:max-w-none">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 print:hidden">
-          <h2 className="font-display font-semibold text-navy-900">Price List {year} — {client.client_name}</h2>
-          <div className="flex items-center gap-2">
+      {/* The window stays white in dark mode too: it's the sheet that prints. */}
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="price-list-title" tabIndex={-1}
+        className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl outline-none print:shadow-none print:rounded-none print:max-w-none">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 print:hidden">
+          {/* Screen only, in the app's language; the sheet's own heading below prints unchanged. */}
+          <h2 id="price-list-title" className="font-display font-semibold text-navy-900 min-w-0">{t('priceListPrint.title', { year, client: client.client_name })}</h2>
+          <div className="flex items-center gap-2 shrink-0">
             <button onClick={() => window.print()} className="btn-primary !py-1.5 !px-3 text-sm inline-flex items-center gap-1.5">
-              <Printer size={15} /> Print
+              <Printer size={15} aria-hidden /> {t('priceListPrint.print')}
             </button>
-            <button onClick={onClose} className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500">
-              <X size={18} />
+            <button onClick={onClose} className="tap-square p-1.5 rounded-md hover:bg-slate-100 text-slate-500" aria-label={t('common.close')} title={t('common.close')}>
+              <X size={18} aria-hidden />
             </button>
           </div>
         </div>
@@ -104,9 +114,9 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
         {allRows.length > 0 && (
           <div className="px-6 py-3 border-b border-slate-100 print:hidden">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Items on this list</p>
-              <button onClick={toggleAll} className="text-xs text-navy-600 hover:underline">
-                {allChecked ? 'Uncheck all' : 'Check all'}
+              <p className="text-xs font-semibold text-slate-600">{t('priceListPrint.itemsOnList')}</p>
+              <button onClick={toggleAll} className="tap text-xs text-navy-600 hover:underline">
+                {allChecked ? t('priceListPrint.uncheckAll') : t('priceListPrint.checkAll')}
               </button>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 max-h-32 overflow-y-auto">
@@ -128,12 +138,12 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
           </div>
 
           {allRows.length === 0 ? (
-            <p className="text-center text-slate-400 text-sm py-8">No priced items yet for this client.</p>
+            <p className="text-center text-slate-500 text-sm py-8">{t('priceListPrint.noPriced')}</p>
           ) : rows.length === 0 ? (
-            <p className="text-center text-slate-400 text-sm py-8">No items checked above — pick at least one to print.</p>
+            <p className="text-center text-slate-500 text-sm py-8">{t('priceListPrint.noneChecked')}</p>
           ) : (
             // Only the table scrolls on a narrow screen; printing is unaffected.
-            <div className="overflow-x-auto print:overflow-visible">
+            <div className="overflow-x-auto print:overflow-visible" tabIndex={0} role="region" aria-label={t('priceListPrint.title', { year, client: client.client_name })}>
             <table className="w-full text-sm min-w-[480px] print:min-w-0">
               <thead>
                 <tr className="border-b-2 border-navy-900">

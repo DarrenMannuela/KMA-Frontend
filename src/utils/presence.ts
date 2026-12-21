@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { presenceApi, type PresenceEntry, type PresenceKind } from '@/api'
+import { isLive, onLivePresence } from '@/utils/liveUpdates'
+import { tabId } from '@/utils/tabId'
 
 /* Who else is working on which invoice, delivery or order.
  *
  * Each tab tells the server where it is every 15 seconds while it's in
  * front, and at once when it opens another record, makes a change, goes to
- * the background or closes; the answer is where everyone else is. The
- * server forgets a tab 45 seconds after its last word, so a phone that
- * died drops off by itself (see KMA's PresenceHandler.go).
+ * the background or closes; the answer is where everyone else is. When
+ * someone else moves, the server says so at once (utils/liveUpdates) and
+ * the tab asks again, so a badge appears within a second. The server
+ * forgets a tab 45 seconds after its last word, so a phone that died drops
+ * off by itself (see KMA's PresenceHandler.go).
  *
  * "Editing" means this person saved a change to the record in the last two
  * minutes, or is typing in one of its fields right now. */
@@ -16,14 +20,6 @@ import { presenceApi, type PresenceEntry, type PresenceKind } from '@/api'
 const HEARTBEAT_MS = 15_000
 const EDIT_WINDOW_MS = 2 * 60_000
 const STALE_MS = 45_000
-
-// A fresh id per page load: a reload says goodbye as it goes, then says
-// hello again under a new one.
-const tabId = (() => {
-  const bytes = new Uint8Array(12)
-  crypto.getRandomValues(bytes)
-  return 'tab-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
-})()
 
 type Place = { kind: PresenceKind; id: string }
 const placeKey = (p: Place) => `${p.kind}\u0000${p.id}`
@@ -72,8 +68,9 @@ async function send() {
     lastAnswer = Date.now()
     emit()
     // While someone else is editing the record open here, show their
-    // changes every 15 seconds rather than every minute.
-    if (front && here && qc) {
+    // changes every 15 seconds rather than every minute; only needed when
+    // this tab isn't hearing changes as they happen (utils/liveUpdates).
+    if (front && here && qc && !isLive()) {
       const key = placeKey(here)
       if (others.some(o => o.editing && placeKey(o) === key)) void qc.invalidateQueries({ refetchType: 'active' })
     }
@@ -101,7 +98,15 @@ function sayGoodbye() {
 let running = false
 let beat: ReturnType<typeof setInterval> | undefined
 let focusTimer: ReturnType<typeof setTimeout> | undefined
+let movedTimer: ReturnType<typeof setTimeout> | undefined
+let stopHearing: (() => void) | undefined
 const onVisibility = () => { void send() }
+// Someone else opened, left or started editing a record: ask again (once
+// for a few at a time), if anyone's looking.
+const onOthersMoved = () => {
+  clearTimeout(movedTimer)
+  movedTimer = setTimeout(() => { if (document.visibilityState === 'visible') void send() }, 200)
+}
 // Starting or stopping typing changes "editing"; tell the others soon, not
 // at the next beat.
 const onFocusChange = () => {
@@ -120,10 +125,13 @@ export function startPresence(client: QueryClient): () => void {
   document.addEventListener('focusin', onFocusChange)
   document.addEventListener('focusout', onFocusChange)
   window.addEventListener('pagehide', sayGoodbye)
+  stopHearing = onLivePresence(onOthersMoved)
   return () => {
     running = false
     clearInterval(beat)
     clearTimeout(focusTimer)
+    clearTimeout(movedTimer)
+    stopHearing?.()
     document.removeEventListener('visibilitychange', onVisibility)
     document.removeEventListener('focusin', onFocusChange)
     document.removeEventListener('focusout', onFocusChange)

@@ -449,12 +449,14 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">{t('invoiceForm.clientDetails')}</p>
+        {/* The client's link goes under the heading when they don't fit on
+            one line (a phone), instead of squeezing the heading onto two. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 mb-3">
+          <p className="text-sm font-semibold text-slate-700 whitespace-nowrap dark:text-slate-200">{t('invoiceForm.clientDetails')}</p>
           {client && (
             <button
               type="button"
-              className="tap inline-flex items-center gap-1 text-xs font-medium text-navy-600 hover:text-navy-800 dark:text-navy-200 dark:hover:text-white"
+              className="tap min-w-0 inline-flex items-center gap-1 text-left text-xs font-medium text-navy-600 hover:text-navy-800 dark:text-navy-200 dark:hover:text-white"
               onClick={() => navigate(`/clients/${client.id}`)}
             >
               <Building2 size={12} aria-hidden /> {t('invoiceForm.viewRecord', { name: client.client_name })}
@@ -513,7 +515,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 dark:text-slate-400">{t('invoiceForm.productionInfo')}</p>
+        <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.productionInfo')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Start Produksi">
             <UppercaseField className="field" value={form.start_produksi ?? ''}
@@ -527,7 +529,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 dark:text-slate-400">{t('invoiceForm.financials')}</p>
+        <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.financials')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Total (Rp)">
             <input className="field font-mono" type="text" inputMode="numeric"
@@ -566,7 +568,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3 dark:text-slate-400">{t('invoiceForm.dates')}</p>
+        <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.dates')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <FormField label="Tanggal Invoice" required>
             <input className="field" type="date" value={form.tanggal} onChange={set('tanggal')} />
@@ -585,7 +587,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       </div>
 
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 dark:text-slate-400">
+        <p className="text-sm font-semibold text-slate-700 mb-2 dark:text-slate-200">
           {t('invoiceForm.itemsOnInvoice', { count: items.length })}
         </p>
         {/* overflow-x-auto, not overflow-hidden: a long item name at phone
@@ -594,7 +596,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         <div className="rounded-lg border border-slate-100 overflow-x-auto text-xs dark:border-navy-800">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-navy-950">
-              <tr className="text-xs font-semibold text-slate-500 uppercase tracking-wider dark:text-slate-400">
+              <tr className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <th className="text-left p-2">{t('orders.detail.item')}</th>
                 <th className="text-center p-2">{t('orders.detail.size')}</th>
                 <th className="text-right p-2">{t('orders.detail.qty')}</th>

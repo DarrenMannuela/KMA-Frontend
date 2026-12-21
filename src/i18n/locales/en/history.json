@@ -21,7 +21,11 @@
       "invoice": "{{who}} created the invoice",
       "delivery": "{{who}} created the delivery"
     },
-    "updated": "{{who}} changed",
+    "updated": {
+      "order": "{{who}} changed the order",
+      "invoice": "{{who}} changed the invoice",
+      "delivery": "{{who}} changed the delivery"
+    },
     "renamed": "{{who}} changed the number from {{from}} to {{to}}",
     "cancelled": {
       "order": "{{who}} cancelled the order",

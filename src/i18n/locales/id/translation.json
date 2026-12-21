@@ -585,7 +585,10 @@
     "unitPrice": "Harga Satuan (Rp)",
     "subtotal": "Subtotal",
     "clearBreaks": "Hapus",
-    "addNote": "Tambah catatan"
+    "addNote": "Tambah catatan",
+    "catalogueHint": "Mengisi nama, ukuran, dan harga katalog terbaru di bawah — semuanya tetap bisa diubah, atau lewati dan ketik barang langsung.",
+    "itemNamePlaceholder": "cth. APRON",
+    "sizePlaceholder": "cth. S, M, L"
   },
   "deliveryPicker": {
     "item": "Barang",

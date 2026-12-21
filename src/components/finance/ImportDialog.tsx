@@ -232,7 +232,7 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
           </div>
 
           <section>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2 dark:text-slate-400">{t('financeImport.step1')}</h4>
+            <h4 className="text-sm font-semibold text-slate-700 mb-2 dark:text-slate-200">{t('financeImport.step1')}</h4>
             <div className="overflow-x-auto rounded-lg border border-slate-100 dark:border-navy-800">
               <table className="text-xs min-w-full">
                 <tbody>
@@ -265,7 +265,7 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
 
           {!hasIdColumn && (
             <section className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t('financeImport.step2')}</h4>
+              <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t('financeImport.step2')}</h4>
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="inline-flex items-center gap-2"><input type="radio" checked={grouping === 'single'} onChange={() => setGrouping('single')} /> {t('financeImport.allOnOne')}</label>
                 <label className="inline-flex items-center gap-2"><input type="radio" checked={grouping === 'perDate'} onChange={() => setGrouping('perDate')} disabled={!guess.targets.includes('date')} /> {t('financeImport.newPerDate')}</label>
@@ -282,7 +282,7 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
 
           {kind === 'production' && (unknownSuppliers.length > 0 || noSupplierRows) && (
             <section className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t('financeImport.suppliers')}</h4>
+              <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t('financeImport.suppliers')}</h4>
               {unknownSuppliers.map(name => {
                 const c = choiceFor(name)
                 return (
@@ -318,7 +318,7 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
           )}
 
           <section>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2 dark:text-slate-400">{t('financeImport.preview')}</h4>
+            <h4 className="text-sm font-semibold text-slate-700 mb-2 dark:text-slate-200">{t('financeImport.preview')}</h4>
             <div className="max-h-56 overflow-auto rounded-lg border border-slate-100 dark:border-navy-800">
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 text-slate-500 sticky top-0 dark:bg-navy-950 dark:text-slate-400">

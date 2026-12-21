@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Printer, Building2, ShoppingBag, MapPin } from 'lucide-react'
 import { format } from 'date-fns'
@@ -62,10 +63,16 @@ export function DeliveryDetailPage() {
             once docked. */}
         <div className="mt-2 dock:pl-12 min-w-0">
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-medium text-slate-600 dark:text-slate-300">{delivery.company}</span>
-            {delivery.contact_person && ` · ${delivery.contact_person}`}
-            {delivery.phone_number && <span className="font-mono whitespace-nowrap"> · {delivery.phone_number}</span>}
-            {delivery.date && <span className="whitespace-nowrap"> · {format(new Date(delivery.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+            {/* A phone gives the company its own line, so a wrap never
+                leaves a "·" hanging at a line's end. */}
+            <span className="block dock:inline font-medium text-slate-600 dark:text-slate-300">{delivery.company}</span>
+            {[
+              delivery.contact_person && <span key="c">{delivery.contact_person}</span>,
+              delivery.phone_number && <span key="p" className="font-mono whitespace-nowrap">{delivery.phone_number}</span>,
+              delivery.date && <span key="d" className="whitespace-nowrap">{format(new Date(delivery.date), 'dd MMM yyyy', { locale: dateLocale })}</span>,
+            ].filter(Boolean).map((part, i) => (
+              <Fragment key={i}><span className={i === 0 ? 'hidden dock:inline' : undefined}> · </span>{part}</Fragment>
+            ))}
           </p>
           {delivery.address && (
             <p className="mt-0.5 flex items-start gap-1 text-xs text-slate-500 dark:text-slate-400">

@@ -3,6 +3,8 @@ import { CancelledStamp } from '@/components/print/CancelledStamp'
 import { useState, useEffect, useLayoutEffect } from 'react'
 import type { CSSProperties } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { invoicesApi, ordersApi } from '@/api'
@@ -154,6 +156,7 @@ function EditableHeaderField({ label, value, onChange, placeholder, font }: {
 // The receipt for an invoice, made from the invoice and order; only printed.
 export function KwitansiPrintPage() {
   usePrintLightBody()
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const invoiceId = decodeURIComponent(id ?? '')
@@ -253,17 +256,16 @@ export function KwitansiPrintPage() {
   }
   const addTerlampir = () => setExtraTerlampir(prev => [...prev, ''])
 
-  if (isLoading) return <div className="p-8 text-slate-400">Loading…</div>
+  if (isLoading) return <div className="print-shell p-8"><LoadingState /></div>
   // A failed fetch shows Retry rather than "not found" or a wrong payment status.
   if (isError || isOrderError || isAllInvoicesError) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-red-400 mb-3">Couldn't load this invoice — check your connection and try again.</p>
-        <button onClick={() => { refetch(); refetchOrder(); refetchAllInvoices() }} className="btn-secondary">Retry</button>
+      <div className="print-shell p-8">
+        <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => { refetch(); refetchOrder(); refetchAllInvoices() }} />
       </div>
     )
   }
-  if (!invoice) return <div className="p-8 text-red-400">Invoice not found.</div>
+  if (!invoice) return <div className="print-shell p-8 text-red-600 dark:text-red-400">{t('invoicePage.notFound')}</div>
 
   // What this receipt is for (see invoiceAmount: a 0% DP is a full payment).
   const isFullInvoice = invoice.type === 'dp' && (invoice.down_payment ?? 0) === 0
@@ -305,7 +307,7 @@ export function KwitansiPrintPage() {
         : 'PELUNASAN BELUM DITERBITKAN'
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="print-shell">
       {/* Toolbar — hidden when printing */}
       <PrintToolbar
         title={`Kwitansi — ${invoice.id}`}
@@ -437,7 +439,7 @@ export function KwitansiPrintPage() {
                     <input
                       value={line}
                       onChange={e => updateTerlampir(idx, e.target.value.toUpperCase())}
-                      placeholder="Attachment…"
+                      placeholder={t('printSheet.attachmentPlaceholder')}
                       style={{ border: 'none', background: 'transparent', font: 'inherit', width: '100%', padding: 0 }}
                       className="placeholder:font-normal placeholder:text-slate-300"
                     />
@@ -445,7 +447,8 @@ export function KwitansiPrintPage() {
                       type="button"
                       onClick={() => removeTerlampir(idx)}
                       className="print:hidden"
-                      title="Remove this line"
+                      title={t('printSheet.removeLine')}
+                      aria-label={t('printSheet.removeLine')}
                       style={{ flexShrink: 0, width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', border: 'none', background: '#e2e8f0', color: '#64748b', fontSize: '11px', cursor: 'pointer' }}
                     >
                       ×
@@ -456,10 +459,10 @@ export function KwitansiPrintPage() {
               <button
                 type="button"
                 onClick={addTerlampir}
-                className="print:hidden btn-secondary flex items-center gap-1.5"
+                className="print:hidden sheet-btn flex items-center gap-1.5"
                 style={{ marginTop: '6px', fontSize: '11px', padding: '3px 8px' }}
               >
-                + Add attachment line
+                {t('printSheet.addAttachment')}
               </button>
             </div>
 

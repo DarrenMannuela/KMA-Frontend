@@ -226,10 +226,14 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
           </label>
         </div>
 
-        <div className="rounded-xl border border-slate-100 overflow-hidden dark:border-navy-800">
+        {/* The lines: ruled above and below, not a box of their own inside the
+            window (a box in a box). -mx-3 lets each line's padding bring its
+            fields flush with the ones above while a line's red tint, when it
+            has a problem, still has room around its text. */}
+        <div className="-mx-3 border-y border-slate-200 dark:border-navy-700">
           {/* The table layout from `dock` up: on a phone held sideways (md wide,
               but short) nine columns squeezed every field to a few letters. */}
-          <div className="hidden dock:grid grid-cols-[1.5rem_minmax(0,1.3fr)_minmax(0,1.6fr)_4.5rem_5.5rem_7rem_7rem_minmax(0,1fr)_2rem] gap-2 px-3 py-2 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-navy-950 dark:text-slate-400">
+          <div className="hidden dock:grid grid-cols-[1.5rem_minmax(0,1.3fr)_minmax(0,1.6fr)_4.5rem_5.5rem_7rem_7rem_minmax(0,1fr)_2rem] gap-2 px-3 py-2 border-b border-slate-100 text-xs font-semibold text-slate-600 dark:border-navy-800 dark:text-slate-300">
             <span />
             <span>{t('kasBon.supplierCategory')}</span>
             <span>{t('kasBon.bahanItem')}</span>
@@ -262,7 +266,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                   <div className="dock:hidden flex items-center gap-1.5 -mt-0.5 mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                     {prod ? <Factory size={13} aria-hidden /> : <Wrench size={13} aria-hidden />}
                     <span>{t('qFinance.ledger.lineN', { n: i + 1 })} · {prod ? 'Bahan' : t('common.operations')}</span>
-                    <button type="button" onClick={() => removeLine(l.key)} className="ml-auto w-11 h-11 -my-2 -mr-2 flex items-center justify-center rounded-md text-slate-500 hover:text-red-500 dark:text-slate-400" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
+                    <button type="button" onClick={() => removeLine(l.key)} className="ml-auto w-11 h-11 -my-2 -mr-2 flex items-center justify-center rounded-md text-slate-500 hover:text-red-600 dark:hover:text-red-400 dark:text-slate-400" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
                       <Trash2 size={15} />
                     </button>
                   </div>
@@ -346,7 +350,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                     />
                     <span className="text-right font-mono text-sm text-slate-700 tabular-nums dark:text-slate-300" aria-label={t('ledger.columns.total')}>{formatRp(draftTotal(l))}</span>
                     <input
-                      className="field col-span-2 dock:col-span-1 !py-1.5 font-mono text-xs"
+                      className="field col-span-2 dock:col-span-1 !py-1.5 min-h-[2.125rem] font-mono text-xs"
                       placeholder={t('ledger.columns.order')}
                       aria-label={t('ledger.orderOptional')}
                       list={orderListId}
@@ -354,7 +358,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                       onChange={e => setLine(l.key, { order_id: e.target.value.toUpperCase() })}
                       {...keys}
                     />
-                    <button type="button" onClick={() => removeLine(l.key)} className="hidden dock:block justify-self-end p-2 -m-1 rounded-md text-slate-400 hover:text-red-500 dark:text-slate-500" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
+                    <button type="button" onClick={() => removeLine(l.key)} className="hidden dock:block justify-self-end p-2 -m-1 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 dark:text-slate-500" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
                       <Trash2 size={14} />
                     </button>
                   </div>
@@ -397,7 +401,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
               )
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-3 px-3 py-2 bg-slate-50/60 border-t border-slate-100 dark:bg-navy-950/60 dark:border-navy-800">
+          <div className="flex flex-wrap items-center gap-3 px-3 py-2 border-t border-slate-100 dark:border-navy-800">
             <button type="button" onClick={() => { addLine(kind); focusLine(lines.length) }} className="btn-ghost btn-sm">
               <Plus size={13} /> {kind === 'production' ? t('kasBon.addBahan') : t('kasBon.addCost')}
             </button>
@@ -446,11 +450,11 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
           {t('kasBon.hint')}
         </p>
         {showErrors && !filled.length && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t('kasBon.addAtLeastOne')}</p>}
-        <div className="form-actions flex justify-end gap-2 pt-1">
-          <button type="button" className="btn-secondary" onClick={close}>{t('common.cancel')}</button>
+        <div className="form-actions flex gap-2 pt-1">
           <button type="button" className="btn-primary" onClick={submit} disabled={save.isPending}>
             {save.isPending ? t('common.saving') : t('kasBon.saveLines', { count: filled.length, n: filled.length || '' })}
           </button>
+          <button type="button" className="btn-secondary" onClick={close}>{t('common.cancel')}</button>
         </div>
       </div>
     </Modal>

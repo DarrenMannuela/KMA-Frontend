@@ -38,7 +38,16 @@
       "editContact": "Ubah Kontak",
       "removeConfirm": "Hapus kontak \"{{name}}\"?"
     },
-    "printPriceListEmpty": "Belum ada yang bisa dicetak: tambahkan barang di Katalog & Harga dulu"
+    "printPriceListEmpty": "Belum ada yang bisa dicetak: tambahkan barang di Katalog & Harga dulu",
+    "ordersTab": "Pesanan ({{count}})",
+    "orders": {
+      "errorWhat": "pesanan klien ini",
+      "none": "Belum ada pesanan yang ditautkan ke klien ini",
+      "noneHint": "Pesanan tertaut saat kliennya dipilih di formulir pesanan.",
+      "summary_one": "{{count}} pesanan · nilai {{total}}",
+      "summary_other": "{{count}} pesanan · nilai {{total}}",
+      "owed": "{{amount}} belum dibayar"
+    }
   },
   "catalogue": {
     "catalogue": "Katalog",
@@ -200,6 +209,7 @@
       "now": "Sekarang",
       "noPrice": "tanpa harga",
       "replaces": "mengganti {{amount}}",
+      "preview": "Harga baru per barang",
       "save_other": "Simpan {{count}} harga untuk {{year}}"
     }
   },
@@ -319,5 +329,14 @@
     "cancelled": "dibatalkan {{date}}, berhenti di sini",
     "invoiceCancelled": "dibatalkan",
     "partial": "sebagian · {{shipped}}/{{ordered}}"
+  },
+  "priceListPrint": {
+    "title": "Daftar Harga {{year}} — {{client}}",
+    "print": "Cetak",
+    "itemsOnList": "Barang di daftar ini",
+    "checkAll": "Centang semua",
+    "uncheckAll": "Hapus semua centang",
+    "noPriced": "Klien ini belum punya barang dengan harga.",
+    "noneChecked": "Belum ada barang yang dicentang di atas — pilih minimal satu untuk dicetak."
   }
 }

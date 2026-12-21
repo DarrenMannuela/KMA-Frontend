@@ -4,7 +4,7 @@ import { invoiceAmount } from '@/utils/invoiceAmount'
 import { orderPaymentStatus } from '@/utils/orderStatus'
 import { waLink, overdueReminderMessage, primaryContactPhone } from '@/utils/whatsapp'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
-import { ShoppingBag, Truck, Factory, Users, ArrowUpRight, Package, Receipt, BarChart3, MessageCircle } from 'lucide-react'
+import { ShoppingBag, Truck, Factory, Users, ArrowUpRight, Package, Receipt, MessageCircle } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
 import { TodoCard } from '@/components/dashboard/TodoCard'
@@ -215,14 +215,14 @@ function Kpi({ label, value, trend, months, kind, format: fmt, delta, sub, accen
   const isMobile = useIsMobile()
   const { active, setActive, readout } = useMonthReadout(months, trend, fmt)
   const chart = (
-    <span className={`${isMobile ? 'block w-full' : 'ml-auto'} ${accent ? 'text-gold-400' : 'text-navy-500 dark:text-navy-300'}`}>
+    <span className={`${isMobile ? 'block w-full' : 'ml-auto'} ${accent ? 'text-navy-200' : 'text-navy-500 dark:text-navy-300'}`}>
       <MiniTrend values={trend} months={months} kind={kind} format={fmt} label={label} accent={accent}
         width={isMobile ? 'fill' : 132} height={isMobile ? 60 : 44} active={active} onActive={setActive} />
     </span>
   )
   return (
     <div className={`h-full rounded-2xl p-5 flex flex-col gap-3 min-w-0 ${
-      accent ? 'bg-navy-900 text-white' : 'bg-white border border-slate-100 shadow-card dark:bg-navy-900 dark:border-navy-800'
+      accent ? 'bg-navy-900 text-white' : 'bg-white border border-slate-200/80 shadow-card dark:bg-navy-900 dark:border-navy-800'
     }`}>
       <span className={`text-sm font-medium ${accent ? 'text-navy-200' : 'text-slate-600 dark:text-slate-300'}`}>{label}</span>
       {/* The chart drops under the figure when both don't fit on one line,
@@ -261,7 +261,8 @@ function CostRow({ r }: { r: Omit<KpiProps, 'accent' | 'sub'> }) {
       width={isMobile ? 'fill' : 66} height={isMobile ? 52 : 32} active={active} onActive={setActive} />
   )
   return (
-    <div className="flex-1 px-4 py-3 min-w-0">
+    // On a phone it lines up with the cards above it (their p-5).
+    <div className={`flex-1 min-w-0 ${isMobile ? 'p-5' : 'px-4 py-3'}`}>
       {/* The chart sits beside the label so the amount keeps the full
           width (in this narrow card it pushed "Rp" onto its own line); on a
           phone it's under the amount, across the card. */}
@@ -271,7 +272,7 @@ function CostRow({ r }: { r: Omit<KpiProps, 'accent' | 'sub'> }) {
       </div>
       <p className="mt-0.5 font-mono font-semibold tabular-nums leading-tight text-lg text-navy-900 whitespace-nowrap dark:text-slate-50">{r.value}</p>
       {isMobile && <div className="mt-2 text-navy-500 dark:text-navy-300">{chart}</div>}
-      <p className={`text-[11px] font-medium mt-0.5 min-h-[1rem] ${readout ? 'text-slate-600 dark:text-slate-300' : TONE_TEXT[r.delta.tone]}`}
+      <p className={`text-[11px] font-medium ${isMobile ? 'mt-2' : 'mt-0.5'} min-h-[1rem] ${readout ? 'text-slate-600 dark:text-slate-300' : TONE_TEXT[r.delta.tone]}`}
         title={readout ? undefined : r.delta.title} aria-live="polite">
         {readout ? <>{readout.month}: <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{readout.value}</span></> : r.delta.text}
       </p>
@@ -282,7 +283,7 @@ function CostRow({ r }: { r: Omit<KpiProps, 'accent' | 'sub'> }) {
 // Production and Operations as one card: both are this month's spend.
 function CostKpis({ rows }: { rows: Omit<KpiProps, 'accent' | 'sub'>[] }) {
   return (
-    <div className="h-full rounded-2xl bg-white border border-slate-100 shadow-card min-w-0 flex flex-col divide-y divide-slate-100 dark:bg-navy-900 dark:border-navy-800 dark:divide-navy-800">
+    <div className="h-full rounded-2xl bg-white border border-slate-200/80 shadow-card min-w-0 flex flex-col divide-y divide-slate-100 dark:bg-navy-900 dark:border-navy-800 dark:divide-navy-800">
       {rows.map(r => <CostRow key={r.label} r={r} />)}
     </div>
   )
@@ -555,12 +556,11 @@ export function DashboardPage() {
           {/* Unpaid invoices, overdue first (oldest due date first). One list
               instead of an "overdue" card and a separate breakdown that
               repeated the same invoices. */}
-          <section ref={unpaidBox} className="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
+          <section ref={unpaidBox} className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 dark:border-navy-800">
               {/* The count badge wraps under the title on a phone instead of
                   folding the title onto three lines. */}
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                <Receipt className="w-4 h-4 text-navy-400 shrink-0" />
                 <h2 className="font-semibold text-navy-900 text-sm whitespace-nowrap dark:text-slate-50">{t('dashboard.unpaidTitle')}</h2>
                 {overdueInvoices.length > 0 && (
                   <span className="badge bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400">{t('dashboard.overdueCount', { count: overdueInvoices.length })}</span>
@@ -650,10 +650,9 @@ export function DashboardPage() {
           </section>
 
           {/* Recent orders */}
-          <section className="bg-white rounded-2xl border border-slate-100 shadow-card overflow-hidden fade-up delay-2 dark:bg-navy-900 dark:border-navy-800">
+          <section className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden fade-up delay-2 dark:bg-navy-900 dark:border-navy-800">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between dark:border-navy-800">
               <div className="flex items-center gap-2">
-                <ShoppingBag className="w-4 h-4 text-navy-400" />
                 <h2 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('dashboard.recentOrders')}</h2>
               </div>
               <Link to="/orders" className="tap flex items-center gap-1 -my-2 py-2 text-xs text-navy-600 hover:text-navy-800 dark:text-navy-300 dark:hover:text-slate-100 transition-colors font-medium">
@@ -713,8 +712,9 @@ export function DashboardPage() {
                           onKeyDown={(e) => onRowActivate(e, () => navigate(`/orders/${encodeURIComponent(o.id)}`))}
                         >
                           <td><span className="id-chip">{o.id}</span></td>
-                          <td className="font-medium text-navy-900 dark:text-slate-50">{o.company ?? '—'}</td>
-                          <td className="font-mono text-xs text-slate-500 dark:text-slate-400">{o.po_number ?? '—'}</td>
+                          {/* A long name keeps to two lines and a long PO to one (both whole on hover). */}
+                          <td className="font-medium text-navy-900 dark:text-slate-50"><span className="line-clamp-2" title={o.company ?? undefined}>{o.company ?? '—'}</span></td>
+                          <td className="font-mono text-xs text-slate-500 dark:text-slate-400"><span className="block max-w-[10rem] truncate" title={o.po_number ?? undefined}>{o.po_number ?? '—'}</span></td>
                           <td className="text-xs text-slate-500 whitespace-nowrap dark:text-slate-400">
                             {o.date ? format(new Date(o.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}
                           </td>
@@ -732,9 +732,8 @@ export function DashboardPage() {
 
         {/* Right column: this month in one chart, then shortcuts */}
         <div className="flex flex-col gap-4">
-          <section className="bg-white rounded-2xl border border-slate-100 shadow-card p-5 fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
+          <section className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5 fade-up delay-1 dark:bg-navy-900 dark:border-navy-800">
             <div className="flex items-center gap-2 mb-1">
-              <BarChart3 className="w-4 h-4 text-navy-400 shrink-0" />
               <h2 className="font-semibold text-navy-900 text-sm truncate dark:text-slate-50">{t('dashboardChart.title')}</h2>
               <Link to="/finance" className="tap ml-auto flex items-center gap-1 -my-2 py-2 text-xs text-navy-600 hover:text-navy-800 dark:text-navy-300 dark:hover:text-slate-100 transition-colors font-medium shrink-0">
                 {t('dashboard.yearly')} <ArrowUpRight className="w-3 h-3" />
@@ -751,8 +750,8 @@ export function DashboardPage() {
             <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{t(isMobile ? 'dashboardChart.hintTouch' : 'dashboardChart.hint')}</p>
           </section>
 
-          <section className="bg-white rounded-2xl border border-slate-100 shadow-card p-5 fade-up delay-2 dark:bg-navy-900 dark:border-navy-800">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500 mb-3 dark:text-slate-400">{t('dashboard.quickActions')}</h2>
+          <section className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5 fade-up delay-2 dark:bg-navy-900 dark:border-navy-800">
+            <h2 className="font-semibold text-navy-900 text-sm mb-3 dark:text-slate-50">{t('dashboard.quickActions')}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-1.5">
               {[
                 // Finance isn't listed: it's already a direct Sidebar entry.
@@ -766,9 +765,9 @@ export function DashboardPage() {
                   to={href}
                   state={CREATE_STATE}
                   className="flex items-center gap-2.5 px-3 py-2.5 min-h-[2.75rem] rounded-lg text-sm text-slate-600 dark:text-slate-300
-                             hover:bg-navy-900 hover:text-white dark:hover:bg-white/10 focus-visible:bg-navy-900 focus-visible:text-white dark:focus-visible:bg-white/10 outline-none transition-all duration-150 group"
+                             hover:bg-slate-100 hover:text-navy-900 dark:hover:bg-white/10 dark:hover:text-slate-50 focus-visible:bg-slate-100 focus-visible:text-navy-900 dark:focus-visible:bg-white/10 dark:focus-visible:text-slate-50 outline-none transition-colors duration-150 group"
                 >
-                  <Icon className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400 group-hover:text-gold-400 transition-colors" />
+                  <Icon className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-slate-400 group-hover:text-navy-700 dark:group-hover:text-slate-100 transition-colors" />
                   <span className="truncate">{label}</span>
                   <ArrowUpRight className="w-3 h-3 ml-auto shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </Link>

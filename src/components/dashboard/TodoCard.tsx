@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { differenceInCalendarDays, format } from 'date-fns'
-import { AlertCircle, CheckCircle2, ChevronRight, Factory, FileText, ListPlus, Repeat, Truck } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Factory, FileText, ListPlus, Repeat, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { itemHooks, deliveryItemHooks, useRecurringCosts } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
@@ -29,7 +29,7 @@ interface Waiting { order: Order; detail: string }
 
 /** What's waiting on someone, from every live order's next step (the same
  *  rules as the order page's journey, so the two always agree), plus this
- *  month's recurring costs not added yet. A tile per kind of step; picking
+ *  month's recurring costs not added yet. A row per kind of step; picking
  *  one lists its orders, each opening the order page, where the step's
  *  button does it. */
 export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
@@ -105,40 +105,40 @@ export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
     )
   }
 
-  const tile = 'w-full h-full text-left rounded-xl border px-3.5 py-3 flex items-center gap-3 transition-colors min-h-[2.75rem]'
+  // Rows, not tiles: a box per step inside the card was boxes in a box.
+  // Columns as fit at 16rem each; a hairline under each row.
+  const row = 'w-full text-left flex items-center gap-3 px-2 -mx-2 py-2 min-h-[2.75rem] rounded-lg transition-colors'
+  const idle = 'hover:bg-slate-50 dark:hover:bg-white/5'
   return (
-    <section className="bg-white rounded-2xl border border-slate-100 shadow-card p-4 sm:p-5 fade-up dark:bg-navy-900 dark:border-navy-800" aria-labelledby="todo-title">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mb-3">
+    <section className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 sm:p-5 fade-up dark:bg-navy-900 dark:border-navy-800" aria-labelledby="todo-title">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mb-2">
         <h2 id="todo-title" className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('todo.title')}</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">{t('todo.subtitle')}</p>
       </div>
-      {/* As many columns as fit at 16rem each, all tiles one height (rows too), so a lone tile on the next row matches. */}
-      <ul className="grid gap-2 auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
+      <ul className="grid gap-x-6 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
         {tiles.map(g => {
           const count = groups.get(g.key)!.length
           const selected = open === g.key
           return (
-            <li key={g.key}>
+            <li key={g.key} className="border-b border-slate-100 dark:border-navy-800">
               <button type="button" aria-expanded={selected} aria-controls="todo-orders"
                 onClick={() => setOpen(selected ? null : g.key)}
-                className={`${tile} ${selected
-                  ? 'border-navy-300 bg-navy-50 dark:border-navy-500 dark:bg-white/10'
-                  : 'border-slate-200 hover:bg-slate-50 dark:border-navy-700 dark:hover:bg-white/5'}`}>
+                className={`${row} ${selected ? 'bg-navy-50 dark:bg-white/10' : idle}`}>
                 <g.icon size={16} aria-hidden className={g.urgent ? 'text-red-600 dark:text-red-400 shrink-0' : 'text-navy-500 dark:text-navy-300 shrink-0'} />
-                <span className={`text-lg font-semibold tabular-nums ${g.urgent ? 'text-red-600 dark:text-red-400' : 'text-navy-900 dark:text-slate-50'}`}>{count}</span>
-                <span className="text-sm text-slate-600 leading-snug dark:text-slate-300">{t(`todo.groups.${g.key}`, { count })}</span>
+                <span className={`min-w-[1.5rem] text-base font-semibold tabular-nums ${g.urgent ? 'text-red-600 dark:text-red-400' : 'text-navy-900 dark:text-slate-50'}`}>{count}</span>
+                <span className="min-w-0 flex-1 text-sm text-slate-600 leading-snug dark:text-slate-300">{t(`todo.groups.${g.key}`, { count })}</span>
+                <ChevronDown size={15} aria-hidden className={`shrink-0 text-slate-400 transition-transform ${selected ? 'rotate-180' : ''}`} />
               </button>
             </li>
           )
         })}
         {recurringDue > 0 && (
-          <li>
-            <button type="button" onClick={() => navigate('/finance/budgets')}
-              className={`${tile} border-slate-200 hover:bg-slate-50 dark:border-navy-700 dark:hover:bg-white/5`}>
+          <li className="border-b border-slate-100 dark:border-navy-800">
+            <button type="button" onClick={() => navigate('/finance/budgets')} className={`${row} ${idle}`}>
               <Repeat size={16} aria-hidden className="text-navy-500 dark:text-navy-300 shrink-0" />
-              <span className="text-lg font-semibold tabular-nums text-navy-900 dark:text-slate-50">{recurringDue}</span>
-              <span className="text-sm text-slate-600 leading-snug dark:text-slate-300">{t('todo.groups.recurring', { count: recurringDue })}</span>
-              <ChevronRight size={15} aria-hidden className="ml-auto text-slate-400 shrink-0" />
+              <span className="min-w-[1.5rem] text-base font-semibold tabular-nums text-navy-900 dark:text-slate-50">{recurringDue}</span>
+              <span className="min-w-0 flex-1 text-sm text-slate-600 leading-snug dark:text-slate-300">{t('todo.groups.recurring', { count: recurringDue })}</span>
+              <ChevronRight size={15} aria-hidden className="text-slate-400 shrink-0" />
             </button>
           </li>
         )}

@@ -105,7 +105,7 @@ export function TwoFactorPage() {
   // ── Recovery codes, shown exactly once ──────────────────────────────
   if (step === 'recovery') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10 dark:bg-navy-950">
+      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10 dark:bg-navy-950">
         <div className="w-full max-w-md">
           <div className="text-center mb-6">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -117,7 +117,7 @@ export function TwoFactorPage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 dark:bg-navy-900 dark:border-navy-800">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 dark:bg-navy-900 dark:border-navy-800">
             <div className="grid grid-cols-2 gap-2 font-mono text-sm text-navy-900 bg-slate-50 rounded-lg p-4 dark:text-slate-50 dark:bg-navy-950">
               {recoveryCodes.map(c => <span key={c}>{c}</span>)}
             </div>
@@ -149,7 +149,7 @@ export function TwoFactorPage() {
   // ── Scan the QR, then verify a code from it ─────────────────────────
   if (step === 'scan') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10 dark:bg-navy-950">
+      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10 dark:bg-navy-950">
         <div className="w-full max-w-sm">
           <div className="text-center mb-6">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -161,13 +161,13 @@ export function TwoFactorPage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 flex flex-col items-center gap-4 dark:bg-navy-900 dark:border-navy-800">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col items-center gap-4 dark:bg-navy-900 dark:border-navy-800">
             {qrDataUrl && <img src={qrDataUrl} alt={t('auth.twoFactor.qrAlt')} width={200} height={200} className="rounded-lg dark:bg-white dark:p-3" />}
             <p className="font-mono text-xs text-slate-500 tracking-wider text-center break-all dark:text-slate-400">{groupSecret(secret)}</p>
 
             <form onSubmit={handleVerify} className="w-full flex flex-col gap-3 mt-2">
               <div>
-                <label htmlFor="verify-code" className="block text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1.5 dark:text-slate-400">
+                <label htmlFor="verify-code" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
                   {t('auth.twoFactor.enterCodeItShows')}
                 </label>
                 <input
@@ -184,7 +184,7 @@ export function TwoFactorPage() {
                   placeholder="000000"
                 />
               </div>
-              {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>}
+              {error && <p className="text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>}
               <button
                 type="submit"
                 disabled={submitting}
@@ -210,7 +210,7 @@ export function TwoFactorPage() {
   // ── Confirm the current password before starting setup ─────────────
   if (step === 'password') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
         <div className="w-full max-w-sm">
           <div className="text-center mb-8">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -220,9 +220,9 @@ export function TwoFactorPage() {
             <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">{t('auth.twoFactor.confirmSubtitle')}</p>
           </div>
 
-          <form onSubmit={handleStartSetup} className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800">
+          <form onSubmit={handleStartSetup} className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800">
             <div>
-              <label htmlFor="confirm-password" className="block text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1.5 dark:text-slate-400">{t('auth.password')}</label>
+              <label htmlFor="confirm-password" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">{t('auth.password')}</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
                 <input
@@ -242,7 +242,7 @@ export function TwoFactorPage() {
                 </button>
               </div>
             </div>
-            {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>}
+            {error && <p className="text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>}
             <button
               type="submit"
               disabled={submitting}
@@ -266,7 +266,7 @@ export function TwoFactorPage() {
 
   // ── Status: on/off, with the one action available from here ────────
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+    <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
       <div className="w-full max-w-sm">
         <button
           onClick={() => navigate('/')}
@@ -283,9 +283,9 @@ export function TwoFactorPage() {
           <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">{t('auth.twoFactor.subtitle')}</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 dark:bg-navy-900 dark:border-navy-800">
-          <div className={`flex items-center gap-3 rounded-lg px-4 py-3 ${enabled ? 'bg-green-50 dark:bg-green-500/10' : 'bg-amber-50 dark:bg-amber-500/10'}`}>
-            {enabled ? <Check className="w-5 h-5 text-green-600 shrink-0 dark:text-green-400" /> : <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 dark:text-amber-400" />}
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 dark:bg-navy-900 dark:border-navy-800">
+          <div className="flex items-center gap-2.5">
+            {enabled ? <Check className="w-5 h-5 text-green-600 shrink-0 dark:text-green-400" aria-hidden /> : <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 dark:text-amber-400" aria-hidden />}
             <p className={`text-sm font-medium ${enabled ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400'}`}>
               {enabled ? t('auth.twoFactor.statusOn') : t('auth.twoFactor.statusOff')}
             </p>
@@ -293,10 +293,10 @@ export function TwoFactorPage() {
 
           <button
             onClick={() => (enabled ? setConfirmDisable(true) : setStep('password'))}
-            className={`w-full mt-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+className={`w-full mt-5 justify-center !py-2.5 font-semibold ${
               enabled
-                ? 'border border-red-200 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10'
-                : 'bg-navy-900 text-white hover:bg-navy-800 dark:bg-gold-500 dark:text-navy-950 dark:hover:bg-gold-400'
+                ? 'btn border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10'
+                : 'btn-primary'
             }`}
           >
             {enabled ? t('auth.twoFactor.turnOffButton') : t('auth.twoFactor.turnOnButton')}

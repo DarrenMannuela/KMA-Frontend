@@ -19,6 +19,9 @@ import { useDialog } from '@/hooks/useDialog'
 const PAGE_ROWS = 100
 import { ScrollX } from './ScrollX'
 
+// CrudPage's wideOnly → the class that hides the column below that width.
+const WIDE_CLASS: Record<string, string> = { true: 'wide-only', xl: 'xl-only', lg: 'lg-only' }
+
 interface Column<T> {
   header: string
   key: keyof T | string
@@ -36,6 +39,18 @@ interface Column<T> {
   /** Mobile cards only: left out of the desktop table (whose other cells
    *  already carry it), so a wide table fits the screen. */
   mobileOnly?: boolean
+  /** Desktop table: shown only on a wide screen — `true` from 1360px up,
+   *  `'xl'` from 1280px up, `'lg'` from 1024px up; below that its room goes
+   *  to the columns that matter, so the table fits a smaller laptop or a
+   *  tablet without scrolling sideways. An `'lg'` column's value can stay on
+   *  an upright tablet as a line in a neighbouring cell, in an element with
+   *  the `tablet-only` class (globals.css). Fine in a table with in-cell
+   *  editing: the arrow keys step over a hidden column. */
+  wideOnly?: boolean | 'xl' | 'lg'
+  /** Desktop table: heading and values on the right, for numbers (amounts,
+   *  quantities), so their digits line up down the column. Not for a
+   *  column with `edit`. */
+  align?: 'right'
   /** Where the column goes on a phone's card: `title` (bold, first line),
    *  `meta` (the muted line under it, joined with ·), `amount` (right, in
    *  mono), `badge` (right, under the amount), `sheet` (only in the ⋯
@@ -229,8 +244,14 @@ export function CrudPage<T extends { id: string | number }>({
     const i = pageRows.findIndex(r => r.id === rowId)
     if (i < 0) return
     const row = pageRows[Math.min(Math.max(i + dRow, 0), pageRows.length - 1)]
-    const c = Math.min(Math.max(col + dCol, 0), tableColumns.length - 1)
-    if (row) cellRefs.current.get(`${row.id}:${c}`)?.focus()
+    if (!row) return
+    // Sideways, step over a column hidden at this width (wideOnly) or one
+    // with nothing to focus, so the arrows never stop dead on it.
+    for (let c = col + dCol; c >= 0 && c < tableColumns.length; c += dCol) {
+      const el = cellRefs.current.get(`${row.id}:${c}`)
+      if (el && el.getClientRects().length) { el.focus(); return }
+      if (!dCol) return
+    }
   }
   const arrowDeltas: Record<string, [number, number]> = {
     ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
@@ -248,7 +269,7 @@ export function CrudPage<T extends { id: string | number }>({
             <input
               data-kbd="search"
               aria-keyshortcuts="/"
-              className="field !pl-9 !pr-9 !py-2 text-sm"
+              className="field !pl-9 !pr-3 dock:!pr-9 !py-2 text-sm text-ellipsis"
               placeholder={t('common.searchPlaceholder', { what: title.toLowerCase() })}
               aria-label={t('common.searchPlaceholder', { what: title.toLowerCase() })}
               value={search}
@@ -258,10 +279,13 @@ export function CrudPage<T extends { id: string | number }>({
             {!search && <Kbd className="hidden dock:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">/</Kbd>}
           </div>
         )}
-        {filterBar}
+        {/* On a phone the filter takes a line of its own under the search
+            and Add (between them, it pushed Add onto a third line). */}
+        {filterBar && <div className="order-last basis-full sm:order-none sm:basis-auto">{filterBar}</div>}
         <div className="ml-auto flex items-center gap-3 shrink-0">
           <span className="hidden sm:inline text-xs text-slate-500 tabular-nums dark:text-slate-400" aria-live="polite">
-            {t('common.record', { count: filtered.length })}
+            {/* Blank while loading: "0 data" read as an empty list for a moment. */}
+            {!isLoading && t('common.record', { count: filtered.length })}
           </span>
           {!listEmpty && addButton}
         </div>
@@ -314,7 +338,10 @@ export function CrudPage<T extends { id: string | number }>({
                       card; on the second line it only wraps when it must. */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start gap-3">
-                      <div className="flex-1 min-w-0 text-[15px] font-medium leading-snug text-navy-900 break-words dark:text-slate-50">
+                      {/* At most three lines: a 60-letter company name beside a
+                          billion-rupiah amount ran to six. The ⋯ details and
+                          the record's own page show it whole. */}
+                      <div className="flex-1 min-w-0 text-[15px] font-medium leading-snug text-navy-900 break-words line-clamp-3 dark:text-slate-50">
                         {titleCol ? cell(titleCol) : String(row.id)}
                       </div>
                       {amountCol && <div className="shrink-0 pt-px font-mono font-semibold text-sm tabular-nums text-navy-900 text-right dark:text-slate-50 [&_*]:whitespace-nowrap">{cell(amountCol)}</div>}
@@ -351,7 +378,7 @@ export function CrudPage<T extends { id: string | number }>({
                 const sortable = !!sortGetter(c)
                 const dir = sort?.key === String(c.key) && sortBy ? sort.dir : null
                 return (
-                  <th key={String(c.key)} aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined}>
+                  <th key={String(c.key)} className={[c.wideOnly && WIDE_CLASS[String(c.wideOnly)], c.align === 'right' && '!text-right'].filter(Boolean).join(' ') || undefined} aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined}>
                     {sortable ? (
                       // The header itself is the control; its arrow shows
                       // the way it's sorted, or (faintly, on hover) that
@@ -360,7 +387,9 @@ export function CrudPage<T extends { id: string | number }>({
                         type="button"
                         onClick={() => cycleSort(String(c.key))}
                         title={t('uiPolish.sortBy', { column: c.header })}
-                        className="group/sort -mx-1 px-1 py-0.5 inline-flex items-center gap-1 rounded uppercase tracking-wider [font:inherit] hover:text-navy-900 dark:hover:text-slate-100"
+                        // A right-aligned column puts the arrow before its
+                        // heading, so the heading lines up with the numbers.
+                        className={`group/sort -mx-1 px-1 py-0.5 inline-flex items-center gap-1 rounded [font:inherit] hover:text-navy-900 dark:hover:text-slate-100 ${c.align === 'right' ? 'flex-row-reverse' : ''}`}
                       >
                         {c.header}
                         {dir === 'asc' ? <ArrowUp className="w-3 h-3" aria-hidden />
@@ -394,7 +423,11 @@ export function CrudPage<T extends { id: string | number }>({
                 } : undefined}
               >
                 {tableColumns.map((c, ci) => (
-                  <td key={String(c.key)} className={onCellEdit ? 'px-1 py-0.5' : undefined}>
+                  // Editable cells carry their own padding (the box that
+                  // shows on hover and focus), so the cell adds only 1px
+                  // and their text lines up with the column's header. (The
+                  // table's own td padding outranks a plain utility, hence !.)
+                  <td key={String(c.key)} className={`${onCellEdit ? '!px-px !py-1' : ''} ${c.wideOnly ? WIDE_CLASS[String(c.wideOnly)] : ''} ${c.align === 'right' ? 'text-right' : ''}`}>
                     {!onCellEdit ? (
                       c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key as string] ?? '—')
                     ) : c.edit ? (
@@ -414,7 +447,7 @@ export function CrudPage<T extends { id: string | number }>({
                       <div
                         ref={setCellRef(`${row.id}:${ci}`)}
                         tabIndex={-1}
-                        className="px-2.5 py-1.5 min-h-[2rem] flex items-center focus:outline-none focus:bg-navy-50/50 focus:ring-1 focus:ring-inset focus:ring-navy-400 dark:focus:bg-navy-800/50 rounded-sm"
+                        className={`px-2.5 py-1.5 min-h-[2rem] flex items-center ${c.align === 'right' ? 'justify-end' : ''} border border-transparent focus:outline-none focus:bg-navy-50/50 focus:ring-1 focus:ring-inset focus:ring-navy-400 dark:focus:bg-navy-800/50 rounded-sm`}
                         onKeyDown={e => {
                           const d = arrowDeltas[e.key]
                           if (d) { e.preventDefault(); moveFocus(row.id, ci, d[0], d[1]) }

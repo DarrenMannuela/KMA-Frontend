@@ -14,10 +14,12 @@ const ICONS: Record<AppNotification['kind'], LucideIcon> = {
   budget: Scale,
   recurring: Repeat,
 }
+// The icon alone in its colour: a tinted square on every row was a column
+// of boxes, fourteen red ones when that many invoices are late.
 const TONE: Record<AppNotification['tone'], string> = {
-  danger: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400',
-  warning: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
-  info: 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300',
+  danger: 'text-red-600 dark:text-red-400',
+  warning: 'text-amber-600 dark:text-amber-400',
+  info: 'text-slate-500 dark:text-slate-400',
 }
 const ORDER: Record<AppNotification['tone'], number> = { danger: 0, warning: 1, info: 2 }
 
@@ -83,12 +85,12 @@ export function NotificationBell() {
               <li key={n.id}>
                 <button type="button" onClick={() => go(n)}
                   className={`w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-slate-50 focus-visible:bg-slate-50 outline-none dark:hover:bg-white/5 dark:focus-visible:bg-white/5 ${seen ? 'opacity-60' : ''}`}>
-                  <span className={`mt-0.5 w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${TONE[n.tone]}`}><Icon size={16} aria-hidden /></span>
+                  <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${TONE[n.tone]}`} />
                   <span className="flex-1 min-w-0">
                     <span className={`block text-sm leading-snug text-navy-900 dark:text-slate-50 ${seen ? '' : 'font-medium'}`}>{n.title}</span>
                     {n.detail && <span className="block text-xs text-slate-500 truncate dark:text-slate-400">{n.detail}</span>}
                   </span>
-                  {!seen && <span className="mt-2 w-2 h-2 shrink-0 rounded-full bg-navy-600 dark:bg-gold-400" aria-label={t('notifications.unread')} />}
+                  {!seen && <span className="mt-2 w-2 h-2 shrink-0 rounded-full bg-navy-600 dark:bg-navy-300" aria-label={t('notifications.unread')} />}
                 </button>
               </li>
             )
@@ -121,7 +123,7 @@ export function NotificationBell() {
         )}
       </button>
       {open && !isMobile && (
-        <div role="dialog" aria-label={t('notifications.title')} className="absolute right-0 top-[calc(100%+8px)] z-40 w-[24rem] max-h-[70vh] overflow-y-auto bg-white rounded-xl border border-slate-100 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:bg-navy-900 dark:border-navy-800">
+        <div role="dialog" aria-label={t('notifications.title')} className="absolute right-0 top-[calc(100%+8px)] z-40 w-[24rem] max-h-[70vh] overflow-y-auto bg-white rounded-xl border border-slate-200 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] dark:bg-navy-900 dark:border-navy-700">
           {panel}
         </div>
       )}

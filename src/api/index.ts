@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { handleSessionExpired } from '@/api/authApi'
 import { localizeServerMessage } from '@/api/serverMessages'
+import { tabId } from '@/utils/tabId'
 import type {
   Order, Item, Invoice, Supplier, FinanceHeader, ProductionItem, OperationItem,
   FinanceBatch, FinanceBatchResult, Budget, RecurringCost,
@@ -51,7 +52,9 @@ export class ApiError extends Error {
 
 const http = axios.create({
   baseURL: '/api/v1',
-  headers: { 'Content-Type': 'application/json' },
+  // X-Tab: the server announces each change to every open tab with the id
+  // of the tab that made it, so this one can skip its own (utils/liveUpdates).
+  headers: { 'Content-Type': 'application/json', 'X-Tab': tabId },
 })
 
 http.interceptors.response.use(

@@ -144,7 +144,7 @@ export function UsersPage() {
                 <div className="text-sm text-slate-500 break-all dark:text-slate-400">{u.email}</div>
                 <div className="flex items-center gap-2 mt-2">
                   <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                    u.role === 'admin' ? 'bg-gold-50 text-gold-700 dark:bg-gold-500/15 dark:text-gold-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                    u.role === 'admin' ? 'bg-navy-50 text-navy-700 dark:bg-navy-500/20 dark:text-navy-100' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
                   }`}>
                     {t(`usersAdmin.roles.${u.role}`, { defaultValue: u.role })}
                   </span>
@@ -160,7 +160,7 @@ export function UsersPage() {
                       <button
                         onClick={() => setConfirmDeactivate(u)}
                         disabled={pendingId === u.id}
-                        className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-red-600 active:bg-red-50 dark:text-red-400 dark:active:bg-red-500/10 disabled:opacity-50"
+                        className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-slate-600 active:bg-red-50 active:text-red-700 dark:text-slate-300 dark:active:bg-red-500/10 dark:active:text-red-400 disabled:opacity-50"
                       >
                         <UserX className="w-4 h-4" aria-hidden />
                         {t('usersAdmin.deactivate')}
@@ -191,7 +191,7 @@ export function UsersPage() {
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-widest text-slate-500 dark:border-navy-800 dark:text-slate-400">
+              <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500 dark:border-navy-800 dark:text-slate-400">
                 <th className="px-5 py-3">{t('usersAdmin.name')}</th>
                 <th className="px-5 py-3">{t('usersAdmin.email')}</th>
                 <th className="px-5 py-3">{t('usersAdmin.role')}</th>
@@ -201,7 +201,7 @@ export function UsersPage() {
             </thead>
             <tbody>
               {users.map(u => (
-                <tr key={u.id} className="group border-b border-slate-50 last:border-0 hover:bg-slate-50/60 dark:border-navy-800/60 dark:hover:bg-white/5">
+                <tr key={u.id} className="group border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-navy-800/60 dark:hover:bg-white/5">
                   <td className="px-5 py-3 font-medium text-navy-900 dark:text-slate-100">
                     {u.name}
                     {isMe(u) && <span className="ml-2 badge bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200">{t('qShell.users.you')}</span>}
@@ -209,7 +209,7 @@ export function UsersPage() {
                   <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{u.email}</td>
                   <td className="px-5 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                      u.role === 'admin' ? 'bg-gold-50 text-gold-700 dark:bg-gold-500/15 dark:text-gold-300' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                      u.role === 'admin' ? 'bg-navy-50 text-navy-700 dark:bg-navy-500/20 dark:text-navy-100' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
                     }`}>
                       {t(`usersAdmin.roles.${u.role}`, { defaultValue: u.role })}
                     </span>

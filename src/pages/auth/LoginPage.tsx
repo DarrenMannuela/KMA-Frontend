@@ -99,7 +99,7 @@ export function LoginPage() {
 
   if (awaitingMfa) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
         <div className="w-full max-w-sm">
           <div className="text-center mb-8">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -113,10 +113,10 @@ export function LoginPage() {
 
           <form
             onSubmit={handleMfaSubmit}
-            className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
           >
             <div>
-              <label htmlFor="mfa-code" className="block text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1.5 dark:text-slate-400">
+              <label htmlFor="mfa-code" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
                 {useRecoveryCode ? t('auth.login.recoveryCode') : t('auth.login.code')}
               </label>
               <input
@@ -135,7 +135,7 @@ export function LoginPage() {
             </div>
 
             {error && (
-              <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>
+              <p className="text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>
             )}
 
             <button
@@ -169,10 +169,10 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+    <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <img src="/Logo.png" alt="" className="w-14 h-14 rounded-2xl object-contain mx-auto mb-4 bg-white shadow-card dark:ring-1 dark:ring-white/10" />
+          <img src="/Logo.png" alt="" className="w-14 h-14 rounded-2xl object-contain mx-auto mb-4 bg-white ring-1 ring-slate-200/80 dark:ring-white/10" />
           <h1 className="text-xl font-bold text-navy-900 dark:text-slate-50">{t('auth.login.title')}</h1>
           <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">{t('auth.login.subtitle')}</p>
         </div>
@@ -184,10 +184,10 @@ export function LoginPage() {
         )}
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
+          className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
         >
           <div>
-            <label htmlFor="email" className="block text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1.5 dark:text-slate-400">
+            <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
               {t('auth.login.email')}
             </label>
             <div className="relative">
@@ -207,7 +207,7 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1.5 dark:text-slate-400">
+            <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
               {t('auth.password')}
             </label>
             <div className="relative">
@@ -236,7 +236,7 @@ export function LoginPage() {
           </div>
 
           {error && (
-            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>
+            <p className="text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>
           )}
 
           {signedInElsewhere && (
@@ -244,7 +244,8 @@ export function LoginPage() {
               type="button"
               onClick={() => signIn(true)}
               disabled={submitting}
-              className="w-full py-2.5 rounded-lg border border-navy-200 text-navy-900 dark:border-navy-700 dark:text-slate-50 text-sm font-semibold
+              // Room at the sides: on a phone the long label ran to the border.
+              className="w-full min-h-[2.75rem] px-4 py-2.5 rounded-lg border border-navy-200 text-navy-900 dark:border-navy-700 dark:text-slate-50 text-sm font-semibold leading-snug text-balance
                          hover:bg-navy-50 dark:hover:bg-white/5 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {t('auth.login.signOutOther')}

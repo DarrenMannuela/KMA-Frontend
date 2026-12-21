@@ -23,10 +23,9 @@ const emptyQuickAddItem = () => ({ item_name: '', size: '', amount: 1, box_numbe
 
 // Alternating badge colors just to make adjacent boxes visually distinct at
 // a glance when scrolling a long list — the number itself is still the
-// source of truth, this is purely a scan-ability aid. Tinted rather than
-// solid everywhere (desktop used to get solid bars; a row of six different
-// saturated colors stacked down the page read as noisy, and the tinted
-// version already read calmer on phones).
+// source of truth, this is purely a scan-ability aid. Only the box's number
+// disc takes the colour: a whole header band per box in a different tint
+// (blue, teal, purple…) stacked down the page read as noisy.
 const BOX_BADGE_COLORS_LIGHT = [
   'bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200',
   'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
@@ -363,7 +362,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[420px]">
                     <thead>
-                      <tr className="text-xs text-slate-500 uppercase border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
+                      <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                         <th className="text-left p-3">{t('delivery.items.itemHeader')}</th>
                         <th className="text-left p-3">{t('delivery.items.sizeHeader')}</th>
                         <th className="text-right p-3">{t('delivery.items.totalQty')}</th>
@@ -390,16 +389,16 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
               const badgeColorLight = boxKey === 'unassigned' ? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300' : BOX_BADGE_COLORS_LIGHT[i % BOX_BADGE_COLORS_LIGHT.length]
               return (
                 <div key={boxKey} className="rounded-xl overflow-hidden border border-slate-200 dark:border-navy-700">
-                  <div className={`flex items-center justify-between px-4 py-3 gap-2 flex-wrap ${badgeColorLight}`}>
+                  <div className="flex items-center justify-between px-4 py-3 gap-2 flex-wrap bg-slate-50 border-b border-slate-100 dark:bg-navy-950/50 dark:border-navy-800">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex items-center justify-center w-7 h-7 rounded-full bg-white/60 font-bold text-xs shrink-0 dark:bg-navy-950/40">
+                      <span className={`flex items-center justify-center w-7 h-7 rounded-full font-bold text-xs shrink-0 ${badgeColorLight}`}>
                         {boxKey === 'unassigned' ? <Box size={14} /> : boxKey}
                       </span>
-                      <h3 className="font-semibold text-sm">
+                      <h3 className="font-semibold text-sm text-navy-900 dark:text-slate-50">
                         {boxKey === 'unassigned' ? t('delivery.items.noBoxAssigned') : t('delivery.items.box', { number: boxKey })}
                       </h3>
                     </div>
-                    <span className="text-xs">{t('delivery.items.itemCount', { count: boxItems.length })} · {t('common.pcs', { count: boxTotal })}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{t('delivery.items.itemCount', { count: boxItems.length })} · {t('common.pcs', { count: boxTotal })}</span>
                   </div>
                   {isMobile ? (
                     <div className="divide-y divide-slate-50 dark:divide-navy-800/60">
@@ -424,7 +423,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                       <table className="w-full text-sm min-w-[560px] table-fixed">
                         <colgroup><col /><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[22rem]" /></colgroup>
                         <thead>
-                          <tr className="text-xs text-slate-500 uppercase border-b border-slate-100 bg-slate-50 dark:text-slate-400 dark:border-navy-800 dark:bg-navy-950">
+                          <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                             <th className="text-left p-3">{t('delivery.items.itemHeader')}</th>
                             <th className="text-left p-3">{t('delivery.items.sizeHeader')}</th>
                             <th className="text-right p-3">{t('delivery.items.amountHeader')}</th>
@@ -477,7 +476,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                 <table className="w-full text-sm min-w-[480px] table-fixed">
                   <colgroup><col /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[22rem]" /></colgroup>
                   <thead>
-                    <tr className="text-xs text-slate-500 uppercase border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
+                    <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                       <th className="text-left p-3">{t('delivery.items.documentHeader')}</th>
                       <th className="text-right p-3">{t('delivery.items.amountHeader')}</th>
                       <th className="text-right p-3">{t('delivery.items.packageHeader')}</th>
@@ -672,21 +671,24 @@ function DeliveryItemRow({
             {t('delivery.items.packageColon', { number: item.box_number ?? '—' })}
           </div>
         )}
-        {/* Finger-sized (44px tall) and readable: these were 12px grey words. */}
+        {/* Finger-sized (44px tall) and readable: these were 12px grey words.
+            Tight padding and icon gap so all four fit one line on a 360px
+            phone
+            (Hapus used to drop onto a line of its own). */}
         <div className="flex items-center -ml-2 mt-1 flex-wrap">
-          <button className={`${ACTION} tap px-2 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
+          <button className={`${ACTION} tap px-1.5 !gap-1 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
             onClick={() => onDuplicate(item)}>
             <Copy size={14} aria-hidden /> {t('delivery.items.copy')}
           </button>
-          <button className={`${ACTION} tap px-2 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.editTooltip')}
+          <button className={`${ACTION} tap px-1.5 !gap-1 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.editTooltip')}
             onClick={startEdit}>
             <Pencil size={14} aria-hidden /> {t('delivery.items.edit')}
           </button>
-          <button className={`${ACTION} tap px-2 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
+          <button className={`${ACTION} tap px-1.5 !gap-1 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
             onClick={() => onFullEdit(item)}>
             <Replace size={14} aria-hidden /> {t('delivery.items.changeItem')}
           </button>
-          <button className={`${ACTION} tap px-2 ml-auto text-red-600 active:bg-red-50 dark:text-red-400 dark:active:bg-red-500/10`}
+          <button className={`${ACTION} tap px-1.5 !gap-1 ml-auto text-red-600 active:bg-red-50 dark:text-red-400 dark:active:bg-red-500/10`}
             onClick={() => onRequestDelete(item)}>
             <Trash2 size={14} aria-hidden /> {t('delivery.items.delete')}
           </button>

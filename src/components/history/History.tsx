@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Locale } from 'date-fns'
 import { format, isToday, isYesterday } from 'date-fns'
-import { ChevronDown, History as HistoryIcon } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { historyApi, type HistoryChange, type HistoryEntry, type PresenceKind } from '@/api'
 import { useAuth } from '@/contexts/auth'
 import { useDateLocale } from '@/i18n/dateLocale'
@@ -58,7 +58,7 @@ function sentence(t: TFunction, e: HistoryEntry, who: string) {
   const line = e.subject
   switch (e.action) {
     case 'created': return t(`history.created.${e.kind}`, { who })
-    case 'updated': return t('history.updated', { who })
+    case 'updated': return t(`history.updated.${e.kind}`, { who })
     case 'renamed': return t('history.renamed', { who, from: String(e.changes[0]?.from ?? ''), to: String(e.changes[0]?.to ?? '') })
     case 'cancelled': return t(`history.cancelled.${e.kind === 'invoice' ? 'invoice' : 'order'}`, { who })
     case 'reactivated': return t(`history.reactivated.${e.kind === 'invoice' ? 'invoice' : 'order'}`, { who })
@@ -159,7 +159,8 @@ export function HistoryList({ kind, id }: { kind: PresenceKind; id: string }) {
 }
 
 /** On an order's or delivery's page: closed, it shows the latest change in
- *  one line; open, the whole list. */
+ *  one line; open, the whole list. Its heading is words alone, like the
+ *  page's other cards (Pembayaran, Barang Pesanan). */
 export function HistoryPanel({ kind, id }: { kind: PresenceKind; id: string }) {
   const { t } = useTranslation()
   const locale = useDateLocale()
@@ -173,7 +174,6 @@ export function HistoryPanel({ kind, id }: { kind: PresenceKind; id: string }) {
       <h3 className="text-sm">
         <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(o => !o)}
           className="tap w-full flex items-center gap-2 text-left">
-          <HistoryIcon size={16} className="text-navy-500 shrink-0" aria-hidden />
           <span className="font-semibold text-navy-900 shrink-0 dark:text-slate-50">{t('history.title')}</span>
           {!open && latest && (
             <span className="flex-1 min-w-0 truncate text-xs font-normal text-slate-500 dark:text-slate-400">

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
+import { useTranslation } from 'react-i18next'
 import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, supplierHooks, productionHooks, operationHooks, buktiKasHooks } from '@/hooks'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { formatRp } from '@/utils/money'
@@ -48,6 +49,8 @@ function delta(now: number, before: number, vsLabel: string): string | null {
 
 export function FinanceReportPrintPage() {
   usePrintLightBody()
+  // tr, not t: t is this page's totals below.
+  const { t: tr } = useTranslation()
   const navigate = useNavigate()
   // The A4 page fits the screen (it overflowed both edges of a phone);
   // ZoomButton shows it at its real size instead.
@@ -114,18 +117,19 @@ export function FinanceReportPrintPage() {
     return [...sum.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 10)
   }, [periodCosts])
 
-  if (queries.some(q => q.isLoading)) return <LoadingState label="Loading the report…" />
+  if (queries.some(q => q.isLoading)) return <LoadingState label={tr('printPages.loadingReport')} />
   if (queries.some(q => q.isError)) {
-    return <div className="p-4 md:p-6"><div className="card"><ErrorState what="the finance data" onRetry={() => queries.forEach(q => q.refetch())} /></div></div>
+    return <div className="p-4 md:p-6"><div className="card"><ErrorState what={tr('printPages.reportData')} onRetry={() => queries.forEach(q => q.refetch())} /></div></div>
   }
 
   const title = isYear ? 'Yearly Report' : 'Monthly Report'
   const margin = t.invoiced ? Math.round((t.profit / t.invoiced) * 100) : null
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="print-shell">
       {/* Toolbar — hidden when printing */}
-      <PrintToolbar title={`${title} — ${periodLabel(period)}`} onBack={() => navigate(-1)} onPrint={() => window.print()} />
+      {/* The bar's title is in the app's language; the sheet's own heading prints as before. */}
+      <PrintToolbar title={tr(isYear ? 'printPages.reportYear' : 'printPages.reportMonth', { period: periodLabel(period) })} onBack={() => navigate(-1)} onPrint={() => window.print()} />
 
       <div className="p-3 dock:p-8 print:p-0 overflow-x-auto print:overflow-visible" ref={scaleContainerRef}>
         {/* Centred by its margins, not flexbox: a centred page wider than the

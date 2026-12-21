@@ -73,9 +73,9 @@ export function PresenceNotice({ kind, id, className = '' }: { kind: PresenceKin
     <div role="status" className={`print:hidden ${list.length ? className : 'sr-only'}`}>
       {list.length > 0 && (
         <div data-presence-notice
-          className={`inline-flex max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${editing
-            ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200'
-            : 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200'}`}>
+          className={`inline-flex max-w-full items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs font-medium ${editing
+            ? 'bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200'
+            : 'bg-sky-50 text-sky-900 dark:bg-sky-500/10 dark:text-sky-200'}`}>
           <span className="flex -space-x-1.5">
             {list.slice(0, 3).map(o => <PresenceAvatar key={o.user_id} who={o} />)}
           </span>

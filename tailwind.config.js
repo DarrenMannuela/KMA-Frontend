@@ -59,7 +59,7 @@ export default {
         },
       },
       boxShadow: {
-        card:       '0 1px 3px rgba(10,15,30,0.08), 0 4px 16px rgba(10,15,30,0.04)',
+        card:       '0 1px 2px rgba(10,15,30,0.04)',
         'card-hover': '0 2px 8px rgba(10,15,30,0.12), 0 8px 32px rgba(10,15,30,0.08)',
         sidebar:    '4px 0 24px rgba(10,15,30,0.15)',
       },

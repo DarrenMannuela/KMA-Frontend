@@ -49,11 +49,11 @@ export function SectionTabs({ tabs: TABS, labelKey }: { tabs: SectionTab[]; labe
                     beside ? 'gap-1.5 min-h-[2.75rem] text-left' : 'flex-col sm:flex-row gap-0.5 sm:gap-1.5 min-h-[3.25rem] sm:min-h-[2.75rem] text-center'
                   } ${
                     active
-                      ? 'bg-navy-900 text-white dark:bg-gold-500 dark:text-navy-950'
+                      ? 'bg-navy-100 text-navy-900 dark:bg-white/10 dark:text-slate-50'
                       : 'text-slate-600 active:bg-slate-100 dark:text-slate-300 dark:active:bg-white/5'
                   }`}
                 >
-                  <Icon className={`${beside ? 'w-4 h-4' : 'w-[18px] h-[18px] sm:w-4 sm:h-4'} shrink-0 ${active ? '' : 'text-navy-500 dark:text-navy-300'}`} aria-hidden />
+                  <Icon className={`${beside ? 'w-4 h-4' : 'w-[18px] h-[18px] sm:w-4 sm:h-4'} shrink-0 ${active ? 'text-navy-700 dark:text-slate-100' : 'text-navy-500 dark:text-navy-300'}`} aria-hidden />
                   <span className="min-w-0 break-words">{t(tab.labelKey)}</span>
                 </NavLink>
               )
@@ -70,12 +70,14 @@ export function SectionTabs({ tabs: TABS, labelKey }: { tabs: SectionTab[]; labe
               end={end}
               className={({ isActive }) =>
                 `inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  // Gold underline in dark mode: navy-900 on the navy-950 bar was invisible.
-                  isActive ? 'border-navy-900 text-navy-900 dark:border-gold-400 dark:text-slate-50' : 'border-transparent text-slate-500 hover:text-navy-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:border-navy-600'
+                  // A light underline in dark mode: navy-900 on the navy-950 bar was invisible.
+                  isActive ? 'border-navy-900 text-navy-900 dark:border-slate-200 dark:text-slate-50' : 'border-transparent text-slate-500 hover:text-navy-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:border-navy-600'
                 }`
               }
             >
-              <Icon className="w-4 h-4" />
+              {/* Words only below 1280px, so all six of Finance's tabs fit a
+                  1024px screen and a tablet held upright. */}
+              <Icon className="w-4 h-4 hidden xl:block" aria-hidden />
               {t(labelKey)}
             </NavLink>
           ))}

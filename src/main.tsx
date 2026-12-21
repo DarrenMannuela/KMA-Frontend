@@ -40,10 +40,11 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      // Two people on the same order, Kas Bon or DO see each other's saves
-      // within a minute, not only when they come back to the tab. Only
-      // while the tab is visible, so a page left open in the background
-      // costs nothing.
+      // Others' saves arrive within a second (utils/liveUpdates); this is
+      // the safety net for when that connection is down, so two people on
+      // the same order, Kas Bon or DO still see each other's saves within a
+      // minute. Only while the tab is visible, so a page left open in the
+      // background costs nothing.
       refetchInterval: 60_000,
       refetchIntervalInBackground: false,
       // One more try for a dropped connection or a server hiccup (5xx), but

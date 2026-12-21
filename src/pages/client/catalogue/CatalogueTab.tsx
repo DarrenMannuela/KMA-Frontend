@@ -183,7 +183,10 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
       {/* The tab's own heading (screen readers), so the cards' titles below
           don't skip a level under the client's name. */}
       <h2 className="sr-only">{t('catalogue.catalogue')}</h2>
-      <Card bodyClassName="p-4 space-y-3">
+      {/* One card: the toolbar heads the table it works on, rather than a
+          card of buttons stacked over a card of rows. */}
+      <Card bodyClassName="p-0">
+        <div className="p-4 space-y-3 border-b border-slate-100 dark:border-navy-800">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[180px] max-w-xs">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" aria-hidden />
@@ -229,9 +232,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
             <button className="tap ml-auto font-medium text-navy-600 hover:underline dark:text-navy-200" onClick={() => onPrint(year)}>{t('catalogue.printYearList', { year })}</button>
           </div>
         )}
-      </Card>
-
-      <Card bodyClassName="p-0">
+        </div>
         {isLoading ? <LoadingState /> : isError ? <ErrorState what={t('catalogue.errorWhat')} onRetry={onRetry} /> : !items.length ? (
           <div className="py-14 text-center">
             <Package className="w-9 h-9 text-slate-200 mx-auto mb-3 dark:text-navy-800" />
@@ -256,7 +257,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                     <input type="checkbox" aria-label={t('catalogue.selectAllShown')} checked={shown.every(i => selected.has(i.id))}
                       onChange={() => toggle(shown.map(i => i.id))} />
                   </th>
-                  <th className="text-left font-medium px-2 py-2.5">{t('catalogue.itemSize')}</th>
+                  <th className="text-left font-medium px-2 py-2.5 whitespace-nowrap">{t('catalogue.itemSize')}</th>
                   <th className="hidden md:table-cell text-right font-medium px-2 py-2.5 w-32">{prevYear}</th>
                   <th className="text-right font-medium px-2 py-2.5 w-36 text-navy-900 dark:text-slate-100">{year}</th>
                   <th className="hidden sm:table-cell text-right font-medium px-2 py-2.5 w-20">{t('catalogue.change')}</th>
@@ -270,7 +271,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                   const groupSales = g.items.flatMap(i => sales.get(itemKey(i.item_name, i.size)) ?? [])
                   const withPhoto = g.items.find(i => i.photo_path) ?? g.items[0]
                   return [
-                    <tr key={`g-${g.name}`} className="bg-slate-50/70 border-t border-slate-100 dark:bg-navy-950/70 dark:border-navy-800">
+                    <tr key={`g-${g.name}`} className="bg-slate-50/70 border-t border-slate-100 dark:bg-white/[0.03] dark:border-navy-800">
                       <td className="px-3 py-2">
                         <input type="checkbox" aria-label={t('catalogue.selectAllSizesOf', { name: g.name })} checked={ids.every(id => selected.has(id))} onChange={() => toggle(ids)} />
                       </td>
@@ -302,14 +303,14 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                             <input type="checkbox" aria-label={t('catalogue.selectItem', { name: itemLabel(item) })} checked={selected.has(item.id)} onChange={() => toggle([item.id])} />
                           </td>
                           <td className="px-2 py-1 pl-4 md:pl-14">
-                            <button onClick={() => open(item)} className="text-slate-700 hover:text-navy-700 hover:underline dark:text-slate-300">
+                            <button onClick={() => open(item)} className="text-left whitespace-nowrap text-slate-700 hover:text-navy-700 hover:underline dark:text-slate-300">
                               {item.size || <span className="text-slate-500 dark:text-slate-400">{t('catalogue.oneSize')}</span>}
                             </button>
                           </td>
                           <td className="hidden md:table-cell px-2 py-1 text-right font-mono text-slate-500 dark:text-slate-400">
                             {before ? <>{formatRp(before.price)}{before.year !== prevYear && <span className="text-[10px] ml-1">({before.year})</span>}</> : '—'}
                           </td>
-                          <td className="px-1 py-0.5 text-right font-mono">
+                          <td className="px-1 py-0.5 text-right font-mono whitespace-nowrap">
                             <EditableCell type="number" value={now?.price ?? null} placeholder={t('catalogue.setPrice')}
                               format={v => <span className="font-semibold text-navy-900 dark:text-slate-100">{formatRp(Number(v))}</span>}
                               onSave={v => setPrice(item, Number(v))} />
@@ -352,7 +353,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
       </Card>
 
       {notListed.length > 0 && (
-        <Card title={t('catalogue.notListedTitle', { count: notListed.length })} icon={Package}
+        <Card title={t('catalogue.notListedTitle', { count: notListed.length })}
           actions={
             <button className="btn-secondary btn-sm" disabled={!toAdd.length || save.isPending} onClick={addFromOrders}>
               {toAdd.length === notListed.length ? t('catalogue.addThemAll') : t('catalogue.addSome', { count: toAdd.length })}

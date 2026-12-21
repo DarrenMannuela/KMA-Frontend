@@ -19,11 +19,11 @@ export function PrintLayoutToggle({ state, open, onToggle, compact = false }: { 
       title={t('shortcuts.withKey', { action: t('printLayout.button'), key: 'L' })}
       // compact: the phone's version, a full 44px target.
       className={`relative rounded transition-colors flex items-center justify-center gap-1.5 ${
-        compact ? 'h-11 px-3 rounded-lg text-sm font-medium border' : 'px-2 py-1 text-xs font-medium border'} ${
-        open ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+        compact ? 'h-11 px-3 rounded-lg text-sm font-medium border' : 'px-4 py-2 rounded-lg text-sm font-medium border'} ${
+        open ? 'bg-navy-900 dark:bg-navy-600 text-white border-navy-900 dark:border-navy-500' : 'bg-white dark:bg-navy-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-navy-700 hover:border-slate-300 dark:hover:border-navy-600'
       }`}
     >
-      <SlidersHorizontal size={compact ? 17 : 13} aria-hidden /> {t('printLayout.button')}
+      <SlidersHorizontal size={compact ? 17 : 14} aria-hidden /> {t('printLayout.button')}
       {state.dirty && <span className={`absolute w-2 h-2 rounded-full bg-amber-500 ${compact ? 'top-2 right-2' : '-top-1 -right-1'}`} aria-label={t('printLayout.unsavedShort')} />}
     </button>
   )
@@ -56,10 +56,10 @@ function Slider({ id, label, hint, value, display, limits, disabled, onChange }:
   return (
     <div className={disabled ? 'opacity-50' : undefined}>
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-sm text-slate-700">{label}</label>
-        <span className="text-xs tabular-nums text-slate-500">{display}</span>
+        <label htmlFor={id} className="text-sm text-slate-700 dark:text-slate-200">{label}</label>
+        <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{display}</span>
       </div>
-      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
       <input
         id={id}
         type="range"
@@ -125,25 +125,25 @@ export function PrintLayoutPanel({ docType, state, open, onClose }: {
 
   return (
     <aside
-      className="print:hidden fixed z-20 bg-white border-slate-200 flex flex-col shadow-[0_8px_30px_rgba(15,23,42,0.12)]
+      className="print:hidden fixed z-20 bg-white dark:bg-navy-900 border-slate-200 dark:border-navy-700 flex flex-col shadow-[0_8px_30px_rgba(15,23,42,0.12)]
         inset-x-0 bottom-0 max-h-[55vh] rounded-t-2xl border-t
         lg:inset-x-auto lg:right-0 lg:top-[var(--pl-top)] lg:bottom-0 lg:max-h-none lg:w-[336px] lg:rounded-none lg:border-t-0 lg:border-l"
       style={{ '--pl-top': `${top}px` } as React.CSSProperties}
       aria-label={t('printLayout.title', { doc: t(`printLayout.doc.${docType}`) })}
     >
-      <div className="flex items-start justify-between gap-2 px-4 pt-4 pb-3 border-b border-slate-100">
+      <div className="flex items-start justify-between gap-2 px-4 pt-4 pb-3 border-b border-slate-100 dark:border-navy-800">
         <div>
-          <h2 className="text-sm font-semibold text-navy-900">{t('printLayout.title', { doc: t(`printLayout.doc.${docType}`) })}</h2>
-          <p className="text-xs text-slate-500 mt-0.5">{t('printLayout.sharedNote')}</p>
+          <h2 className="text-sm font-semibold text-navy-900 dark:text-slate-50">{t('printLayout.title', { doc: t(`printLayout.doc.${docType}`) })}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('printLayout.sharedNote')}</p>
         </div>
-        <button type="button" onClick={onClose} className="p-1.5 -m-1 rounded text-slate-500 hover:text-navy-900 hover:bg-slate-100" aria-label={t('common.close')}>
+        <button type="button" onClick={onClose} className="p-1.5 -m-1 rounded text-slate-500 dark:text-slate-400 hover:text-navy-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10" aria-label={t('common.close')}>
           <X size={16} />
         </button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
         <div>
-          <label htmlFor="pl-font" className="text-sm text-slate-700">{t('printLayout.font')}</label>
+          <label htmlFor="pl-font" className="text-sm text-slate-700 dark:text-slate-200">{t('printLayout.font')}</label>
           <select id="pl-font" className="field mt-1" value={layout.font} onChange={e => change({ font: e.target.value as PrintFont })}>
             <option value="default">{t(docType === 'invoice' ? 'printLayout.fontDefaultInvoice' : 'printLayout.fontDefault')}</option>
             {Object.entries(PRINT_FONTS).map(([key, f]) => <option key={key} value={key}>{f.label}</option>)}
@@ -151,8 +151,8 @@ export function PrintLayoutPanel({ docType, state, open, onClose }: {
         </div>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm text-slate-700 mb-1">{t('printLayout.logo')}</legend>
-          <div className="grid grid-cols-4 rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+          <legend className="text-sm text-slate-700 dark:text-slate-200 mb-1">{t('printLayout.logo')}</legend>
+          <div className="grid grid-cols-4 rounded-lg border border-slate-200 dark:border-navy-700 p-0.5 bg-slate-50 dark:bg-white/5">
             {logoOptions.map(o => (
               <button
                 key={o.value}
@@ -160,20 +160,20 @@ export function PrintLayoutPanel({ docType, state, open, onClose }: {
                 aria-pressed={layout.logoPosition === o.value}
                 onClick={() => change({ logoPosition: o.value })}
                 className={`py-1.5 text-xs rounded-md transition-colors ${
-                  layout.logoPosition === o.value ? 'bg-white text-navy-900 font-medium shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:text-navy-900'
+                  layout.logoPosition === o.value ? 'bg-white dark:bg-navy-700 text-navy-900 dark:text-slate-50 font-medium shadow-sm ring-1 ring-slate-200 dark:ring-navy-600' : 'text-slate-600 dark:text-slate-300 hover:text-navy-900 dark:hover:text-white'
                 }`}
               >
                 {o.label}
               </button>
             ))}
           </div>
-          <p className="text-xs text-slate-500">{t(`printLayout.logoHint.${docType}`)}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t(`printLayout.logoHint.${docType}`)}</p>
           <Slider id="pl-logo" label={t('printLayout.logoSize')} value={layout.logoSize} display={`${fmt(layout.logoSize)} px`}
             limits={PRINT_LIMITS.logoSize} disabled={layout.logoPosition === 'none'} onChange={v => change({ logoSize: v })} />
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-navy-900 mb-1">{t('printLayout.textSizes')}</legend>
+          <legend className="text-sm font-medium text-navy-900 dark:text-slate-50 mb-1">{t('printLayout.textSizes')}</legend>
           {SIZE_FIELDS.map(f => (
             <Slider key={f.key} id={`pl-${f.key}`} label={t(f.label)}
               hint={docType === 'kwitansi' && f.key === 'titleSize' ? t('printLayout.kwitansiTitleHint') : undefined}
@@ -186,13 +186,13 @@ export function PrintLayoutPanel({ docType, state, open, onClose }: {
 
         {/* Back to how the document printed before any layout (still needs Save). */}
         <button type="button" onClick={state.resetToDefaults} disabled={state.isDefault}
-          className="text-xs text-slate-500 hover:text-navy-900 underline underline-offset-2 disabled:no-underline disabled:opacity-40 disabled:cursor-not-allowed">
+          className="text-xs text-slate-500 dark:text-slate-400 hover:text-navy-900 dark:hover:text-white underline underline-offset-2 disabled:no-underline disabled:opacity-40 disabled:cursor-not-allowed">
           {t('printLayout.reset')}
         </button>
       </div>
 
-      <div className="border-t border-slate-100 px-4 py-3 space-y-2">
-        {state.dirty && <p className="text-xs text-amber-700">{t('printLayout.unsaved')}</p>}
+      <div className="border-t border-slate-100 dark:border-navy-800 px-4 py-3 space-y-2">
+        {state.dirty && <p className="text-xs text-amber-700 dark:text-amber-400">{t('printLayout.unsaved')}</p>}
         <div className="flex items-center justify-end gap-2">
           {state.dirty && <button type="button" onClick={state.cancel} className="btn-secondary btn-sm whitespace-nowrap">{t('printLayout.discard')}</button>}
           <button type="button" onClick={state.save} disabled={!state.dirty || state.isSaving} className="btn-primary btn-sm whitespace-nowrap">

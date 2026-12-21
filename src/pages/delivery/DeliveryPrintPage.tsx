@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { deliveryApi, deliveryItemApi } from '@/api'
@@ -19,6 +21,7 @@ import type { Delivery, DeliveryItem } from '@/types'
 // grand total.
 export function DeliveryPrintPage() {
   usePrintLightBody()
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const deliveryId = decodeURIComponent(id ?? '')
@@ -84,17 +87,16 @@ export function DeliveryPrintPage() {
   const printLayout = usePrintLayout(delivery?.type === 'DO' ? 'do' : 'sj')
   const [layoutOpen, setLayoutOpen] = useState(false)
 
-  if (isLoading || itemsLoading) return <div className="p-8 text-slate-400">Loading…</div>
+  if (isLoading || itemsLoading) return <div className="print-shell p-8"><LoadingState /></div>
   // A failed fetch (delivery or items) shows Retry, never an empty slip.
   if (isError || itemsError) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-red-400 mb-3">Couldn't load this delivery — check your connection and try again.</p>
-        <button onClick={() => { refetch(); refetchItems() }} className="btn-secondary">Retry</button>
+      <div className="print-shell p-8">
+        <ErrorState what={t('printSheet.thisDelivery')} onRetry={() => { refetch(); refetchItems() }} />
       </div>
     )
   }
-  if (!delivery) return <div className="p-8 text-red-400">Delivery not found.</div>
+  if (!delivery) return <div className="print-shell p-8 text-red-600 dark:text-red-400">{t('printSheet.deliveryNotFound')}</div>
 
   const slips = boxGroups.map(([boxLabel, boxItems]) => ({ boxLabel: boxLabel === 'unassigned' ? null : boxLabel, items: boxItems }))
 
@@ -106,7 +108,7 @@ export function DeliveryPrintPage() {
   const boxLabelText = isDO ? 'KODE BOX' : 'KODE PAKET'
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="print-shell">
       {/* Toolbar — hidden when printing */}
       <PrintToolbar
         title={<>{isDO ? 'Delivery Order' : 'Surat Jalan'} — {delivery.id}{slips.length > 1 && ` · ${slips.length} ${isDO ? 'boxes' : 'packages'}`}</>}

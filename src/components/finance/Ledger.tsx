@@ -6,8 +6,9 @@ import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Download, FileUp, Link2, Plus, Printer, Rows2, Rows3, Search, Trash2, X,
-  ArrowRightLeft, Tag, Copy, CheckSquare, BookOpen, Images, SlidersHorizontal,
+  ArrowRightLeft, Tag, Copy, CheckSquare, BookOpen, Images, SlidersHorizontal, MoreHorizontal,
 } from 'lucide-react'
+import { Modal } from '@/components/ui/Modal'
 import { EditableCell, TableSkeleton } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { ErrorState } from '@/components/ui/Page'
@@ -110,7 +111,15 @@ const LedgerLine = React.memo(function LedgerLine({ r, columns, isSelected, acti
               allowDecimal={c.field === 'qty'}
               uppercase={c.type === 'text'}
               placeholder="—"
-              format={() => (c.render ? c.render(r) : c.value(r))}
+              // Its own truncating box: the cell's text sits in a block, so the
+              // td's ellipsis never showed; a long Uraian was cut off mid-letter.
+              // The whole text is on hover.
+              format={() => {
+                if (c.render) return c.render(r)
+                const v = c.value(r)
+                const text = v == null ? '' : String(v)
+                return <span className="block truncate" title={text.length > 24 ? text : undefined}>{text}</span>
+              }}
               onSave={v => actions.edit(r, c.field!, v)}
               cellRef={actions.cellRef(`${r.id}:${ci}`)}
               tabIndex={-1}
@@ -131,7 +140,7 @@ const LedgerLine = React.memo(function LedgerLine({ r, columns, isSelected, acti
         {/* Every field in this row, including the Kas Bon's own date and
            description above, is a direct click away in its own cell; delete
            is the one action left with no cell of its own. */}
-        <button onClick={() => actions.confirmDelete(r)} tabIndex={-1} className="text-slate-400 hover:text-red-500 can-hover:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 dark:text-slate-500" title={t('ledger.deleteLine')} aria-label={t('ledger.deleteLine')}>
+        <button onClick={() => actions.confirmDelete(r)} tabIndex={-1} className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 can-hover:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 dark:text-slate-500" title={t('ledger.deleteLine')} aria-label={t('ledger.deleteLine')}>
           <Trash2 size={14} />
         </button>
       </td>
@@ -237,6 +246,8 @@ export function Ledger({ kind, initial, title }: {
   // mis-click, just the one small icon.
   const [confirmDeleteRow, setConfirmDeleteRow] = useState<LedgerRow | null>(null)
   const [selectMode, setSelectMode] = useState(false)
+  // Phone: the selection bar's less-used actions, in a sheet.
+  const [bulkMore, setBulkMore] = useState(false)
   // Row height for the desktop sheet, remembered in this browser: Compact
   // (~30px lines) fits a month on screen, Comfortable is easier to aim at.
   const [density, setDensityState] = useState<'comfortable' | 'compact'>(() => {
@@ -589,7 +600,7 @@ export function Ledger({ kind, initial, title }: {
     ...(!byKasBon ? [
       { key: 'header_id', header: t('ledger.columns.kasBon'), width: '6.5rem', sortKey: 'header_id' as SortKey, field: 'header_id' as EditField, type: 'text' as const, suggestions: headerSuggestions, value: (r: LedgerRow) => r.header_id, render: (r: LedgerRow) => <span className="font-mono text-xs">{r.header_id}</span> },
       { key: 'date', header: t('common.date'), width: '6.5rem', sortKey: 'date' as SortKey, field: 'date' as EditField, type: 'date' as const, value: (r: LedgerRow) => r.date.slice(0, 10), render: (r: LedgerRow) => <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{formatDateShort(r.date)}</span> },
-      { key: 'description', header: t('ledger.columns.description'), width: '11rem', field: 'description' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.description, render: (r: LedgerRow) => <span className="text-slate-600 dark:text-slate-300">{r.description}</span> },
+      { key: 'description', header: t('ledger.columns.description'), width: '11rem', field: 'description' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.description, render: (r: LedgerRow) => <span className="block truncate text-slate-600 dark:text-slate-300" title={(r.description ?? '').length > 24 ? r.description ?? undefined : undefined}>{r.description}</span> },
     ] : []),
     ...(kind === 'production' ? [
       { key: 'name', header: t('ledger.columns.bahan'), width: 'auto', sortKey: 'name' as SortKey, field: 'name' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.name,
@@ -676,7 +687,7 @@ export function Ledger({ kind, initial, title }: {
       { key: 'unit', header: t('ledger.columns.unit'), width: '5rem', field: 'unit' as EditField, type: 'select' as const, options: unitOptions, value: (r: LedgerRow) => r.unit },
     ] : [
       { key: 'category', header: t('ledger.columns.category'), width: '9rem', sortKey: 'group' as SortKey, field: 'category' as EditField, type: 'text' as const, suggestions: categories, value: (r: LedgerRow) => r.category },
-      { key: 'name', header: t('ledger.columns.item'), width: 'auto', sortKey: 'name' as SortKey, field: 'name' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.name, render: (r: LedgerRow) => <span className="font-medium text-slate-800 dark:text-slate-200">{r.name}</span> },
+      { key: 'name', header: t('ledger.columns.item'), width: 'auto', sortKey: 'name' as SortKey, field: 'name' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.name, render: (r: LedgerRow) => <span className="block truncate font-medium text-slate-800 dark:text-slate-200" title={(r.name ?? '').length > 24 ? r.name : undefined}>{r.name}</span> },
     ]),
     { key: 'price', header: `${t('ledger.columns.price')} (Rp)`, width: '7.5rem', sortKey: 'price', align: 'right', field: 'price', type: 'number', value: r => r.price, render: r => money(r.price) },
     ...(kind === 'production' ? [{ key: 'total', header: `${t('ledger.columns.total')} (Rp)`, width: '8rem', sortKey: 'total' as SortKey, align: 'right' as const, value: (r: LedgerRow) => r.total, render: (r: LedgerRow) => <span className="font-mono tabular-nums font-semibold">{amount(r.total)}</span> }] : []),
@@ -758,7 +769,7 @@ export function Ledger({ kind, initial, title }: {
       // several of them in a row.
       return (
         <>
-          <span className="shrink-0 font-mono text-sm font-bold px-2 py-0.5 rounded-md bg-white border border-slate-300 text-navy-900 shadow-sm dark:bg-navy-950 dark:border-navy-600 dark:text-slate-50">{key}</span>
+          <span className="shrink-0 font-mono text-sm font-bold text-navy-900 dark:text-slate-50">{key}</span>
           {editable ? (
             <EditableCell
               value={first.description}
@@ -882,7 +893,7 @@ export function Ledger({ kind, initial, title }: {
           {isMobile && (
             <button type="button" className={`btn-secondary !py-1.5 gap-1.5 ${dropdownsSet ? '!border-navy-300 dark:!border-slate-400' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(o => !o)}>
               <SlidersHorizontal size={15} aria-hidden /> {t('ledger.filters')}
-              {dropdownsSet > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-navy-900 text-white text-[11px] font-semibold inline-flex items-center justify-center dark:bg-gold-500 dark:text-navy-950">{dropdownsSet}</span>}
+              {dropdownsSet > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-navy-900 text-white text-[11px] font-semibold inline-flex items-center justify-center dark:bg-navy-500 dark:text-white">{dropdownsSet}</span>}
             </button>
           )}
           <PeriodPicker value={filters.period} onChange={p => setFilter('period', p)} />
@@ -957,23 +968,27 @@ export function Ledger({ kind, initial, title }: {
           {!allRows.length ? t('ledger.noLinesYet')
             : filtersActive ? t('ledger.nothingMatches')
             : t('qFinance.ledger.noLinesInPeriod', { period: periodLabel(filters.period) })}
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            {allRows.length > 0 && filtersActive && (
-              <button className="btn-secondary btn-sm" onClick={clearFilters}><X size={14} /> {t('common.clearFilters')}</button>
-            )}
-            <button className="btn-primary btn-sm" onClick={() => setForm({})}><Plus size={14} /> {t('ledger.newKasBon')}</button>
-            <button className="btn-secondary btn-sm" onClick={() => setImportGrid(null)}><FileUp size={14} /> {t('ledger.import')}</button>
-            {allRows.length > 0 && !filtersActive && prev && (filters.period.mode === 'month' || filters.period.mode === 'year') && (
-              <button className="btn-secondary btn-sm" onClick={() => setFilter('period', prev)}>{t('qFinance.ledger.showPeriod', { period: periodLabel(prev) })}</button>
-            )}
-          </div>
+          {/* Kas Bon Baru and Import are in the bar right above: a second
+              pair here put two gold buttons on one screen. */}
+          {allRows.length > 0 && (filtersActive || (prev && (filters.period.mode === 'month' || filters.period.mode === 'year'))) && (
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {filtersActive && (
+                <button className="btn-secondary btn-sm" onClick={clearFilters}><X size={14} /> {t('common.clearFilters')}</button>
+              )}
+              {!filtersActive && prev && (filters.period.mode === 'month' || filters.period.mode === 'year') && (
+                <button className="btn-secondary btn-sm" onClick={() => setFilter('period', prev)}>{t('qFinance.ledger.showPeriod', { period: periodLabel(prev) })}</button>
+              )}
+            </div>
+          )}
           {/* Ctrl+V means nothing on a phone. */}
           <p className="mt-3 text-xs">{isMobile ? t('qFinance.ledger.pasteTipTouch') : t('ledger.pasteTip')}</p>
         </div>
       ) : isMobile ? (
         <div className="space-y-3">
           <div className="flex justify-end">
-            <button className={`btn-sm ${selectMode ? 'btn-primary' : 'btn-secondary'}`} onClick={() => { setSelectMode(m => !m); setSelected(new Set()) }}>
+            {/* Tinted while selecting, like the app's other on/off buttons: gold
+                (the phone's primary) stays on Kas Bon Baru alone. */}
+            <button className={`btn-secondary btn-sm ${selectMode ? '!bg-navy-50 !border-navy-200 text-navy-900 dark:!bg-white/10 dark:!border-navy-500 dark:text-slate-50' : ''}`} onClick={() => { setSelectMode(m => !m); setSelected(new Set()) }}>
               <CheckSquare size={14} /> {selectMode ? t('ledger.done') : t('ledger.select')}
             </button>
           </div>
@@ -983,7 +998,7 @@ export function Ledger({ kind, initial, title }: {
             return (
             <div key={group.key || 'all'}>
               {monthDivider && (
-                <div className="px-1 py-2 text-lg text-center font-bold uppercase tracking-wide text-navy-900 bg-gold-400/15 border-b-2 border-gold-500 dark:text-gold-300 dark:bg-gold-500/10 dark:border-gold-500/40">{monthDivider}</div>
+                <div className="px-1 py-2 text-base text-center font-semibold text-navy-900 bg-slate-100 border-b-2 border-navy-200 dark:text-slate-100 dark:bg-navy-800 dark:border-navy-600">{monthDivider}</div>
               )}
               <div className="card overflow-hidden">
               {filters.groupBy !== 'none' && (
@@ -1003,7 +1018,7 @@ export function Ledger({ kind, initial, title }: {
                     >
                       {/* A drawn box, not an <input> (a control inside a button); the button says pressed. */}
                       {selectMode && (
-                        <span aria-hidden className={`mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center ${selected.has(r.id) ? 'bg-navy-900 border-navy-900 text-white dark:bg-gold-500 dark:border-gold-500 dark:text-navy-950' : 'border-slate-400 bg-white dark:border-slate-500 dark:bg-navy-950'}`}>
+                        <span aria-hidden className={`mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center ${selected.has(r.id) ? 'bg-navy-900 border-navy-900 text-white dark:bg-navy-500 dark:border-navy-500 dark:text-white' : 'border-slate-400 bg-white dark:border-slate-500 dark:bg-navy-950'}`}>
                           {selected.has(r.id) && <Check size={12} strokeWidth={3} />}
                         </span>
                       )}
@@ -1020,7 +1035,7 @@ export function Ledger({ kind, initial, title }: {
                           <span className="block font-medium text-slate-800 line-clamp-2 break-words dark:text-slate-200">{r.name || r.category}</span>
                         </span>
                         {/* Wraps, so the qty × price at its end stays readable. */}
-                        <span className="block mt-0.5 text-xs text-slate-500 break-words dark:text-slate-400">
+                        <span className="block mt-0.5 text-xs text-slate-600 break-words dark:text-slate-400">
                           {kind === 'production' ? `${supplierLabel(suppliers, r.supplier_id)} · ${r.qty.toLocaleString('id-ID')} ${r.unit} × ${formatRp(r.price)}` : r.category}
                           {!byKasBon && ` · ${r.header_id} · ${formatDateShort(r.date)}`}
                           {r.order_id && ` · ${r.order_id}`}
@@ -1070,9 +1085,9 @@ export function Ledger({ kind, initial, title }: {
                     <input type="checkbox" aria-label={t('ledger.selectAllShown')} checked={allVisibleSelected} onChange={e => setMany(visible, e.target.checked)} />
                   </th>
                   {columns.map(c => (
-                    <th key={c.key} className={`border border-slate-300 px-2 py-1.5 overflow-hidden whitespace-nowrap text-ellipsis text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:border-navy-700 dark:text-slate-300 ${c.align === 'right' ? 'text-right' : 'text-left'}`}>
+                    <th key={c.key} className={`border border-slate-300 px-2 py-1.5 overflow-hidden whitespace-nowrap text-ellipsis text-[11px] font-semibold text-slate-600 dark:border-navy-700 dark:text-slate-300 ${c.align === 'right' ? 'text-right' : 'text-left'}`}>
                       {c.sortKey ? (
-                        <button className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-800 dark:hover:text-slate-100 ${sort.key === c.sortKey ? 'text-navy-700 dark:text-slate-100' : ''}`} onClick={() => sortBy(c.sortKey)}>
+                        <button className={`inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-100 ${sort.key === c.sortKey ? 'text-navy-700 dark:text-slate-100' : ''}`} onClick={() => sortBy(c.sortKey)}>
                           {c.header}
                           {sort.key === c.sortKey && (sort.dir === 'asc' ? <ArrowUp size={11} /> : <ArrowDown size={11} />)}
                         </button>
@@ -1109,7 +1124,7 @@ export function Ledger({ kind, initial, title }: {
                     <React.Fragment key={group.key || 'all'}>
                       {monthDivider && (
                         <tr>
-                          <td colSpan={columns.length + 2} className="border border-slate-200 border-b-2 border-b-gold-500 dark:border-navy-800 dark:border-b-gold-500/40 bg-gold-400/15 px-3 py-3 text-lg text-center font-bold uppercase tracking-wide text-navy-900 dark:bg-gold-500/10 dark:text-gold-300">
+                          <td colSpan={columns.length + 2} className="border border-slate-200 border-b-2 border-b-navy-200 dark:border-navy-800 dark:border-b-navy-600 bg-slate-100 px-3 py-2.5 text-base text-center font-semibold text-navy-900 dark:bg-navy-800 dark:text-slate-100">
                             {monthDivider}
                           </td>
                         </tr>
@@ -1195,8 +1210,37 @@ export function Ledger({ kind, initial, title }: {
         </div>
       )}
 
-      {/* Bulk actions */}
-      {selected.size > 0 && (
+      {/* Bulk actions. The spacer gives the page room to scroll its last
+          lines out from under the floating bar. */}
+      {selected.size > 0 && <div aria-hidden className="h-24" />}
+      {selected.size > 0 && isMobile && (
+        // Phone: one row — clear, how many and how much, then Move, Delete
+        // and ⋯ for the rest (a sheet). The full row of seven wrapped to
+        // three rows and covered the cards under it.
+        <div className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3 pointer-events-none" data-bulk-bar>
+          <div className="pointer-events-auto w-full max-w-md flex items-center gap-0.5 rounded-2xl bg-navy-900 text-white shadow-2xl p-1 dark:bg-navy-700">
+            <button className="tap-square p-2 rounded-xl hover:bg-white/10 active:bg-white/15" onClick={() => setSelected(new Set())} aria-label={t('ledger.clearSelection')} title={t('ledger.clearSelection')}><X size={18} aria-hidden /></button>
+            <span className="flex-1 min-w-0 px-1 leading-tight" aria-live="polite">
+              <span className="block text-sm font-semibold">{t('ledger.selectedCount', { count: selected.size })}</span>
+              <span className="block font-mono text-xs tabular-nums text-white/80 truncate">{formatRp(selectedTotal)}</span>
+            </span>
+            <button className="tap-square p-2 rounded-xl hover:bg-white/10 active:bg-white/15" onClick={() => setDialog('move')} aria-label={t('ledger.move')} title={t('ledger.move')}><ArrowRightLeft size={18} aria-hidden /></button>
+            <button className="tap-square p-2 rounded-xl text-red-200 hover:bg-red-500/20 active:bg-red-500/25" onClick={() => setDialog('delete')} aria-label={t('common.delete')} title={t('common.delete')}><Trash2 size={18} aria-hidden /></button>
+            <button className="tap-square p-2 rounded-xl hover:bg-white/10 active:bg-white/15" onClick={() => setBulkMore(true)} aria-haspopup="dialog" aria-label={t('ledger.moreActions')} title={t('ledger.moreActions')}><MoreHorizontal size={18} aria-hidden /></button>
+          </div>
+        </div>
+      )}
+      {bulkMore && selected.size > 0 && (
+        <Modal title={t('ledger.selectedCount', { count: selected.size })} size="sm" guard={false} onClose={() => setBulkMore(false)}>
+          <div className="-mx-2 flex flex-col gap-0.5">
+            <button className="menu-item min-h-[2.75rem]" onClick={() => { setBulkMore(false); setDialog(kind === 'production' ? 'supplier_id' : 'category') }}><Tag size={16} aria-hidden /> {kind === 'production' ? t('ledger.columns.supplier') : t('ledger.columns.category')}</button>
+            <button className="menu-item min-h-[2.75rem]" onClick={() => { setBulkMore(false); setDialog('order_id') }}><Link2 size={16} aria-hidden /> {t('ledger.columns.order')}</button>
+            <button className="menu-item min-h-[2.75rem]" disabled={batch.isPending} onClick={() => { setBulkMore(false); duplicateRows(selectedRows) }}><Copy size={16} aria-hidden /> {t('ledger.copy')}</button>
+            <button className="menu-item min-h-[2.75rem]" onClick={() => { setBulkMore(false); exportRows(selectedRows, t('ledger.exportSelectionSuffix')) }}><Download size={16} aria-hidden /> {t('ledger.export')}</button>
+          </div>
+        </Modal>
+      )}
+      {selected.size > 0 && !isMobile && (
         <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-3 pointer-events-none dock:left-[var(--sidebar-w)]" data-bulk-bar>
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-navy-900 text-white shadow-2xl px-3 py-2 max-w-full">
             <span className="px-2 text-sm"><Trans i18nKey="ledger.selectedSummary" values={{ n: selected.size, amount: formatRp(selectedTotal) }} components={{ b: <span className="font-semibold" />, m: <span className="font-mono" /> }} /></span>

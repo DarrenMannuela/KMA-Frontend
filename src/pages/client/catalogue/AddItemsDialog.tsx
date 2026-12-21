@@ -71,7 +71,7 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
           <div className="flex flex-wrap gap-1.5 mt-1">
             {[...new Set([...PRESET_SIZES, ...sizes])].map(s => (
               <button key={s} type="button" onClick={() => toggle(s)} aria-pressed={sizes.includes(s)}
-                className={`tap justify-center min-w-[2.75rem] px-3 py-1 rounded-lg text-sm border ${sizes.includes(s) ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
+                className={`tap justify-center min-w-[2.75rem] px-3 py-1 rounded-lg text-sm border ${sizes.includes(s) ? 'bg-navy-900 text-white border-navy-900 dark:bg-navy-600 dark:border-navy-500' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
                 {s}
               </button>
             ))}
@@ -94,9 +94,10 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
         </div>
 
         {sizes.length > 1 && (
-          <div className="border border-slate-100 rounded-xl divide-y divide-slate-50 dark:border-navy-800 dark:divide-navy-800/60">
+          // A price per size, one hairline-split row each (no box inside the dialog).
+          <div className="border-y border-slate-100 divide-y divide-slate-100 dark:border-navy-800 dark:divide-navy-800">
             {sizes.map(s => (
-              <div key={s} className="flex items-center gap-3 px-3 py-1.5 text-sm">
+              <div key={s} className="flex items-center gap-3 py-1.5 text-sm">
                 <span className="w-14 font-medium text-navy-900 dark:text-slate-100">{s}</span>
                 <input className="field !py-1 font-mono flex-1 min-w-0" inputMode="numeric" aria-label={t('qOrders.priceForSize', { size: s })} placeholder={allPrice ? formatThousands(allPrice) : t('catalogue.item.pricePlaceholder')}
                   value={own[s] != null ? formatThousands(own[s]) : ''}

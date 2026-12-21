@@ -593,7 +593,10 @@
     "unitPrice": "Unit Price (Rp)",
     "subtotal": "Subtotal",
     "clearBreaks": "Clear",
-    "addNote": "Add note"
+    "addNote": "Add note",
+    "catalogueHint": "Fills in the name, size, and latest catalogue price below — everything stays editable, or just skip this and type the item directly.",
+    "itemNamePlaceholder": "e.g. APRON",
+    "sizePlaceholder": "e.g. S, M, L"
   },
   "deliveryPicker": {
     "item": "Item",

@@ -52,7 +52,7 @@ export function SetPasswordPage() {
   // Opened without a token, not from the emailed link.
   if (!token) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
         <div className="w-full max-w-sm text-center">
           <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
             <KeyRound className="w-5 h-5 text-gold-400" />
@@ -73,7 +73,7 @@ export function SetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+    <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -87,10 +87,10 @@ export function SetPasswordPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-slate-100 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
+          className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
         >
           <div>
-            <label htmlFor="new" className="block text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1.5 dark:text-slate-400">
+            <label htmlFor="new" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
               {t('auth.newPassword')}
             </label>
             <div className="relative">
@@ -119,7 +119,7 @@ export function SetPasswordPage() {
           </div>
 
           <div>
-            <label htmlFor="confirm" className="block text-xs font-semibold uppercase tracking-widest text-slate-500 mb-1.5 dark:text-slate-400">
+            <label htmlFor="confirm" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
               {t('auth.setPassword.confirmPassword')}
             </label>
             <div className="relative">
@@ -139,7 +139,7 @@ export function SetPasswordPage() {
           </div>
 
           {error && (
-            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>
+            <p className="text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:text-red-400" role="alert">{error}</p>
           )}
 
           <button

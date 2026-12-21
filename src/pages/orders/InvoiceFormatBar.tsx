@@ -58,11 +58,11 @@ function Popover({ label, title, button, children }: { label: string; title?: st
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={label} title={title ?? label}
-        className={`h-8 px-1.5 inline-flex items-center gap-1 rounded-md border transition-colors ${open ? 'border-navy-700 bg-slate-50' : 'bg-white border-slate-200 hover:border-slate-300'} text-slate-600`}>
+        className={`h-8 px-1.5 inline-flex items-center gap-1 rounded-md border transition-colors ${open ? 'border-navy-700 dark:border-navy-400 bg-slate-50 dark:bg-white/5' : 'bg-white dark:bg-navy-900 border-slate-200 dark:border-navy-700 hover:border-slate-300 dark:hover:border-navy-600'} text-slate-600 dark:text-slate-300`}>
         {button}<ChevronDown size={12} aria-hidden />
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+6px)] z-40 bg-white rounded-lg border border-slate-200 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] p-2">
+        <div className="absolute left-0 top-[calc(100%+6px)] z-40 bg-white dark:bg-navy-900 rounded-lg border border-slate-200 dark:border-navy-700 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] p-2">
           {children(() => setOpen(false))}
         </div>
       )}
@@ -105,7 +105,7 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
   const panel = variant === 'panel'
   const btn = (on: boolean) =>
     `${panel ? 'w-11 h-11 rounded-lg' : 'w-8 h-8 rounded-md'} inline-flex items-center justify-center border transition-colors disabled:opacity-40 ${
-      on ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`
+      on ? 'bg-navy-900 dark:bg-navy-600 text-white border-navy-900 dark:border-navy-500' : 'bg-white dark:bg-navy-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-navy-700 hover:border-slate-300 dark:hover:border-navy-600'}`
   const swatch = panel ? 'w-9 h-9' : 'w-6 h-6'
   const icon = panel ? 18 : 15
   const scopes: { value: FormatScope; label: string }[] = [
@@ -132,8 +132,8 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
 
   const header = (
     <div className="flex items-center gap-2 min-w-0">
-      <span className={`font-semibold text-navy-900 truncate ${panel ? 'text-sm flex-1' : 'max-w-[16rem]'}`} title={target?.where}>
-        {t('invoiceFormat.title')}{target && <> · <span className="font-normal text-slate-600">{target.where}</span></>}
+      <span className={`font-semibold text-navy-900 dark:text-slate-50 truncate ${panel ? 'text-sm flex-1' : 'max-w-[16rem]'}`} title={target?.where}>
+        {t('invoiceFormat.title')}{target && <> · <span className="font-normal text-slate-600 dark:text-slate-300">{target.where}</span></>}
       </span>
       {panel && (
         <button type="button" onClick={onClose} className="btn-primary !min-h-0 h-10 !px-4 shrink-0">{t('invoiceFormat.done')}</button>
@@ -142,26 +142,26 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
   )
   const extendToggle = panel && onExtend && (
     <button type="button" onClick={onExtend} aria-pressed={!!extend}
-      className={`h-10 px-3 rounded-lg border text-sm font-medium inline-flex items-center gap-1.5 ${extend ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-700 border-slate-200'}`}>
+      className={`h-10 px-3 rounded-lg border text-sm font-medium inline-flex items-center gap-1.5 ${extend ? 'bg-navy-900 dark:bg-navy-600 text-white border-navy-900 dark:border-navy-500' : 'bg-white dark:bg-navy-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-navy-700'}`}>
       <TableCellsMerge size={16} aria-hidden /> {t('invoiceFormat.selectMore')}
     </button>
   )
 
   if (panel && !target) {
     return (
-      <div data-format-bar className="print:hidden fixed inset-x-0 bottom-0 z-30 bg-white border-t border-slate-200 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
+      <div data-format-bar className="print:hidden fixed inset-x-0 bottom-0 z-30 bg-white dark:bg-navy-900 border-t border-slate-200 dark:border-navy-700 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
         {header}
-        <p className="flex items-center gap-2 text-sm text-slate-600"><MousePointerClick size={18} className="text-navy-500 shrink-0" aria-hidden /> {t('invoiceFormat.tapACell')}</p>
+        <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><MousePointerClick size={18} className="text-navy-500 dark:text-navy-300 shrink-0" aria-hidden /> {t('invoiceFormat.tapACell')}</p>
       </div>
     )
   }
   if (!target) return null
 
   const scopeSwitch = (
-    <div role="radiogroup" aria-label={t('invoiceFormat.applyTo')} className={`inline-flex rounded-lg bg-slate-100 p-0.5 ${panel ? 'w-full' : ''}`}>
+    <div role="radiogroup" aria-label={t('invoiceFormat.applyTo')} className={`inline-flex rounded-lg bg-slate-100 dark:bg-white/10 p-0.5 ${panel ? 'w-full' : ''}`}>
       {scopes.map(s => (
         <button key={s.value} type="button" role="radio" aria-checked={scope === s.value} onClick={() => onScope(s.value)}
-          className={`${panel ? 'flex-1 h-10 text-sm' : 'px-2.5 py-1'} rounded-md font-medium whitespace-nowrap ${scope === s.value ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600 hover:text-navy-800'}`}>
+          className={`${panel ? 'flex-1 h-10 text-sm' : 'px-2.5 py-1'} rounded-md font-medium whitespace-nowrap ${scope === s.value ? 'bg-white dark:bg-navy-700 text-navy-900 dark:text-slate-50 shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-navy-800 dark:hover:text-slate-100'}`}>
           {s.label}
         </button>
       ))}
@@ -184,13 +184,13 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
   const { min, max, step: sizeStep } = TEXT_SIZE_LIMITS
   const sizeControl = (
     <div className="inline-flex items-center gap-1">
-      <span className="text-slate-500 mr-0.5">{t('invoiceFormat.textSize')}</span>
+      <span className="text-slate-500 dark:text-slate-400 mr-0.5">{t('invoiceFormat.textSize')}</span>
       <button type="button" className={btn(false)} disabled={target.current.size <= min} onClick={() => onSize(Math.max(min, target.current.size - sizeStep))} aria-label={t('invoiceFormat.smallerText')}><Minus size={icon - 1} /></button>
-      <span className="w-9 text-center tabular-nums text-slate-700">{target.current.size}</span>
+      <span className="w-9 text-center tabular-nums text-slate-700 dark:text-slate-200">{target.current.size}</span>
       <button type="button" className={btn(false)} disabled={target.current.size >= max} onClick={() => onSize(Math.min(max, target.current.size + sizeStep))} aria-label={t('invoiceFormat.biggerText')}><Plus size={icon - 1} /></button>
     </div>
   )
-  const ring = (on: boolean) => (on ? 'ring-2 ring-navy-700 ring-offset-1' : 'border border-slate-300')
+  const ring = (on: boolean) => (on ? 'ring-2 ring-navy-700 dark:ring-navy-300 ring-offset-1 dark:ring-offset-navy-900' : 'border border-slate-300 dark:border-navy-600')
   const noneSwatch = (on: boolean, onClick: () => void, label: string) => (
     <button type="button" role="radio" aria-checked={on} onClick={onClick} title={label} aria-label={label}
       className={`${swatch} rounded-full bg-white relative overflow-hidden !min-h-0 ${ring(on)}`}>
@@ -218,7 +218,7 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
     <div className={`grid ${panel ? 'grid-cols-4 gap-2' : 'grid-cols-2 gap-1 w-[15rem]'}`}>
       {borderChoices.map(b => (
         <button key={b.value} type="button" onClick={() => { onBorders(b.value); close?.() }}
-          className={`${panel ? 'h-14 flex-col justify-center text-[11px] leading-tight' : 'h-8 px-2 text-xs'} inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 text-left`}>
+          className={`${panel ? 'h-14 flex-col justify-center text-[11px] leading-tight' : 'h-8 px-2 text-xs'} inline-flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-navy-600 hover:bg-slate-50 dark:hover:bg-white/5 text-left`}>
           {b.value === 'reset' ? <RotateCcw size={panel ? 16 : 14} aria-hidden /> : <BorderIcon borders={BORDER_PRESETS[b.value]} size={panel ? 18 : 16} />}
           <span>{b.label}</span>
         </button>
@@ -227,13 +227,13 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
   )
   const heightControl = (
     <div className="inline-flex items-center gap-1">
-      <span className="text-slate-500 mr-0.5">{t('invoiceFormat.rowHeight')}</span>
+      <span className="text-slate-500 dark:text-slate-400 mr-0.5">{t('invoiceFormat.rowHeight')}</span>
       <button type="button" className={btn(false)} disabled={target.height <= target.baseHeight} onClick={() => onHeight(target.height - step <= target.baseHeight ? null : target.height - step)} aria-label={t('invoiceFormat.shorter')}><Minus size={icon - 1} /></button>
-      <span className="w-10 text-center tabular-nums text-slate-700">{target.height}px</span>
+      <span className="w-10 text-center tabular-nums text-slate-700 dark:text-slate-200">{target.height}px</span>
       <button type="button" className={btn(false)} disabled={target.height >= 200} onClick={() => onHeight(Math.min(200, target.height + step))} aria-label={t('invoiceFormat.taller')}><Plus size={icon - 1} /></button>
     </div>
   )
-  const linkBtn = 'tap inline-flex items-center gap-1 px-2 rounded-md text-slate-600 hover:bg-slate-100 whitespace-nowrap'
+  const linkBtn = 'tap inline-flex items-center gap-1 px-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap'
   const mergeButton = target.merged
     ? <button type="button" onClick={onUnmerge} className={linkBtn} title={t('invoiceFormat.unmergeTitle')}><SquareSplitHorizontal size={icon - 1} aria-hidden /> {t('invoiceFormat.unmerge')}</button>
     : target.cells > 1
@@ -250,10 +250,10 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
 
   if (panel) {
     const section = (label: string, body: React.ReactNode) => (
-      <div className="space-y-1.5"><p className="text-xs font-medium text-slate-500">{label}</p>{body}</div>
+      <div className="space-y-1.5"><p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>{body}</div>
     )
     return (
-      <div data-format-bar className="print:hidden fixed inset-x-0 bottom-0 z-30 max-h-[55vh] overflow-y-auto bg-white border-t border-slate-200 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3 text-sm">
+      <div data-format-bar className="print:hidden fixed inset-x-0 bottom-0 z-30 max-h-[55vh] overflow-y-auto bg-white dark:bg-navy-900 border-t border-slate-200 dark:border-navy-700 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3 text-sm">
         {header}
         {scopeSwitch}
         <div className="flex items-center justify-between gap-3">{styleButtons}{alignButtons}</div>
@@ -267,17 +267,17 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
     )
   }
   return (
-    <div data-format-bar className="print:hidden bg-white border-b border-slate-200 px-6 py-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+    <div data-format-bar className="print:hidden bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-700 px-6 py-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
       {header}
       {scopeSwitch}
       {styleButtons}
       {alignButtons}
       {sizeControl}
       <div className="inline-flex items-center gap-1.5">
-        <Popover label={t('invoiceFormat.textColor')} button={<span className="flex flex-col items-center leading-none font-semibold text-[13px] text-slate-700 px-0.5">A<span className="block w-3.5 h-[3px] mt-0.5 rounded-sm" style={{ background: target.current.color }} /></span>}>
+        <Popover label={t('invoiceFormat.textColor')} button={<span className="flex flex-col items-center leading-none font-semibold text-[13px] text-slate-700 dark:text-slate-200 px-0.5">A<span className="block w-3.5 h-[3px] mt-0.5 rounded-sm" style={{ background: target.current.color }} /></span>}>
           {close => colorSwatches(close)}
         </Popover>
-        <Popover label={t('invoiceFormat.fill')} button={<span className={`block w-4 h-4 rounded ${target.fill ? '' : 'border border-slate-300'}`} style={{ background: target.fill ?? '#fff' }} />}>
+        <Popover label={t('invoiceFormat.fill')} button={<span className={`block w-4 h-4 rounded ${target.fill ? '' : 'border border-slate-300 dark:border-navy-600'}`} style={{ background: target.fill ?? '#fff' }} />}>
           {close => fillSwatches(close)}
         </Popover>
         <Popover label={t('invoiceFormat.borders')} button={<BorderIcon borders={BORDER_PRESETS.all} />}>
@@ -289,7 +289,7 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
         {mergeButton}
         {resetTextButton}
         {clearButton}
-        <button type="button" onClick={onClose} className="w-8 h-8 inline-flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100" aria-label={t('common.close')}><X size={15} /></button>
+        <button type="button" onClick={onClose} className="w-8 h-8 inline-flex items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10" aria-label={t('common.close')}><X size={15} /></button>
       </div>
     </div>
   )

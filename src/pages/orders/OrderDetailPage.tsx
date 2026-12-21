@@ -228,17 +228,17 @@ function ItemActions({ item, disabled, onCopy, onEdit, onDelete, className = '' 
   const btn = 'tap px-2 dock:px-1.5 dock:py-1 rounded-lg text-slate-600 text-sm dock:text-xs flex items-center gap-1.5 dock:gap-1 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'
   return (
     <div className={`flex items-center ${className}`} onClick={e => e.stopPropagation()}>
-      <button type="button" className={`${btn} hover:text-gold-600`} onClick={() => onCopy(item)}
+      <button type="button" className={btn} onClick={() => onCopy(item)}
         title={t('orders.detail.duplicateTooltip')} aria-label={`${t('orders.detail.copy')} ${name}`}>
-        <Copy size={12} aria-hidden /> {t('orders.detail.copy')}
+        <Copy size={12} aria-hidden /> <span className="label-roomy">{t('orders.detail.copy')}</span>
       </button>
       <button type="button" className={`${btn} hover:text-blue-600`} onClick={() => onEdit(item)}
         title={t('orders.detail.editTooltip')} aria-label={`${t('orders.detail.edit')} ${name}`}>
-        <Pencil size={12} aria-hidden /> {t('orders.detail.edit')}
+        <Pencil size={12} aria-hidden /> <span className="label-roomy">{t('orders.detail.edit')}</span>
       </button>
       <button type="button" className={`${btn} hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400`} onClick={() => onDelete(item)}
-        disabled={disabled} aria-label={`${t('orders.detail.delete')} ${name}`}>
-        <Trash2 size={12} aria-hidden /> {t('orders.detail.delete')}
+        disabled={disabled} title={t('orders.detail.delete')} aria-label={`${t('orders.detail.delete')} ${name}`}>
+        <Trash2 size={12} aria-hidden /> <span className="label-roomy">{t('orders.detail.delete')}</span>
       </button>
     </div>
   )
@@ -282,7 +282,7 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
     <div className="py-3 first:pt-0 last:pb-0 sm:py-0 sm:px-5 sm:first:pl-0 sm:last:pr-0 flex flex-col gap-2 sm:gap-3 min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{label}</p>
           {invoice ? (
             <button
               type="button"
@@ -301,8 +301,10 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
             badge says where the order stands. */}
       </div>
       {/* Amount on the left, its button on the right; they stack only when
-          the tile is too narrow for both. */}
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+          the tile is too narrow for both, and always on a phone (where DP's
+          short button fit beside its amount and Pelunasan's didn't, so the
+          two invoices sat differently). */}
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-3">
         {invoice && (
           <div className="min-w-0">
             <p className="currency text-lg font-semibold whitespace-nowrap text-navy-900 dark:text-slate-50">{formatRp(invoiceAmount(invoice, allInvoices))}</p>
@@ -480,6 +482,9 @@ export function OrderDetailPage() {
       itemGroups[idx].items.push(item)
     }
   }
+  // When some items fold (a ▸ before the name), a one-size item's name is
+  // set in by the same width, so the names line up in one column.
+  const nameInset = itemGroups.some(g => g.items.length > 1)
 
   // Collapsed by default — expanding is opt-in per group, keyed by
   // item_name. Only matters for groups with 2+ items; single-item groups
@@ -549,20 +554,28 @@ export function OrderDetailPage() {
           <ArrowLeft size={14} />
         </button>
           <h1 className="col-start-2 row-start-1 self-center dock:self-end font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{order.id}</h1>
-          {/* Wraps on a phone (it used to be cut off, hiding the PO number
-              and the client link); one line from dock up. */}
-          <p className="row-start-2 col-span-3 dock:col-span-1 dock:col-start-2 dock:self-start text-slate-500 text-xs [overflow-wrap:anywhere] dock:truncate dark:text-slate-400">
-            {order.company} · {order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}
-            {order.po_number && <> · PO <span className="font-mono">{order.po_number}</span></>}
+          {/* Wraps rather than cutting off, on a phone and a computer alike:
+              cut off, a long company name or PO hid the client link. The
+              company has its own line on a phone; each later part keeps its
+              "·" in front of it, so a wrap never leaves one hanging at a
+              line's end. */}
+          <p className="row-start-2 col-span-3 dock:col-span-1 dock:col-start-2 dock:self-start text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">
+            <span className="block dock:inline">{order.company}</span>{' '}
+            <span className="whitespace-nowrap"><span className="hidden dock:inline">· </span>{order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</span>
+            {/* "PO" stays with its number when the line wraps. */}
+            {order.po_number && <>{' '}<span className="whitespace-nowrap">· PO <span className="font-mono">{order.po_number}</span></span></>}
             {order.client_id && (
               <>
-                {' · '}
-                <button
-                  className="tap inline-flex items-center gap-1 text-navy-600 hover:underline dark:text-navy-200"
-                  onClick={() => navigate(`/clients/${order.client_id}`)}
-                >
-                  <Building2 size={11} aria-hidden /> {t('common.clientRecord')}
-                </button>
+                {' '}
+                <span className="whitespace-nowrap">
+                  {'· '}
+                  <button
+                    className="tap inline-flex items-center gap-1 text-navy-600 hover:underline dark:text-navy-200"
+                    onClick={() => navigate(`/clients/${order.client_id}`)}
+                  >
+                    <Building2 size={11} aria-hidden /> {t('common.clientRecord')}
+                  </button>
+                </span>
               </>
             )}
           </p>
@@ -669,13 +682,13 @@ export function OrderDetailPage() {
                 return (
                   <div key={item.id} className="p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{item.item_name}{item.size ? ` · ${item.size}` : ''}</span>
+                      <span className={`font-medium ${nameInset ? 'pl-5' : ''}`}>{item.item_name}{item.size ? ` · ${item.size}` : ''}</span>
                       <span className="font-mono font-semibold shrink-0">{formatRp(item.sub_total)}</span>
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
+                    <div className={`text-xs text-slate-500 mt-0.5 dark:text-slate-400 ${nameInset ? 'pl-5' : ''}`}>
                       {item.amount} × {formatRp(item.price)}
                     </div>
-                    {rowActions(item)}
+                    <div className={nameInset ? 'pl-5' : ''}>{rowActions(item)}</div>
                   </div>
                 )
               }
@@ -729,7 +742,7 @@ export function OrderDetailPage() {
         <div className="max-h-[420px] overflow-y-auto overflow-x-auto">
           <table className="w-full text-sm min-w-[560px]">
             <thead>
-              <tr className="text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100 sticky top-0 bg-white z-10 dark:text-slate-400 dark:border-navy-800 dark:bg-navy-900">
+              <tr className="text-xs font-semibold text-slate-500 border-b border-slate-100 sticky top-0 bg-white z-10 dark:text-slate-400 dark:border-navy-800 dark:bg-navy-900">
                 <th className="text-left p-4">{t('orders.detail.item')}</th>
                 <th className="text-left p-4">{t('orders.detail.size')}</th>
                 <th className="text-right p-4">{t('orders.detail.qty')}</th>
@@ -749,11 +762,11 @@ export function OrderDetailPage() {
                   const item = group.items[0]
                   return (
                     <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50 dark:border-navy-800/60 dark:hover:bg-white/5">
-                      <td className="p-4 font-medium">{item.item_name}</td>
+                      <td className={`p-4 font-medium ${nameInset ? 'pl-9' : ''}`}>{item.item_name}</td>
                       <td className="p-4">{item.size ?? '—'}</td>
                       <td className="p-4 text-right">{item.amount}</td>
-                      <td className="p-4 text-right font-mono">{formatRp(item.price)}</td>
-                      <td className="p-4 text-right font-mono font-semibold">{formatRp(item.sub_total)}</td>
+                      <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
+                      <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
                       <td className="p-4 text-right">
                         {!locked && <ItemActions item={item} disabled={del.isPending} className="justify-end gap-1"
                           onCopy={openDuplicate} onEdit={openEdit} onDelete={setConfirmDeleteItem} />}
@@ -787,8 +800,8 @@ export function OrderDetailPage() {
                       </td>
                       <td className="p-4 text-slate-500 text-xs dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</td>
                       <td className="p-4 text-right">{groupQty}</td>
-                      <td className="p-4 text-right font-mono">{uniquePrices.size === 1 ? formatRp(group.items[0].price) : '—'}</td>
-                      <td className="p-4 text-right font-mono font-semibold">{formatRp(groupSubtotal)}</td>
+                      <td className="p-4 text-right font-mono whitespace-nowrap">{uniquePrices.size === 1 ? formatRp(group.items[0].price) : '—'}</td>
+                      <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(groupSubtotal)}</td>
                       <td className="p-4" />
                     </tr>
                     {expanded && group.items.map(item => (
@@ -796,8 +809,8 @@ export function OrderDetailPage() {
                         <td className="p-4 pl-9 text-slate-500 text-xs dark:text-slate-400">↳</td>
                         <td className="p-4">{item.size ?? '—'}</td>
                         <td className="p-4 text-right">{item.amount}</td>
-                        <td className="p-4 text-right font-mono">{formatRp(item.price)}</td>
-                        <td className="p-4 text-right font-mono font-semibold">{formatRp(item.sub_total)}</td>
+                        <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
+                        <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
                         <td className="p-4 text-right">
                           {!locked && <ItemActions item={item} disabled={del.isPending} className="justify-end gap-1"
                             onCopy={openDuplicate} onEdit={openEdit} onDelete={setConfirmDeleteItem} />}
@@ -812,9 +825,10 @@ export function OrderDetailPage() {
         </div>
         )}
         {orderItems.length > 0 && (
-          <div className="flex items-center justify-between bg-navy-900 text-white p-4">
+          // A quiet footer row, not a solid navy slab: the figure carries it.
+          <div className="flex items-center justify-between gap-3 p-4 border-t-2 border-slate-200 bg-slate-50 text-navy-900 dark:border-navy-700 dark:bg-navy-950/40 dark:text-slate-50">
             <span className="font-semibold">{t('orders.detail.total')}</span>
-            <span className="font-mono font-bold">{formatRp(total)}</span>
+            <span className="font-mono font-bold text-lg">{formatRp(total)}</span>
           </div>
         )}
       </div>

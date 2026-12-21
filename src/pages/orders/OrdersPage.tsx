@@ -214,6 +214,11 @@ export function OrdersPage() {
     return m
   }, [items])
 
+  const paymentBadge = (r: Order) => {
+    const st = orderPaymentStatus(r.id, invoices, !!r.cancelled_at)
+    return <span className={`badge ${st.className}`}>{st.label}</span>
+  }
+
   return (
     <CrudPage<Order>
       title={t('orders.title')}
@@ -225,7 +230,13 @@ export function OrdersPage() {
       // The order number too: staff look an order up by "015/KMA".
       searchKeys={['id', 'company', 'po_number']}
       columns={[
-        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta',         render: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="order" id={r.id} /></span> },
+        // On an upright tablet the Date column is left out and the date
+        // sits under the number instead (tablet-only, see globals.css). One
+        // wrapper: the editable table's cell lays its children out in a row.
+        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta',         render: r => <span className="block">
+            <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="order" id={r.id} /></span>
+            {r.date && <span className="tablet-only text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+          </span> },
         { header: t('orders.columns.company'),   key: 'company', card: 'title',     edit: { type: 'text', uppercase: true },
           // The table cell's minimum width is for the desktop column; on a
           // phone card it pushed the name under the amount.
@@ -258,13 +269,15 @@ export function OrdersPage() {
               <Building2 size={14} />
             </button>
           ) : <span className="text-slate-500 dark:text-slate-400" title={t('orders.notLinked')}>—</span> },
-        { header: t('orders.columns.poNumber'), key: 'po_number',   secondary: true, edit: { type: 'text', uppercase: true, value: r => r.po_number ?? '' }, render: r => <span className="font-mono text-xs whitespace-nowrap">{r.po_number ?? '—'}</span> },
-        { header: t('orders.columns.date'),      key: 'date', card: 'meta',        edit: { type: 'date', value: r => r.date ? r.date.slice(0, 10) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
-        { header: t('orders.columns.value'),     key: 'value', card: 'amount', sortValue: r => value.get(r.id) ?? 0, render: r => value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(value.get(r.id)!)}</span> : <span className="text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span> },
-        { header: t('orders.columns.payment'),   key: 'payment', card: 'badge', render: r => {
-            const st = orderPaymentStatus(r.id, invoices, !!r.cancelled_at)
-            return <span className={`badge ${st.className}`}>{st.label}</span>
-          } },
+        { header: t('orders.columns.poNumber'), key: 'po_number',   secondary: true, wideOnly: 'xl', edit: { type: 'text', uppercase: true, value: r => r.po_number ?? '' }, // A long PO is cut short (whole on hover), so it doesn't squeeze the company to four lines.
+          render: r => <span className="block max-w-[11rem] truncate font-mono text-xs" title={r.po_number ?? undefined}>{r.po_number ?? '—'}</span> },
+        { header: t('orders.columns.date'),      key: 'date', card: 'meta',        wideOnly: 'lg', edit: { type: 'date', value: r => r.date ? r.date.slice(0, 10) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
+        { header: t('orders.columns.value'),     key: 'value', card: 'amount', align: 'right', sortValue: r => value.get(r.id) ?? 0, render: r => <span className="block text-right">
+            {value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(value.get(r.id)!)}</span> : <span className="font-sans font-normal text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span>}
+            {/* Upright tablet: the payment badge under the value, its column left out. */}
+            <span className="tablet-only mt-1">{paymentBadge(r)}</span>
+          </span> },
+        { header: t('orders.columns.payment'),   key: 'payment', card: 'badge', wideOnly: 'lg', render: paymentBadge },
       ]}
       formTitle={e => e ? t('orders.formTitleEdit') : t('orders.formTitleNew')}
       renderForm={(editing, onClose) => <OrderForm editing={editing} onClose={onClose} />}
@@ -274,7 +287,7 @@ export function OrdersPage() {
       rowHref={row => `/orders/${encodeURIComponent(row.id)}`}
       rowActions={row => (
         <button
-          className="btn-ghost btn-sm !px-2 hover:!text-gold-500"
+          className="btn-ghost btn-sm !px-2"
           onClick={() => navigate(`/orders/${encodeURIComponent(row.id)}`)}
           title={t('qOrders.openOrder')} aria-label={t('qOrders.openOrder')}
         >

@@ -54,7 +54,7 @@ export function BuktiKasPage() {
         title="Bukti Kas"
         subtitle={t('buktiKas.subtitle', { total: formatRp(grandTotal) })}
         actions={
-          <button className="btn-primary btn-sm" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
+          <button className="btn-primary" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
             <Plus size={14} /> {t('common.addNew')}
           </button>
         }
@@ -74,13 +74,13 @@ export function BuktiKasPage() {
                     under them: inline, a long description wrapped the total onto
                     a line of its own on a phone. The add-line button says what it
                     does (it was a lone "+") and sits at the card's foot on a phone. */}
-                <div className="flex items-start gap-x-3 gap-y-1 px-4 py-3 bg-navy-50 border-b border-navy-100 dark:bg-navy-800 dark:border-navy-700">
+                <div className="flex items-start gap-x-3 gap-y-1 px-4 py-3 border-b border-slate-200/80 dark:border-navy-800">
                   <div className="min-w-0 flex-1 flex flex-col gap-1 dock:flex-row dock:flex-wrap dock:items-center dock:gap-x-2">
                     <span className="flex items-center gap-2 dock:contents">
                       <span className="id-chip font-mono">{h.header_id}</span>
                       <span className="text-xs font-medium text-slate-600 dark:text-slate-300 dock:order-last">{formatDateShort(h.date)}</span>
                     </span>
-                    <span className="text-sm text-navy-900 font-medium break-words dark:text-slate-50">{h.description}</span>
+                    <span className="text-sm text-navy-900 font-semibold break-words dark:text-slate-50">{h.description}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="font-mono font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50">{formatRp(total)}</span>
@@ -96,9 +96,12 @@ export function BuktiKasPage() {
                   <div className="divide-y divide-slate-100 dark:divide-navy-800">
                     {h.rows.map(r => (
                       <div key={r.id} className="px-4 pt-3 pb-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-medium text-navy-900 break-words dark:text-slate-100">{r.item_description}</span>
-                          <span className="font-mono font-semibold shrink-0 text-navy-900 dark:text-slate-50">{formatRp(r.price)}</span>
+                        {/* A line reads under its card's heading (text-sm), not
+                            above it: at 16px a long description beside an
+                            amount in the billions ran five lines deep. */}
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="min-w-0 text-sm font-medium text-slate-800 break-words dark:text-slate-200">{r.item_description}</span>
+                          <span className="font-mono text-sm font-semibold shrink-0 tabular-nums text-navy-900 dark:text-slate-50">{formatRp(r.price)}</span>
                         </div>
                         {r.order_id && <div className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('buktiKas.orderColon', { order: orderLabel(orders, r.order_id) })}</div>}
                         {/* The phone left out which invoice this cash pays. */}

@@ -168,11 +168,11 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
                   onClick={e.run}
                   className={`mx-2 flex items-center gap-3 px-3 py-2.5 sm:py-2 rounded-lg cursor-pointer ${i === active ? 'bg-slate-100 dark:bg-white/[0.07]' : ''}`}
                 >
-                  <Icon size={15} className={`shrink-0 ${i === active ? 'text-navy-700 dark:text-gold-400' : 'text-slate-400'}`} aria-hidden />
+                  <Icon size={15} className={`shrink-0 ${i === active ? 'text-navy-700 dark:text-slate-100' : 'text-slate-400'}`} aria-hidden />
                   {/* The name keeps its width; the hint (an address, a company)
                       gives way first: "KOPI KEN…" was cut to fit an address. */}
                   <span className="text-sm text-navy-900 truncate shrink-0 max-w-[70%] dark:text-slate-100">{e.label}</span>
-                  {e.hint && <span className="min-w-0 text-xs text-slate-500 truncate dark:text-slate-400">{e.hint}</span>}
+                  {e.hint && <span className="min-w-0 text-xs text-slate-600 truncate dark:text-slate-400">{e.hint}</span>}
                   {i === active && <CornerDownLeft size={13} className="ml-auto shrink-0 text-slate-400" aria-hidden />}
                 </div>
               </div>
