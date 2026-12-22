@@ -26,7 +26,7 @@ export function DeliveryPrintPage() {
   const navigate = useNavigate()
   const deliveryId = decodeURIComponent(id ?? '')
 
-  const { data: delivery, isLoading, isError, refetch } = useQuery({
+  const { data: delivery, isLoading, isError, error: deliveryFetchError, refetch } = useQuery({
     queryKey: ['delivery', deliveryId],
     queryFn: () => deliveryApi.get(deliveryId),
     enabled: !!deliveryId,
@@ -92,11 +92,11 @@ export function DeliveryPrintPage() {
   if (isError || itemsError) {
     return (
       <div className="print-shell p-8">
-        <ErrorState what={t('printSheet.thisDelivery')} onRetry={() => { refetch(); refetchItems() }} />
+        <ErrorState what={t('printSheet.thisDelivery')} onRetry={() => { refetch(); refetchItems() }} error={deliveryFetchError} back={{ to: '/delivery' }} />
       </div>
     )
   }
-  if (!delivery) return <div className="print-shell p-8 text-red-600 dark:text-red-400">{t('printSheet.deliveryNotFound')}</div>
+  if (!delivery) return <div className="print-shell p-8"><ErrorState what={t('printSheet.thisDelivery')} notFound back={{ to: '/delivery' }} /></div>
 
   const slips = boxGroups.map(([boxLabel, boxItems]) => ({ boxLabel: boxLabel === 'unassigned' ? null : boxLabel, items: boxItems }))
 
@@ -318,7 +318,7 @@ function DeliverySlipContent({
                 </tr>
               )))}
               {items.length === 0 && (
-                <tr><td colSpan={4} style={{ padding: '8px', textAlign: 'center', color: '#888' }}>No items in this box</td></tr>
+                <tr><td colSpan={4} style={{ padding: '8px', textAlign: 'center', color: '#666' }}>No items in this box</td></tr>
               )}
             </tbody>
             <tfoot>
@@ -340,7 +340,7 @@ function DeliverySlipContent({
                 {item.item_name}{item.amount > 1 ? ` (${item.amount})` : ''}
               </li>
             ))}
-            {items.length === 0 && <li style={{ color: '#888', listStyle: 'none', marginLeft: '-18px' }}>No documents listed</li>}
+            {items.length === 0 && <li style={{ color: '#666', listStyle: 'none', marginLeft: '-18px' }}>No documents listed</li>}
           </ul>
         </>
       )}

@@ -146,7 +146,7 @@ export function FinanceReportPrintPage() {
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{title.toUpperCase()}</div>
               <div style={{ fontSize: '12px', color: '#333' }}>{periodLabel(period)}</div>
-              <div style={{ fontSize: '9px', color: '#888', marginTop: '2px' }}>Generated {format(new Date(), 'd MMMM yyyy, HH:mm')}</div>
+              <div style={{ fontSize: '9px', color: '#666', marginTop: '2px' }}>Generated {format(new Date(), 'd MMMM yyyy, HH:mm')}</div>
             </div>
           </div>
           <div style={{ borderTop: '2px solid #000', marginBottom: '16px' }} />
@@ -162,12 +162,12 @@ export function FinanceReportPrintPage() {
               { label: 'Orders in period', value: inPeriodOrders.length, subs: [] },
             ].map(({ label, value, subs }) => (
               <div key={label} style={{ border: '1px solid #ddd', borderRadius: '6px', padding: '8px 10px' }}>
-                <div style={{ fontSize: '9px', color: '#888', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
+                <div style={{ fontSize: '9px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
                 <div style={{ fontWeight: 'bold', fontSize: '14px', fontFamily: 'monospace', color: label === 'Profit' ? profitColor(value) : undefined }}>
                   {label === 'Orders in period' ? value : money(value)}
                 </div>
                 {subs.filter((s): s is string => s != null).map((s, i) => (
-                  <div key={i} style={{ fontSize: '9px', color: '#888' }}>{s}</div>
+                  <div key={i} style={{ fontSize: '9px', color: '#666' }}>{s}</div>
                 ))}
               </div>
             ))}
@@ -340,7 +340,7 @@ export function FinanceReportPrintPage() {
             </div>
           </Section>
 
-          <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '8px', borderTop: '1px solid #ccc', fontSize: '9px', color: '#888' }}>
+          <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '8px', borderTop: '1px solid #ccc', fontSize: '9px', color: '#666' }}>
             KREASI MAKMUR ABADI — TELP. 021.300.253.99 / Hp. 0811.857.372 — Email : fifi67@yahoo.com
           </div>
         </div>
@@ -381,7 +381,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Empty({ text }: { text: string }) {
-  return <p style={{ fontSize: '10px', color: '#999', fontStyle: 'italic' }}>{text}</p>
+  return <p style={{ fontSize: '10px', color: '#666', fontStyle: 'italic' }}>{text}</p>
 }
 
 const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: '10px' }

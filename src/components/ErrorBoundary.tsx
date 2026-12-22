@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import i18n from '@/i18n/config'
+import { reportCrash } from '@/utils/reportCrash'
 
 interface Props {
   children: ReactNode
@@ -28,6 +29,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Unhandled render error:', error, info.componentStack)
+    // So it's in the server's log too, not only on this screen.
+    reportCrash('render', error, info.componentStack)
   }
 
   componentDidUpdate(prevProps: Props) {

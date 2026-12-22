@@ -422,8 +422,10 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
             <span className="font-medium mt-1">{t('dashboardChart.costs')}</span><span className="font-mono text-right mt-1">{formatRp(costs[shown])}</span>
             <span className="text-navy-200 pl-2">{t('common.production')}</span><span className="font-mono text-right text-navy-100">{formatRp(tip.production)}</span>
             <span className="text-navy-200 pl-2">{t('common.operations')}</span><span className="font-mono text-right text-navy-100">{formatRp(tip.operations)}</span>
-            <span className="font-semibold mt-1 pt-1 border-t border-white/15">{profit(shown) < 0 ? t('common.loss') : t('common.profit')}</span>
-            <span className={`font-mono font-semibold text-right mt-1 pt-1 border-t border-white/15 ${profit(shown) < 0 ? 'text-red-300' : 'text-green-300'}`}>{formatRp(Math.abs(profit(shown)))}</span>
+            {/* One rule across both columns (a border on each left a gap at the column gap). */}
+            <span aria-hidden className="col-span-2 mt-1 mb-0.5 border-t border-white/15" />
+            <span className="font-semibold">{profit(shown) < 0 ? t('common.loss') : t('common.profit')}</span>
+            <span className={`font-mono font-semibold text-right ${profit(shown) < 0 ? 'text-red-300' : 'text-green-300'}`}>{formatRp(Math.abs(profit(shown)))}</span>
           </div>
         </div>
       )}
@@ -438,8 +440,9 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
             <span className="font-medium mt-1 text-slate-700 dark:text-slate-200">{t('dashboardChart.costs')}</span><span className="font-mono text-right mt-1 text-navy-900 dark:text-slate-50">{formatRp(costs[shown])}</span>
             <span className="text-slate-500 pl-3 dark:text-slate-400">{t('common.production')}</span><span className="font-mono text-right text-slate-600 dark:text-slate-300">{formatRp(tip.production)}</span>
             <span className="text-slate-500 pl-3 dark:text-slate-400">{t('common.operations')}</span><span className="font-mono text-right text-slate-600 dark:text-slate-300">{formatRp(tip.operations)}</span>
-            <span className="font-semibold mt-1 pt-1.5 border-t border-slate-200 text-navy-900 dark:border-navy-700 dark:text-slate-50">{profit(shown) < 0 ? t('common.loss') : t('common.profit')}</span>
-            <span className={`font-mono font-semibold text-right mt-1 pt-1.5 border-t border-slate-200 dark:border-navy-700 ${profit(shown) < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{formatRp(Math.abs(profit(shown)))}</span>
+            <span aria-hidden className="col-span-2 mt-1 mb-0.5 border-t border-slate-200 dark:border-navy-700" />
+            <span className="font-semibold text-navy-900 dark:text-slate-50">{profit(shown) < 0 ? t('common.loss') : t('common.profit')}</span>
+            <span className={`font-mono font-semibold text-right ${profit(shown) < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{formatRp(Math.abs(profit(shown)))}</span>
           </div>
         </div>
       )}

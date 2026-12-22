@@ -172,7 +172,7 @@ export function LoginPage() {
     <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <img src="/Logo.png" alt="" className="w-14 h-14 rounded-2xl object-contain mx-auto mb-4 bg-white ring-1 ring-slate-200/80 dark:ring-white/10" />
+          <img src="/logo-192.png" alt="" width={56} height={56} className="w-14 h-14 rounded-2xl object-contain mx-auto mb-4 bg-white ring-1 ring-slate-200/80 dark:ring-white/10" />
           <h1 className="text-xl font-bold text-navy-900 dark:text-slate-50">{t('auth.login.title')}</h1>
           <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">{t('auth.login.subtitle')}</p>
         </div>

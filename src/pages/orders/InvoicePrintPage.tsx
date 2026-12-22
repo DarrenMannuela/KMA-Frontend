@@ -2,6 +2,7 @@ import { liveDownPayment as resolveLiveDownPayment, balanceDue } from '@/utils/i
 import { useRef, useLayoutEffect, useEffect, useState, useCallback, Fragment } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { LoadingState, ErrorState } from '@/components/ui/Page'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n/config'
@@ -31,7 +32,8 @@ import { CancelledStamp } from '@/components/print/CancelledStamp'
 import { PrintToolbar, ZoomButton } from '@/components/print/PrintToolbar'
 import { usePreviewZoom } from '@/hooks/usePreviewZoom'
 import { printFontStacks } from '@/utils/printLayout'
-import { stripCommas, formatThousands } from '@/utils/NumberFormat'
+import { formatThousands } from '@/utils/NumberFormat'
+import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { downloadBlob } from '@/utils/xlsx'
 import { buildInvoiceXlsx, loadLogo } from './invoiceExcel'
 
@@ -124,35 +126,6 @@ function useUppercaseField(initial: string) {
   return { value, ref, onChange, setValue }
 }
 
-// Keeps the caret in place while thousands separators come and go, by
-// restoring how many digits are to its left (as in OrderDetailPage).
-function useFormattedNumberField(value: number, onValueChange: (n: number) => void) {
-  const ref = useRef<HTMLInputElement>(null)
-  const digitsBeforeCaret = useRef<number | null>(null)
-  const display = value ? formatThousands(String(value)) : ''
-
-  useLayoutEffect(() => {
-    if (!ref.current || digitsBeforeCaret.current == null) return
-    let digits = 0
-    let pos = display.length
-    for (let i = 0; i < display.length; i++) {
-      if (/\d/.test(display[i])) digits++
-      if (digits === digitsBeforeCaret.current) { pos = i + 1; break }
-    }
-    if (digitsBeforeCaret.current === 0) pos = 0
-    ref.current.setSelectionRange(pos, pos)
-  }, [display])
-
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value
-    const caretPos = e.target.selectionStart ?? raw.length
-    digitsBeforeCaret.current = (raw.slice(0, caretPos).match(/\d/g) ?? []).length
-    onValueChange(Number(stripCommas(raw)) || 0)
-  }
-
-  return { ref, display, onChange }
-}
-
 // ─── Spreadsheet cell ──────────────────────────────────────────────────────
 // A cell of the invoice that works like one in Excel, while printing as
 // plain text: click (or arrow/Tab to it) to select; typing replaces what's
@@ -161,13 +134,18 @@ function useFormattedNumberField(value: number, onValueChange: (n: number) => vo
 // Numbers show with thousands commas and are typed as plain digits.
 type SheetMove = (rowDelta: number, colDelta: number) => void
 
-function SheetCell({ value, onSave, numeric = false, align = 'left', placeholder, cellRef, onMove, bold = false, uppercase = true }: {
+function SheetCell({ value, onSave, numeric = false, align = 'left', placeholder, hint, cellRef, onMove, bold = false, uppercase = true }: {
   value: string | number
   onSave: (value: string) => void
   numeric?: boolean
   align?: 'left' | 'center' | 'right'
-  /** Shown on screen only, in an empty cell (e.g. "+ size"). */
+  /** Shown on screen only, in an empty cell (e.g. "+ item…"), on one line:
+   *  hidden on paper but still taking its room there, a hint wrapping in a
+   *  narrow column made the row print taller. */
   placeholder?: string
+  /** What the cell is for, on hover and for screen readers, where the
+   *  placeholder is too short to say it (the SIZE column's "+"). */
+  hint?: string
   cellRef?: (el: HTMLElement | null) => void
   onMove?: SheetMove
   bold?: boolean
@@ -251,6 +229,8 @@ function SheetCell({ value, onSave, numeric = false, align = 'left', placeholder
       tabIndex={0}
       role="textbox"
       aria-readonly="true"
+      aria-label={hint}
+      title={hint}
       onKeyDown={onDisplayKey}
       onDoubleClick={() => begin(numeric ? String(value ?? '') : shown)}
       onClick={e => {
@@ -526,7 +506,7 @@ export function InvoicePrintPage({ invoiceList }: {
   // lands. Derived, not measured, so it can't feed back into itself (an earlier
   // measure-then-setState version looped and blanked the page).
 
-  const { data: invoice, isLoading: invoiceLoading, isError: invoiceError, refetch: refetchInvoice } = useQuery({
+  const { data: invoice, isLoading: invoiceLoading, isError: invoiceError, error: invoiceFetchError, refetch: refetchInvoice } = useQuery({
     queryKey: ['invoice', invoiceId],
     queryFn: () => invoicesApi.get(invoiceId),
     enabled: !!invoiceId,
@@ -787,7 +767,7 @@ export function InvoicePrintPage({ invoiceList }: {
   const newItemSize = useUppercaseField('')
   const [newItemAmount, setNewItemAmount] = useState(1)
   const [newItemPrice, setNewItemPrice] = useState(0)
-  const newItemPriceField = useFormattedNumberField(newItemPrice, setNewItemPrice)
+  const newItemPriceField = useGroupedNumberField(newItemPrice, setNewItemPrice, formatThousands)
 
   // Pick from the client's catalogue, when the order has a client; the fields
   // stay editable.
@@ -1044,17 +1024,19 @@ export function InvoicePrintPage({ invoiceList }: {
     likelyMultiPage ? 2 : 1,
   )
 
-  if (invoiceLoading) return <div className="p-8 text-slate-400">{t('common.loading')}</div>
-  // A failed fetch shows Retry, not "Invoice not found".
+  // In the print page's own frame (dark around the paper in dark mode), like
+  // the kwitansi and the DO / SJ.
+  if (invoiceLoading) return <div className="print-shell p-8"><LoadingState /></div>
+  // A failed fetch shows Retry, not "Invoice not found"; only the server
+  // saying so (a 404: deleted, or an old link) shows that, with the way back.
   if (invoiceError) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-red-400 mb-3">{t('invoicePage.loadFailed')}</p>
-        <button onClick={() => refetchInvoice()} className="btn-secondary">{t('common.retry')}</button>
+      <div className="print-shell p-8">
+        <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => refetchInvoice()} error={invoiceFetchError} back={{ to: '/invoice' }} />
       </div>
     )
   }
-  if (!invoice) return <div className="p-8 text-red-400">{t('invoicePage.notFound')}</div>
+  if (!invoice) return <div className="print-shell p-8"><ErrorState what={t('printSheet.thisInvoice')} notFound back={{ to: '/invoice' }} /></div>
 
   // Live, not this invoice's own (possibly stale) down_payment — see allInvoices
   // above. For a DP invoice this is itself, so nothing changes there; only a
@@ -1967,7 +1949,7 @@ export function InvoicePrintPage({ invoiceList }: {
                           <tr key={key}>
                             <td {...cellProps(key, 'no', { ...cellStyle, position: 'relative' })}>{freeText(key, 'no', '', 'center')}{rowHandle(key)}</td>
                             <td {...cellProps(key, 'ket', cellStyle)}><SheetCell value="" onSave={v => saveBlankCell(null, 'name', v)} align="center" bold placeholder={gapIdx === 0 ? t('invoiceSheet.newItem') : ''} cellRef={sheetRef(r, 0)} onMove={sheetMove(r, 0)} /></td>
-                            <td {...cellProps(key, 'size', { ...cellStyle, textAlign: 'center' })}><SheetCell value="" onSave={v => saveBlankCell(group.name, 'size', v)} align="center" placeholder={gapIdx === 0 ? t('invoiceSheet.newSize') : ''} cellRef={sheetRef(r, 1)} onMove={sheetMove(r, 1)} /></td>
+                            <td {...cellProps(key, 'size', { ...cellStyle, textAlign: 'center' })}><SheetCell value="" onSave={v => saveBlankCell(group.name, 'size', v)} align="center" placeholder={gapIdx === 0 ? '+' : ''} hint={gapIdx === 0 ? t('invoiceSheet.newSize') : undefined} cellRef={sheetRef(r, 1)} onMove={sheetMove(r, 1)} /></td>
                             <td {...cellProps(key, 'qty', cellStyle)}><SheetCell value="" numeric onSave={v => saveBlankCell(group.name, 'qty', v)} align="right" cellRef={sheetRef(r, 2)} onMove={sheetMove(r, 2)} /></td>
                             <td {...cellProps(key, 'hargaNet', cellStyle)}><SheetCell value="" numeric onSave={v => saveBlankCell(group.name, 'price', v)} align="right" cellRef={sheetRef(r, 3)} onMove={sheetMove(r, 3)} /></td>
                             <td {...cellProps(key, 'jumlah', { ...cellStyle, textAlign: 'right' })}>
@@ -2194,7 +2176,7 @@ export function InvoicePrintPage({ invoiceList }: {
 
         /* The invoice's cells: plain text on paper, Excel-like on screen. */
         .sheet-cell { width: 100%; border: 0; background: transparent; font: inherit; color: inherit; padding: 0; margin: 0; outline: none; }
-        .sheet-ph { color: #94a3b8; font-weight: normal; font-style: italic; }
+        .sheet-ph { color: #64748b; font-weight: normal; font-style: italic; white-space: nowrap; }
         /* A formatted cell's editable text takes the cell's alignment and weight. */
         [data-fmt-align] .sheet-cell { text-align: inherit !important; }
         [data-fmt-bold] .sheet-cell { font-weight: inherit !important; }

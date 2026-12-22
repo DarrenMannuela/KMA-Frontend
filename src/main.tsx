@@ -6,8 +6,13 @@ import { notePresenceEdit } from '@/utils/presence'
 import App from './App'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ApiError } from '@/api'
-import './i18n/config'
+import { i18nReady } from './i18n/config'
+import { installCrashReporting } from '@/utils/reportCrash'
+import './styles/fonts.css'
 import './styles/globals.css'
+
+// A crash in someone's browser reaches the server's log (utils/reportCrash).
+installCrashReporting()
 
 // After an update, a tab that was open from before still asks for the old
 // build's page chunks (each page is loaded on demand, see App.tsx), and
@@ -16,6 +21,12 @@ import './styles/globals.css'
 // The timestamp stops a reload loop if the files are missing for some
 // other reason: then the error screen shows as before.
 window.addEventListener('vite:preloadError', (event) => {
+  // A page fetched in the background (App.tsx's usePrefetchPages), not one
+  // being opened: stop that quietly; opening it later reloads as below.
+  if ('prefetching' in document.documentElement.dataset) {
+    event.preventDefault()
+    return
+  }
   try {
     const last = Number(sessionStorage.getItem('kma-reloaded-for-update') || 0)
     if (Date.now() - last < 60_000) return
@@ -60,7 +71,10 @@ const queryClient = new QueryClient({
   },
 })
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+// Drawn once the language's strings are in (i18n/config). If they can't be
+// fetched, draw anyway: the error and retry screens still work.
+const root = ReactDOM.createRoot(document.getElementById('root')!)
+i18nReady.finally(() => root.render(
   <React.StrictMode>
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
@@ -72,4 +86,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       </QueryClientProvider>
     </BrowserRouter>
   </React.StrictMode>
-)
+))

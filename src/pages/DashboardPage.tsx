@@ -17,6 +17,7 @@ import { isInMonth } from '@/utils/MonthUtils'
 import { MonthsChart, MonthsLegend } from '@/components/finance/FinanceCharts'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Order, Invoice, ProductionRow, OperationRow } from '@/types'
+import { invoiceTypeTag } from '@/utils/invoiceType'
 
 // Overdue from the day after the due date, in calendar days.
 function daysOverdue(dueDate: string, now = new Date()): number {
@@ -26,10 +27,6 @@ const isOverdue = (dueDate?: string | null) => !!dueDate && daysOverdue(dueDate)
 
 const invoiceAmountDue = invoiceAmount
 
-const TYPE_BADGE: Record<string, string> = {
-  dp:        'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
-  pelunasan: 'bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400',
-}
 
 type Tone = 'good' | 'bad' | 'neutral'
 interface Delta { text: string; tone: Tone; title?: string }
@@ -626,7 +623,7 @@ export function DashboardPage() {
                             WhatsApp button behind a sideways scroll. */}
                         <td>
                           <Link to={`/invoice/${encodeURIComponent(inv.id)}`} onClick={e => e.stopPropagation()} className="id-chip font-mono hover:ring-1 hover:ring-navy-300">{inv.id}</Link>
-                          <span className={`badge mt-1 block w-fit whitespace-nowrap ${TYPE_BADGE[inv.type] ?? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                          <span className={`badge mt-1 block w-fit whitespace-nowrap ${invoiceTypeTag(inv.type)}`}>
                             {inv.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
                           </span>
                         </td>

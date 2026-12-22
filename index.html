@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>KMA — Kreasi Makmur Abadi</title>
-    <link rel="icon" type="image/png" href="/Logo.png" />
+    <!-- Small copies of the logo for the screen (public/logo-192.png in the
+         sidebar and sign-in page, favicon-48.png here); the print pages keep
+         the full-size Logo.png. -->
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
     <!-- Installable as an app (Android: Chrome menu → Install app; iPhone:
          Safari Share → Add to Home Screen). Needs the HTTPS address. -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -26,9 +29,9 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="KMA" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <!-- The app's own copy of its main font (src/styles/fonts.css), asked
+         for straight away rather than once the stylesheet has arrived. -->
+    <link rel="preload" href="/src/assets/fonts/sora-300-700-latin.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

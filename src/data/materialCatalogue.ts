@@ -98,14 +98,21 @@ export function supplierCatalogueFromDb(
 /** "VERLANDO - JAPAN DRILL" — the form used as both the datalist option and
  *  the stored material_name, matching the all-caps convention Kas Bon lines
  *  already use for everything else. */
-export const materialLabel = (m: CatalogueMaterial) => `${m.brand.toUpperCase()} - ${m.name.toUpperCase()}`
+// A material without a brand is labelled by its name alone: it used to read
+// " - KAIN OXFORD".
+export const materialLabel = (m: CatalogueMaterial) => {
+  const brand = m.brand.trim().toUpperCase()
+  const name = m.name.trim().toUpperCase()
+  return brand ? `${brand} - ${name}` : name
+}
 
 /** A material in the given catalogue matching this text — exactly, or as
  *  the prefix of "LABEL - COLOURCODE" once a colour's been appended. Lets
  *  the hint and swatch picker keep working on a line whose name already
  *  carries a picked colour, not just the bare material label. */
 export function materialFromText(catalogue: SupplierCatalogue, text: string): CatalogueMaterial | undefined {
-  const upper = text.trim().toUpperCase()
+  // "- KAIN OXFORD": a brandless material's line saved under the old label.
+  const upper = text.trim().toUpperCase().replace(/^-\s*/, '')
   return catalogue.materials.find(m => materialLabel(m) === upper)
     ?? catalogue.materials.find(m => upper.startsWith(`${materialLabel(m)} - `))
 }
@@ -115,7 +122,7 @@ export function materialFromText(catalogue: SupplierCatalogue, text: string): Ca
  *  just conveyed by an un-hoverable swatch color. */
 export function colorCodeFromText(material: CatalogueMaterial, text: string): string | undefined {
   const prefix = `${materialLabel(material)} - `
-  const upper = text.trim().toUpperCase()
+  const upper = text.trim().toUpperCase().replace(/^-\s*/, '')
   return upper.startsWith(prefix) ? upper.slice(prefix.length) : undefined
 }
 

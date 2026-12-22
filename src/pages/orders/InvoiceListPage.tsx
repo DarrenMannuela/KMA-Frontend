@@ -14,16 +14,13 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import type { Invoice } from '@/types'
 import { isPastDue } from '@/utils/orderStatus'
 import { PresenceDots } from '@/components/presence/Presence'
+import { invoiceTypeTag } from '@/utils/invoiceType'
 
 // Colour by meaning: unpaid is in progress (blue), red only once it's past
 // its due date, paid is done (green).
 // An invoice cancelled with its order is struck off (grey), under All only.
 const statusBadge = (r: Invoice) => r.status === 'cancelled' ? 'badge-slate line-through decoration-slate-400' : r.status === 'paid' ? 'badge-green' : isPastDue(r) ? 'badge-red' : 'badge-blue'
 
-const TYPE_BADGE: Record<string, string> = {
-  dp:         'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
-  pelunasan:  'bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400',
-}
 
 export function InvoiceListPage() {
   const { data, isLoading, isError, refetch } = invoiceHooks.useList()
@@ -49,7 +46,7 @@ export function InvoiceListPage() {
   const filteredData = data?.filter(inv => statusFilter === 'all' || inv.status === statusFilter)
 
   const typeBadge = (r: Invoice) => (
-    <span className={`badge ${TYPE_BADGE[r.type] ?? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+    <span className={`badge ${invoiceTypeTag(r.type)}`}>
       {isFull(r) ? t('invoiceList.fullInvoice') : r.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
     </span>
   )

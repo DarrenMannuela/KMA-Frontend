@@ -22,6 +22,12 @@
     "tryAnotherSearch": "Coba pencarian lain, atau hapus pencarian",
     "couldntLoad": "Gagal memuat {{what}}",
     "checkConnection": "Periksa koneksi dan coba lagi.",
+    "notFoundTitle": "Tidak dapat menemukan {{what}}",
+    "notFoundBody": "Mungkin sudah dihapus, atau tautannya sudah tidak berlaku.",
+    "backToList": "Kembali ke daftar",
+    "example": "cth. {{example}}",
+    "pageNotFound": "Halaman tidak ditemukan",
+    "pageNotFoundBody": "Tidak ada halaman di alamat ini. Tautannya mungkin salah ketik atau sudah tidak berlaku.",
     "inAllCount": "{{count}} total",
     "viewAll": "Lihat semua",
     "view": "Lihat",
@@ -91,8 +97,6 @@
       "items": "Barang Pesanan",
       "invoice": "Invoice",
       "delivery": "Pengiriman",
-      "deliveryOrders": "Delivery Order",
-      "suratJalan": "Surat Jalan",
       "production": "Produksi",
       "suppliers": "Pemasok",
       "operations": "Operasional",
@@ -205,6 +209,7 @@
       "payment": {
         "title": "Pembayaran",
         "noInvoice": "Belum ada invoice. Buat invoice DP, atau invoice COD untuk jumlah penuh.",
+        "noItemsYet": "Belum ada barang. Tambahkan barang pesanan dulu: invoice dihitung dari barangnya.",
         "fullInvoice": "Invoice",
         "notYet": "Belum dibuat",
         "paidOn": "Dibayar {{date}}",
@@ -248,7 +253,9 @@
       "unitPrice": "Harga Satuan (Rp)",
       "subtotal": "Subtotal",
       "updateItem": "Perbarui Barang",
-      "addItem": "Tambah Barang"
+      "addItem": "Tambah Barang",
+      "farFromCatalogue": "Harga katalog {{price}}. Periksa lagi angkanya.",
+      "farFromOrder": "Baris lain barang ini di pesanan {{price}}. Periksa lagi angkanya."
     }
   },
   "items": {
@@ -412,7 +419,14 @@
       "documentListContext": "daftar dokumen",
       "deliveryReadOnly": "Pengiriman",
       "changeItemModalTitle": "Ganti Barang",
-      "update": "Perbarui"
+      "update": "Perbarui",
+      "addAllLeft": "Masukkan semua sisa",
+      "addAllTitle": "Masukkan semua yang belum dikirim",
+      "addAllIntro": "Yang masih harus dikirim untuk pesanan ini, setelah semua pengiriman sebelumnya. Semuanya dimasukkan ke {{id}} dengan jumlah ini; ubah atau hapus barisnya setelah itu bila perlu.",
+      "addAllBoxHint": "Kosongkan untuk mengisi dus tiap baris nanti lewat Ubah.",
+      "addAllConfirm_other": "Masukkan {{count}} baris",
+      "addAllDone_other": "{{count}} baris dimasukkan.",
+      "addAllPartly": "{{added}} dari {{total}} baris dimasukkan, lalu berhenti: {{message}}"
     }
   },
   "finance": {
@@ -565,8 +579,6 @@
     "other": "Invoice lainnya"
   },
   "invoicePage": {
-    "loadFailed": "Invoice ini tidak bisa dimuat. Periksa koneksi lalu coba lagi.",
-    "notFound": "Invoice tidak ditemukan.",
     "atLeastPages_one": "minimal {{count}} halaman",
     "atLeastPages_other": "minimal {{count}} halaman",
     "addRow": "Tambah Baris",

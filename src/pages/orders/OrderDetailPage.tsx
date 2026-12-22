@@ -1,9 +1,9 @@
-import { useState, useEffect, useLayoutEffect, useRef, Fragment } from 'react'
+import { useState, useEffect, useRef, useMemo, Fragment } from 'react'
 import { itemNumbersProblem } from '@/utils/limits'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, Ban, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, CornerDownRight, Ban, RotateCcw } from 'lucide-react'
 import { format, differenceInCalendarDays } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
@@ -23,41 +23,12 @@ import { useMarkPaid } from '@/hooks/useMarkPaid'
 import { Modal } from '@/components/ui/Modal'
 import { OrderCosts } from '@/components/finance/OrderCosts'
 import { OrderJourney } from '@/components/orders/OrderJourney'
-import { stripCommas, formatThousands } from '@/utils/NumberFormat'
+import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { priceForYear } from '@/utils/PriceHistory'
 import { changedFields } from '@/utils/changedFields'
 import { usePresenceHere } from '@/utils/presence'
 import { PresenceNotice } from '@/components/presence/Presence'
 import { HistoryPanel } from '@/components/history/History'
-
-// Keeps the caret in place while thousands separators come and go, by
-// restoring how many digits are to its left.
-function useFormattedNumberField(value: number, onValueChange: (n: number) => void) {
-  const ref = useRef<HTMLInputElement>(null)
-  const digitsBeforeCaret = useRef<number | null>(null)
-  const display = value ? formatThousands(String(value)) : ''
-
-  useLayoutEffect(() => {
-    if (!ref.current || digitsBeforeCaret.current == null) return
-    let digits = 0
-    let pos = display.length
-    for (let i = 0; i < display.length; i++) {
-      if (/\d/.test(display[i])) digits++
-      if (digits === digitsBeforeCaret.current) { pos = i + 1; break }
-    }
-    if (digitsBeforeCaret.current === 0) pos = 0
-    ref.current.setSelectionRange(pos, pos)
-  }, [display])
-
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value
-    const caretPos = e.target.selectionStart ?? raw.length
-    digitsBeforeCaret.current = (raw.slice(0, caretPos).match(/\d/g) ?? []).length
-    onValueChange(Number(stripCommas(raw)) || 0)
-  }
-
-  return { ref, display, onChange }
-}
 
 function ItemForm({
   orderId,
@@ -65,6 +36,7 @@ function ItemForm({
   orderYear,
   editing,
   prefill,
+  orderItems,
   onClose,
 }: {
   orderId: string
@@ -72,6 +44,8 @@ function ItemForm({
   orderYear: number
   editing: Item | null
   prefill?: Item
+  /** The order's items, to compare a price with the same item's other lines. */
+  orderItems: Item[]
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -119,7 +93,28 @@ function ItemForm({
   // Out of range (a quantity of 0, a price with a few zeros too many): said
   // under the fields, and Save waits.
   const numbersProblem = itemNumbersProblem(form.amount, form.price)
-  const priceField = useFormattedNumberField(form.price, price => setForm(p => ({ ...p, price })))
+  const priceField = useGroupedNumberField(form.price, price => setForm(p => ({ ...p, price })))
+
+  // A price far from what this item usually costs (a zero too many or too
+  // few): the client's catalogue price for the item and size, or else what
+  // the order's other lines of the same item cost. Said under the field; it
+  // can still be saved, since a one-off price is allowed.
+  const priceReference = useMemo(() => {
+    const name = form.item_name.trim().toUpperCase()
+    if (!name) return null
+    const size = (form.size ?? '').trim().toUpperCase()
+    const entry = catalogue.find(c => c.item_name.trim().toUpperCase() === name && (c.size ?? '').trim().toUpperCase() === size)
+    const fromCatalogue = entry ? priceForYear(pricesGrouped[String(entry.id)] ?? [], orderYear)?.price : undefined
+    if (fromCatalogue && fromCatalogue > 0) return { price: fromCatalogue, from: 'catalogue' as const }
+    const others = orderItems
+      .filter(i => i.id !== editing?.id && i.item_name.trim().toUpperCase() === name && i.price > 0)
+      .map(i => i.price)
+      .sort((a, b) => a - b)
+    if (!others.length) return null
+    return { price: others[Math.floor(others.length / 2)], from: 'order' as const }
+  }, [form.item_name, form.size, catalogue, pricesGrouped, orderYear, orderItems, editing?.id])
+  const priceFarOff = !!priceReference && form.price > 0 &&
+    (form.price >= priceReference.price * 5 || form.price * 5 <= priceReference.price)
 
   const handleSubmit = () => {
     if (numbersProblem) return
@@ -193,6 +188,11 @@ function ItemForm({
             ref={priceField.ref}
             value={priceField.display}
             onChange={priceField.onChange} />
+          {priceFarOff && (
+            <p role="status" className="text-xs text-amber-700 mt-1 dark:text-amber-400">
+              {t(priceReference!.from === 'catalogue' ? 'orders.itemForm.farFromCatalogue' : 'orders.itemForm.farFromOrder', { price: formatRp(priceReference!.price) })}
+            </p>
+          )}
         </FormField>
       </div>
       <div className="bg-slate-50 rounded-lg px-4 py-3 flex justify-between dark:bg-navy-950">
@@ -321,9 +321,12 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
   )
 }
 
-function OrderPayment({ orderId, cancelled, dpInvoice, pelunasanInvoice, allInvoices, onOpenForm }: {
+function OrderPayment({ orderId, cancelled, hasItems, dpInvoice, pelunasanInvoice, allInvoices, onOpenForm }: {
   orderId: string
   cancelled: boolean
+  /** With no items yet an invoice would be for Rp 0: the buttons step back
+   *  (still there) and the line says to add the items first. */
+  hasItems: boolean
   dpInvoice: Invoice | null
   pelunasanInvoice: Invoice | null
   allInvoices: Invoice[]
@@ -356,9 +359,9 @@ function OrderPayment({ orderId, cancelled, dpInvoice, pelunasanInvoice, allInvo
         <p className="text-sm text-slate-500 dark:text-slate-400">{t('orders.detail.cancel.neverInvoiced')}</p>
       ) : !dpInvoice ? (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <p className="text-sm text-slate-500 flex-1 dark:text-slate-400">{t('orders.detail.payment.noInvoice')}</p>
+          <p className="text-sm text-slate-500 flex-1 dark:text-slate-400">{hasItems ? t('orders.detail.payment.noInvoice') : t('orders.detail.payment.noItemsYet')}</p>
           <div className="flex flex-wrap gap-2">
-            <button className="btn-primary" onClick={() => onOpenForm('dp')}>
+            <button className={hasItems ? 'btn-primary' : 'btn-secondary'} onClick={() => onOpenForm('dp')}>
               <FileText size={14} aria-hidden /> {t('orders.detail.generateDpInvoice')}
             </button>
             <button className="btn-secondary" onClick={() => onOpenForm('cod')}>
@@ -402,7 +405,7 @@ export function OrderDetailPage() {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
 
-  const { data: order, isLoading: orderLoading, isError: orderError, refetch: refetchOrder } = orderHooks.useGet(orderId)
+  const { data: order, isLoading: orderLoading, isError: orderError, error: orderFetchError, refetch: refetchOrder } = orderHooks.useGet(orderId)
   const {
     data: orderItems = [],
     isLoading: itemsLoading, isError: itemsError, refetch: refetchItems,
@@ -507,6 +510,26 @@ export function OrderDetailPage() {
     setShowForm(true)
   }
 
+  // On a computer the form opens inside the items card; it takes the focus,
+  // so typing starts in it (picking from the catalogue first) and Esc or
+  // Tab move on from there. On a phone it's a dialog, which does this itself.
+  const inlineFormRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!showForm || isMobile) return
+    inlineFormRef.current?.querySelector<HTMLElement>('select, input:not([type=hidden]), textarea')?.focus({ preventScroll: true })
+  }, [showForm, isMobile, editing, duplicating])
+  // When it closes (saved or cancelled) with the focus inside it, the focus
+  // goes back to "Add item", ready for the next one, rather than to the top
+  // of the page.
+  const addItemRef = useRef<HTMLButtonElement>(null)
+  const formWasOpen = useRef(false)
+  useEffect(() => {
+    if (showForm) { formWasOpen.current = true; return }
+    if (!formWasOpen.current) return
+    formWasOpen.current = false
+    if (!isMobile && (!document.activeElement || document.activeElement === document.body)) addItemRef.current?.focus({ preventScroll: true })
+  }, [showForm, isMobile])
+
   // The journey's "Add item": on a computer the form opens inside the items
   // card further down, so it's brought into view.
   const addFromJourney = () => {
@@ -533,15 +556,16 @@ export function OrderDetailPage() {
   }
 
   if (orderLoading || itemsLoading || invoicesLoading) return <div className="p-4 md:p-6"><LoadingState label={t('orders.detail.loading')} /></div>
-  // A failed fetch shows Retry, not "Order not found".
+  // A failed fetch shows Retry, not "Order not found"; only the server
+  // saying so (a 404: deleted, or an old link) shows that, with the way back.
   if (orderError || itemsError || invoicesError) {
     return (
       <div className="p-4 md:p-6">
-        <ErrorState what={t('orders.detail.errorWhat')} onRetry={() => { refetchOrder(); refetchItems(); refetchInvoices() }} />
+        <ErrorState what={t('orders.detail.errorWhat')} onRetry={() => { refetchOrder(); refetchItems(); refetchInvoices() }} error={orderFetchError} back={{ to: '/orders' }} />
       </div>
     )
   }
-  if (!order) return <div className="p-4 md:p-6"><ErrorState what={t('orders.detail.errorWhat')} /></div>
+  if (!order) return <div className="p-4 md:p-6"><ErrorState what={t('orders.detail.errorWhat')} notFound back={{ to: '/orders' }} /></div>
 
   return (
     <div className="p-4 md:p-6 space-y-5">
@@ -556,19 +580,16 @@ export function OrderDetailPage() {
           <h1 className="col-start-2 row-start-1 self-center dock:self-end font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{order.id}</h1>
           {/* Wraps rather than cutting off, on a phone and a computer alike:
               cut off, a long company name or PO hid the client link. The
-              company has its own line on a phone; each later part keeps its
-              "·" in front of it, so a wrap never leaves one hanging at a
-              line's end. */}
-          <p className="row-start-2 col-span-3 dock:col-span-1 dock:col-start-2 dock:self-start text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">
-            <span className="block dock:inline">{order.company}</span>{' '}
-            <span className="whitespace-nowrap"><span className="hidden dock:inline">· </span>{order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</span>
-            {/* "PO" stays with its number when the line wraps. */}
-            {order.po_number && <>{' '}<span className="whitespace-nowrap">· PO <span className="font-mono">{order.po_number}</span></span></>}
-            {order.client_id && (
-              <>
-                {' '}
+              company has its own line on a phone, and no line starts or ends
+              with a "·" (.meta-line). */}
+          <div className="meta-line row-start-2 col-span-3 dock:col-span-1 dock:col-start-2 dock:self-start text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">
+            <p>
+              <span className="meta-own-line">{order.company}</span>
+              <span className="whitespace-nowrap">{order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</span>
+              {/* "PO" stays with its number when the line wraps. */}
+              {order.po_number && <span>PO <span className="font-mono">{order.po_number}</span></span>}
+              {order.client_id && (
                 <span className="whitespace-nowrap">
-                  {'· '}
                   <button
                     className="tap inline-flex items-center gap-1 text-navy-600 hover:underline dark:text-navy-200"
                     onClick={() => navigate(`/clients/${order.client_id}`)}
@@ -576,11 +597,14 @@ export function OrderDetailPage() {
                     <Building2 size={11} aria-hidden /> {t('common.clientRecord')}
                   </button>
                 </span>
-              </>
-            )}
-          </p>
+              )}
+            </p>
+          </div>
+        {/* Grey until pointed at or focused, like the other ways to remove
+            something: solid red at the top of every order, it was the
+            loudest thing on the page. It still asks before cancelling. */}
         {!order.cancelled_at && (
-          <button className="btn-ghost col-start-3 row-start-1 dock:row-span-2 shrink-0 !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}>
+          <button className="btn-ghost col-start-3 row-start-1 dock:row-span-2 shrink-0 !text-slate-500 hover:!text-red-600 focus-visible:!text-red-600 dark:!text-slate-400 dark:hover:!text-red-400 dark:focus-visible:!text-red-400" onClick={() => setCancelOpen(true)}>
             <Ban size={14} aria-hidden /> <span className="hidden sm:inline">{t('orders.detail.cancel.button')}</span><span className="sm:hidden">{t('orders.detail.cancel.buttonShort')}</span>
           </button>
         )}
@@ -622,6 +646,7 @@ export function OrderDetailPage() {
       <OrderPayment
         cancelled={!!order.cancelled_at}
         orderId={order.id}
+        hasItems={orderItems.length > 0}
         dpInvoice={dpInvoice}
         pelunasanInvoice={pelunasanInvoice}
         allInvoices={allInvoices}
@@ -632,7 +657,7 @@ export function OrderDetailPage() {
         <div className="flex items-center justify-between gap-2 p-4 border-b border-slate-100 flex-wrap dark:border-navy-800">
           <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.orderItems', { count: orderItems.length })}</h2>
 {!locked && (
-          <button className="btn-primary flex items-center gap-1" onClick={openAdd}>
+          <button ref={addItemRef} className="btn-primary flex items-center gap-1" onClick={openAdd}>
             <Plus size={14} /> {t('orders.detail.addItem')}
           </button>
           )}
@@ -650,18 +675,20 @@ export function OrderDetailPage() {
               orderYear={order.date ? new Date(order.date).getFullYear() : new Date().getFullYear()}
               editing={editing}
               prefill={duplicating ?? undefined}
+              orderItems={orderItems}
               onClose={closeForm}
             />
           </Modal>
         )}
         {showForm && !isMobile && (
-          <div id="order-item-form" className="p-4 border-b border-slate-100 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
+          <div id="order-item-form" ref={inlineFormRef} className="p-4 border-b border-slate-100 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
             <ItemForm
               orderId={orderId}
               clientId={order.client_id}
               orderYear={order.date ? new Date(order.date).getFullYear() : new Date().getFullYear()}
               editing={editing}
               prefill={duplicating ?? undefined}
+              orderItems={orderItems}
               onClose={closeForm}
             />
           </div>
@@ -806,7 +833,7 @@ export function OrderDetailPage() {
                     </tr>
                     {expanded && group.items.map(item => (
                       <tr key={item.id} className="border-b border-slate-50 bg-slate-50/60 hover:bg-slate-100 dark:border-navy-800/60 dark:bg-white/5 dark:hover:bg-white/10">
-                        <td className="p-4 pl-9 text-slate-500 text-xs dark:text-slate-400">↳</td>
+                        <td className="p-4 pl-9 text-slate-400 dark:text-slate-500"><CornerDownRight size={14} aria-hidden /></td>
                         <td className="p-4">{item.size ?? '—'}</td>
                         <td className="p-4 text-right">{item.amount}</td>
                         <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
@@ -821,10 +848,24 @@ export function OrderDetailPage() {
                 )
               })}
             </tbody>
+            {orderItems.length > 0 && (
+              // A quiet footer row, not a solid navy slab: the figure carries
+              // it. In the table, so the total sits under Subtotal (it was a
+              // strip under the table, out at the card's edge); pinned to the
+              // bottom of the scrolling list, so it stays in view. The rule is
+              // a shadow: a sticky cell's border scrolls away in Chrome.
+              <tfoot>
+                <tr className="text-navy-900 dark:text-slate-50 [&>td]:sticky [&>td]:bottom-0 [&>td]:bg-slate-50 [&>td]:shadow-[inset_0_2px_0_#e2e8f0] dark:[&>td]:bg-[#0f162a] dark:[&>td]:shadow-[inset_0_2px_0_#2d3a6b]">
+                  <td colSpan={4} className="p-4 font-semibold">{t('orders.detail.total')}</td>
+                  <td className="p-4 text-right font-mono font-bold text-lg whitespace-nowrap">{formatRp(total)}</td>
+                  <td className="p-4" />
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
         )}
-        {orderItems.length > 0 && (
+        {orderItems.length > 0 && isMobile && (
           // A quiet footer row, not a solid navy slab: the figure carries it.
           <div className="flex items-center justify-between gap-3 p-4 border-t-2 border-slate-200 bg-slate-50 text-navy-900 dark:border-navy-700 dark:bg-navy-950/40 dark:text-slate-50">
             <span className="font-semibold">{t('orders.detail.total')}</span>

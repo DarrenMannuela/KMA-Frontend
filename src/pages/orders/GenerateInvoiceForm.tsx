@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
@@ -11,7 +11,7 @@ import { invoicesApi, ApiError } from '@/api'
 import { invoiceHooks, clientHooks, clientContactHooks, buktiKasHooks } from '@/hooks'
 import { useIsDirty, useUnsavedChanges } from '@/hooks/useUnsavedChanges'
 import type { Order, Item, Invoice, CreateInvoiceRequest, UpdateInvoiceRequest } from '@/types'
-import { stripCommas, formatThousands } from '@/utils/NumberFormat'
+import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { friendlyError } from '@/utils/friendlyError'
 import { todayISODate } from '@/utils/MonthUtils'
 
@@ -26,35 +26,6 @@ function suggestNextInvoiceId(invoices: Invoice[]): string {
     .map(m => parseInt(m[1], 10))
   const next = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1
   return `${String(next).padStart(3, '0')}/KMA/${yy}`
-}
-
-// Keeps the caret in place while thousands separators come and go, by
-// restoring how many digits are to its left.
-function useFormattedNumberField(value: number, onValueChange: (n: number) => void) {
-  const ref = useRef<HTMLInputElement>(null)
-  const digitsBeforeCaret = useRef<number | null>(null)
-  const display = value ? formatThousands(String(value)) : ''
-
-  useLayoutEffect(() => {
-    if (!ref.current || digitsBeforeCaret.current == null) return
-    let digits = 0
-    let pos = display.length
-    for (let i = 0; i < display.length; i++) {
-      if (/\d/.test(display[i])) digits++
-      if (digits === digitsBeforeCaret.current) { pos = i + 1; break }
-    }
-    if (digitsBeforeCaret.current === 0) pos = 0
-    ref.current.setSelectionRange(pos, pos)
-  }, [display])
-
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value
-    const caretPos = e.target.selectionStart ?? raw.length
-    digitsBeforeCaret.current = (raw.slice(0, caretPos).match(/\d/g) ?? []).length
-    onValueChange(Number(stripCommas(raw)) || 0)
-  }
-
-  return { ref, display, onChange }
 }
 
 interface Props {
@@ -125,7 +96,6 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
   })
 
   const [idTouched, setIdTouched] = useState(false)
-  const [totalTouched, setTotalTouched] = useState(false)
   // The picked contact, only to keep the select controlled.
   const [contactId, setContactId] = useState<number | ''>('')
 
@@ -174,14 +144,13 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
   const ar = Math.max(0, arRaw)
   const discountExceedsRemaining = arRaw < 0
 
-  // Follow the order's total (its items may load after the form opens) until
-  // the user types their own.
+  // The total is always the order's items' sum: the server sets it so on
+  // every save and every item change (syncOrderInvoices), so a number typed
+  // here was replaced, quietly. It follows items that change while the form
+  // is open, too.
   useEffect(() => {
-    if (!existingInvoice && !totalTouched) {
-      setForm(p => ({ ...p, total }))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [total, existingInvoice])
+    setForm(p => (p.total === total ? p : { ...p, total }))
+  }, [total])
 
   // Suggest the next number for a new invoice, until the user types one.
   useEffect(() => {
@@ -211,14 +180,9 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
     setForm(p => ({ ...p, id: value }))
   }
 
-  // Total/Discount are comma-formatted as you type (e.g. "11,520,000")
-  // while the underlying state stays a plain number, same trick — and same
-  // caret-preserving hook — as the Unit Price field on the item forms.
-  const totalField = useFormattedNumberField(form.total, total => {
-    setTotalTouched(true)
-    setForm(p => ({ ...p, total }))
-  })
-  const discountField = useFormattedNumberField(form.discount, discount => {
+  // Discount is grouped as you type (e.g. "1.500.000") while the state
+  // stays a plain number, same hook as the item forms' Unit Price.
+  const discountField = useGroupedNumberField(form.discount, discount => {
     setForm(p => ({ ...p, discount }))
   })
 
@@ -370,7 +334,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FormField label={t('common.invoiceNo')} required>
           <div className="flex items-center gap-2">
-            <UppercaseField className="field font-mono" placeholder="076/KMA/26" maxLength={40}
+            <UppercaseField className="field font-mono" placeholder={t('common.example', { example: '076/KMA/26' })} maxLength={40}
               value={form.id} onChange={setId} />
             {!existingInvoice && (
               <button
@@ -465,7 +429,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         </div>
         <div className="space-y-3">
           <FormField label={t('invoiceForm.kepadaYth')} required>
-            <UppercaseField className="field" placeholder="PT. Artisan Kuliner Indonesia"
+            <UppercaseField className="field" placeholder={t('orders.companyPlaceholder')}
               value={form.kepada_yth} onChange={v => setForm(p => ({ ...p, kepada_yth: v }))} />
           </FormField>
           {clientId && contacts.length > 0 && (
@@ -484,11 +448,11 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             </FormField>
           )}
           <FormField label={t('invoiceForm.untuk')} required>
-            <UppercaseField className="field" placeholder="Ibu Cory"
+            <UppercaseField className="field" placeholder={t('delivery.form.contactPersonPlaceholder')}
               value={form.untuk} onChange={v => setForm(p => ({ ...p, untuk: v }))} />
           </FormField>
           <FormField label="Alamat" required>
-            <UppercaseField as="textarea" className="field" rows={2} placeholder="Jl. Boulevard Pantai Indah Kapuk..."
+            <UppercaseField as="textarea" className="field" rows={2} placeholder={t('delivery.form.addressPlaceholder')}
               value={form.alamat}
               onChange={v => setForm(p => ({ ...p, alamat: v }))} />
             {/* A saved invoice keeps its Alamat; this offers the client's newer address. */}
@@ -532,8 +496,9 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.financials')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Total (Rp)">
-            <input className="field font-mono" type="text" inputMode="numeric"
-              ref={totalField.ref} value={totalField.display} onChange={totalField.onChange} />
+            <input className="field font-mono bg-slate-50 text-slate-700 cursor-not-allowed dark:bg-navy-950 dark:text-slate-200" readOnly
+              value={formatRp(form.total)} />
+            <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('invoiceForm.totalFromItems')}</p>
           </FormField>
           <FormField label={t('invoiceForm.discount')}>
             <input className="field font-mono" type="text" inputMode="numeric"
@@ -575,6 +540,11 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
           </FormField>
           <FormField label={t('invoiceForm.dueDate')}>
             <input className="field" type="date" value={form.due_date ?? ''} onChange={set('due_date')} />
+            {/* Overdue lists, the red journey step and the bell all go by this
+                date; an unpaid invoice without one was never flagged. */}
+            {!form.due_date && !form.paid_date && form.status !== 'cancelled' && (
+              <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('invoiceForm.noDueDateHint')}</p>
+            )}
           </FormField>
           <FormField label={t('invoiceForm.paidDate')}>
             <input className="field" type="date" value={form.paid_date ?? ''} onChange={set('paid_date')} max={todayISODate()}

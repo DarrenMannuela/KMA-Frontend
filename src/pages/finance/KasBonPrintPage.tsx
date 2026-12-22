@@ -136,13 +136,13 @@ export function KasBonPrintPage() {
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{kindLabel}</div>
               <div style={{ fontSize: '12px', color: '#333' }}>{periodText}</div>
-              <div style={{ fontSize: '9px', color: '#888', marginTop: '2px' }}>Generated {format(new Date(), 'd MMMM yyyy, HH:mm')}</div>
+              <div style={{ fontSize: '9px', color: '#666', marginTop: '2px' }}>Generated {format(new Date(), 'd MMMM yyyy, HH:mm')}</div>
             </div>
           </div>
           <div style={{ borderTop: '2px solid #000', marginBottom: '16px' }} />
 
           {groups.length === 0 ? (
-            <p style={{ fontSize: '11px', color: '#999', fontStyle: 'italic' }}>No Kas Bon lines in this period.</p>
+            <p style={{ fontSize: '11px', color: '#666', fontStyle: 'italic' }}>No Kas Bon lines in this period.</p>
           ) : groups.map(({ headerId, rows }) => {
             const first = rows[0]
             const total = rows.reduce((n, r) => n + r.total, 0)
@@ -209,7 +209,7 @@ export function KasBonPrintPage() {
             </div>
           )}
 
-          <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '8px', borderTop: '1px solid #ccc', fontSize: '9px', color: '#888' }}>
+          <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '8px', borderTop: '1px solid #ccc', fontSize: '9px', color: '#666' }}>
             KREASI MAKMUR ABADI — TELP. 021.300.253.99 / Hp. 0811.857.372 — Email : fifi67@yahoo.com
           </div>
         </div>

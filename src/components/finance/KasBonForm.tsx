@@ -259,6 +259,12 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
               // A bordir/sablon supplier's designs, when it has some.
               const lineDesigns = prod ? designsFor(designs, l.supplier_id) : []
               const design = lineDesigns.length ? designFromText(lineDesigns, l.supplier_id, l.name) : undefined
+              // A price far from the supplier's own for this material or
+              // design (a zero too many or too few): said under the line; it
+              // can still be saved.
+              const listPrice = catMatch?.price ?? design?.price ?? null
+              const linePrice = Number(l.price) || 0
+              const priceFarOff = !!listPrice && listPrice > 0 && linePrice > 0 && (linePrice >= listPrice * 5 || linePrice * 5 <= listPrice)
               return (
                 <div key={l.key} className={`px-3 py-2 ${problem ? 'bg-red-50/50 dark:bg-red-500/10' : ''}`}>
                   {/* Phones: each line is a block of unlabelled fields, so it gets a
@@ -363,6 +369,9 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                     </button>
                   </div>
                   {problem && <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{problem}</p>}
+                  {!problem && priceFarOff && (
+                    <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t('kasBon.farFromListPrice', { price: formatRp(listPrice!) })}</p>
+                  )}
                   {!problem && lineDesigns.length > 0 && !catMatch && (
                     <button type="button"
                       onClick={() => setDesignPick({ key: l.key, designs: lineDesigns, supplierName: supplierName ?? '', price: Number(l.price) || 0, selectedId: design?.id })}

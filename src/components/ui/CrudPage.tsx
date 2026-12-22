@@ -468,7 +468,7 @@ export function CrudPage<T extends { id: string | number }>({
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      className="btn-ghost btn-sm !px-1.5 hover:!text-red-600"
+                      className="btn-ghost btn-sm !px-1.5 hover:!text-red-600 dark:hover:!text-red-400"
                       onClick={() => setConfirmRow(row)}
                       aria-label={t('common.delete')}
                       title={t('common.delete')}

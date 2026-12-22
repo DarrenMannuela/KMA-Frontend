@@ -250,11 +250,11 @@ export function ColourReader({ supplier, document: doc, onClose }: { supplier: S
             <>
               <label className="block lg:col-span-2">
                 <span className="field-label">{t('colourReader.newMaterialName')}</span>
-                <UppercaseField className="field" value={newName} onChange={setNewName} placeholder="e.g. RIPSTOP" />
+                <UppercaseField className="field" value={newName} onChange={setNewName} placeholder={t('common.example', { example: 'RIPSTOP' })} />
               </label>
               <label className="block lg:col-span-2">
                 <span className="field-label">{t('colourReader.brandOptional')}</span>
-                <UppercaseField className="field" value={newBrand} onChange={setNewBrand} placeholder="e.g. PERNUSA" />
+                <UppercaseField className="field" value={newBrand} onChange={setNewBrand} placeholder={t('common.example', { example: 'PERNUSA' })} />
               </label>
             </>
           )}

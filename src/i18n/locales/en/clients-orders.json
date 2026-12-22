@@ -203,6 +203,8 @@
       "percentLabel": "Percent (minus for a cut)",
       "amountLabel": "Amount (minus for a cut)",
       "percentPlaceholder": "e.g. 10",
+      "bigPercent": "That's +{{pct}}%: every price more than doubles. If you meant an amount in rupiah, choose Rupiah.",
+      "toZero": "That takes every price to zero or below.",
       "amountPlaceholder": "e.g. 5,000",
       "roundUpTo": "Round up to",
       "noRounding": "No rounding",
@@ -272,11 +274,14 @@
       "confirmPaidLabel": "Change the amount"
     },
     "paidDateHint": "Filling this in marks the invoice paid; clearing it marks it unpaid.",
-    "paidViaBuktiKas": "Paid by Bukti Kas {{id}}: its date is this invoice's paid date. Change it on the Bukti Kas page."
+    "noDueDateHint": "With no due date it's never marked overdue or reminded about.",
+    "paidViaBuktiKas": "Paid by Bukti Kas {{id}}: its date is this invoice's paid date. Change it on the Bukti Kas page.",
+    "totalFromItems": "The order's items added up. To change it, change the items."
   },
   "invoiceList": {
     "title": "Invoices",
     "markedPaid": "Marked as paid.",
+    "markedUnpaid": "Marked as unpaid.",
     "filters": {
       "unpaid": "unpaid",
       "paid": "paid",

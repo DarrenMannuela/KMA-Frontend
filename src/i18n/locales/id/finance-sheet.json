@@ -167,7 +167,8 @@
     "addBahanLine": "Tambah baris bahan",
     "hint": "Enter pindah ke baris berikutnya · tempel baris dari Excel ke baris mana pun · Ctrl+Enter menyimpan",
     "addAtLeastOne": "Tambahkan minimal satu baris.",
-    "saveLines_other": "Simpan {{n}} baris"
+    "saveLines_other": "Simpan {{n}} baris",
+    "farFromListPrice": "Harga pemasok untuk ini {{price}}. Periksa lagi angkanya."
   },
   "financeImport": {
     "noRows": "Tidak ada baris ditemukan",

@@ -1,4 +1,3 @@
-import { Fragment } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Printer, Building2, ShoppingBag, MapPin } from 'lucide-react'
 import { format } from 'date-fns'
@@ -23,17 +22,18 @@ export function DeliveryDetailPage() {
     data: delivery,
     isLoading: deliveryLoading,
     isError: deliveryError,
+    error: deliveryFetchError,
     refetch: refetchDelivery,
   } = deliveryHooks.useGet(deliveryId)
 
   const isDO = delivery?.type === 'DO'
 
   if (deliveryLoading) return <div className="p-4 md:p-6"><LoadingState label={t('delivery.loading')} /></div>
-  // A failed fetch shows Retry, not "Delivery not found".
+  // A failed fetch shows Retry, not "Delivery not found"; only a 404 says that.
   if (deliveryError) {
-    return <div className="p-4 md:p-6"><ErrorState what={t('delivery.errorWhat')} onRetry={() => refetchDelivery()} /></div>
+    return <div className="p-4 md:p-6"><ErrorState what={t('delivery.errorWhat')} onRetry={() => refetchDelivery()} error={deliveryFetchError} back={{ to: '/delivery' }} /></div>
   }
-  if (!delivery) return <div className="p-4 md:p-6"><ErrorState what={t('delivery.errorWhat')} /></div>
+  if (!delivery) return <div className="p-4 md:p-6"><ErrorState what={t('delivery.errorWhat')} notFound back={{ to: '/delivery' }} /></div>
 
   return (
     <div className="p-4 md:p-6 space-y-5">
@@ -62,18 +62,16 @@ export function DeliveryDetailPage() {
             phone hid the order and client links. In line with the title
             once docked. */}
         <div className="mt-2 dock:pl-12 min-w-0">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {/* A phone gives the company its own line, so a wrap never
-                leaves a "·" hanging at a line's end. */}
-            <span className="block dock:inline font-medium text-slate-600 dark:text-slate-300">{delivery.company}</span>
-            {[
-              delivery.contact_person && <span key="c">{delivery.contact_person}</span>,
-              delivery.phone_number && <span key="p" className="font-mono whitespace-nowrap">{delivery.phone_number}</span>,
-              delivery.date && <span key="d" className="whitespace-nowrap">{format(new Date(delivery.date), 'dd MMM yyyy', { locale: dateLocale })}</span>,
-            ].filter(Boolean).map((part, i) => (
-              <Fragment key={i}><span className={i === 0 ? 'hidden dock:inline' : undefined}> · </span>{part}</Fragment>
-            ))}
-          </p>
+          {/* A phone gives the company its own line; no line starts or ends
+              with a "·" (.meta-line). */}
+          <div className="meta-line text-xs text-slate-500 dark:text-slate-400">
+            <p>
+              <span className="meta-own-line font-medium text-slate-600 dark:text-slate-300">{delivery.company}</span>
+              {delivery.contact_person && <span>{delivery.contact_person}</span>}
+              {delivery.phone_number && <span className="font-mono whitespace-nowrap">{delivery.phone_number}</span>}
+              {delivery.date && <span className="whitespace-nowrap">{format(new Date(delivery.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+            </p>
+          </div>
           {delivery.address && (
             <p className="mt-0.5 flex items-start gap-1 text-xs text-slate-500 dark:text-slate-400">
               <MapPin size={12} className="mt-px shrink-0" aria-hidden />

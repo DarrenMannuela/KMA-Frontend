@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
 import { Form, FormField, UppercaseField, YearInput } from '@/components/ui'
 import { useCatalogueBatch } from '@/hooks/catalogue'
-import { formatThousands, stripCommas } from '@/utils/NumberFormat'
+import { groupDigits, stripCommas } from '@/utils/NumberFormat'
 import type { ClientItem } from '@/types'
 import { compareSizes, PRESET_SIZES, yearStart } from './catalogueModel'
 
@@ -86,7 +86,7 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
         <div className="grid grid-cols-2 gap-3">
           <FormField label={sizes.length > 1 ? t('catalogue.add.priceEverySize') : t('orders.detail.price')}>
             <input className="field font-mono" inputMode="numeric" placeholder={t('catalogue.add.optional')}
-              value={formatThousands(allPrice)} onChange={e => setAllPrice(stripCommas(e.target.value).slice(0, 10))} />
+              value={groupDigits(allPrice)} onChange={e => setAllPrice(stripCommas(e.target.value).slice(0, 10))} />
           </FormField>
           <FormField label={t('catalogue.add.forYear')} invalid={t('formCheck.year')}>
             <YearInput value={priceYear} onChange={setPriceYear} />
@@ -99,8 +99,8 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
             {sizes.map(s => (
               <div key={s} className="flex items-center gap-3 py-1.5 text-sm">
                 <span className="w-14 font-medium text-navy-900 dark:text-slate-100">{s}</span>
-                <input className="field !py-1 font-mono flex-1 min-w-0" inputMode="numeric" aria-label={t('qOrders.priceForSize', { size: s })} placeholder={allPrice ? formatThousands(allPrice) : t('catalogue.item.pricePlaceholder')}
-                  value={own[s] != null ? formatThousands(own[s]) : ''}
+                <input className="field !py-1 font-mono flex-1 min-w-0" inputMode="numeric" aria-label={t('qOrders.priceForSize', { size: s })} placeholder={allPrice ? groupDigits(allPrice) : t('catalogue.item.pricePlaceholder')}
+                  value={own[s] != null ? groupDigits(own[s]) : ''}
                   onChange={e => { const v = stripCommas(e.target.value).slice(0, 10); setOwn(p => ({ ...p, [s]: v })) }}
                   onBlur={() => setOwn(p => { const n = { ...p }; if (!n[s]) delete n[s]; return n })} />
                 {existing.has(exact(name, s)) && <span className="badge-amber text-[10px]">{t('catalogue.add.alreadyThere')}</span>}

@@ -23,6 +23,12 @@
     "tryAnotherSearch": "Try another search, or clear it",
     "couldntLoad": "Couldn't load {{what}}",
     "checkConnection": "Check the connection and try again.",
+    "notFoundTitle": "Couldn't find {{what}}",
+    "notFoundBody": "It may have been deleted, or the link is out of date.",
+    "backToList": "Back to the list",
+    "example": "e.g. {{example}}",
+    "pageNotFound": "Page not found",
+    "pageNotFoundBody": "There's no page at this address. The link may be mistyped or out of date.",
     "inAllCount": "{{count}} in all",
     "viewAll": "View all",
     "view": "View",
@@ -92,8 +98,6 @@
       "items": "Order Items",
       "invoice": "Invoice",
       "delivery": "Delivery",
-      "deliveryOrders": "Delivery Orders",
-      "suratJalan": "Surat Jalan",
       "production": "Production",
       "suppliers": "Suppliers",
       "operations": "Operations",
@@ -208,6 +212,7 @@
       "payment": {
         "title": "Payment",
         "noInvoice": "No invoice yet. Make a DP invoice, or a COD invoice for the full amount.",
+        "noItemsYet": "No items yet. Add the order's items first: an invoice is worked out from them.",
         "fullInvoice": "Invoice",
         "notYet": "Not made yet",
         "paidOn": "Paid {{date}}",
@@ -251,7 +256,9 @@
       "unitPrice": "Unit Price (Rp)",
       "subtotal": "Subtotal",
       "updateItem": "Update Item",
-      "addItem": "Add Item"
+      "addItem": "Add Item",
+      "farFromCatalogue": "The catalogue price is {{price}}. Check the number.",
+      "farFromOrder": "This item's other lines on the order are {{price}}. Check the number."
     }
   },
   "items": {
@@ -418,7 +425,16 @@
       "documentListContext": "document list",
       "deliveryReadOnly": "Delivery",
       "changeItemModalTitle": "Change Item",
-      "update": "Update"
+      "update": "Update",
+      "addAllLeft": "Add everything left",
+      "addAllTitle": "Add everything not yet sent",
+      "addAllIntro": "What's still to send for this order, after every delivery so far. It's added to {{id}} with these amounts; change or delete any line afterwards.",
+      "addAllBoxHint": "Leave empty to give each line its box later with Edit.",
+      "addAllConfirm_one": "Add {{count}} line",
+      "addAllConfirm_other": "Add {{count}} lines",
+      "addAllDone_one": "Added {{count}} line.",
+      "addAllDone_other": "Added {{count}} lines.",
+      "addAllPartly": "Added {{added}} of {{total}} lines, then stopped: {{message}}"
     }
   },
   "finance": {
@@ -573,8 +589,6 @@
     "other": "Other invoices"
   },
   "invoicePage": {
-    "loadFailed": "Couldn't load this invoice. Check your connection and try again.",
-    "notFound": "Invoice not found.",
     "atLeastPages_one": "at least {{count}} page",
     "atLeastPages_other": "at least {{count}} pages",
     "addRow": "Add Row",

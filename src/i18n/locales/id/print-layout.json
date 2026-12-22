@@ -57,7 +57,6 @@
     "removeLine": "Hapus baris ini",
     "attachmentPlaceholder": "Lampiran…",
     "thisInvoice": "invoice ini",
-    "thisDelivery": "pengiriman ini",
-    "deliveryNotFound": "Pengiriman tidak ditemukan."
+    "thisDelivery": "pengiriman ini"
   }
 }

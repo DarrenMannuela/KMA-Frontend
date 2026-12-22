@@ -158,6 +158,38 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
     }))
   }
 
+  // A new delivery usually goes to its client: once one is linked (from the
+  // order, or picked), an empty Address takes the client's address, and the
+  // client's primary contact is picked if nothing is filled in yet (what
+  // is_primary is for). Both stay editable; an address typed by hand is never
+  // replaced, and one filled in here follows the client if it changes. In
+  // the walk-through Save just said "Alamat wajib diisi" with the client's
+  // address on file.
+  const autoAddress = useRef<string | null>(null)
+  useEffect(() => {
+    if (editing) return
+    const addr = clients.find(c => c.id === form.client_id)?.address?.trim().toUpperCase() || ''
+    setForm(p => {
+      if (p.address?.trim() && p.address !== autoAddress.current) return p
+      autoAddress.current = addr || null
+      return addr === p.address ? p : { ...p, address: addr }
+    })
+  }, [form.client_id, clients, editing])
+  const autoContactFor = useRef<number | null>(null)
+  useEffect(() => {
+    if (editing || !form.client_id || autoContactFor.current === form.client_id) return
+    const primary = contacts.find(c => c.is_primary)
+    if (!primary) return
+    autoContactFor.current = form.client_id
+    setForm(p => (p.client_contact_id || p.contact_person?.trim() || p.phone_number?.trim()) ? p : {
+      ...p,
+      client_contact_id: primary.id,
+      contact_person: primary.name,
+      phone_number: primary.phone_number || p.phone_number,
+      address: primary.address ? primary.address.toUpperCase() : p.address,
+    })
+  }, [contacts, form.client_id, editing])
+
   // The order it was opened for, once the orders have loaded (only once).
   const prefilled = useRef(false)
   useEffect(() => {
@@ -386,7 +418,7 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {type === 'DO' && (
           <FormField label={t('delivery.form.poNumber')}>
-            <UppercaseField className="field font-mono" placeholder="P0000011"
+            <UppercaseField className="field font-mono" placeholder={t('orders.poPlaceholder')}
               value={form.po_number ?? ''} onChange={setPoNumber} />
           </FormField>
         )}
@@ -399,7 +431,7 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
             value={form.contact_person ?? ''} onChange={setContactPerson} />
         </FormField>
         <FormField label={t('delivery.form.phoneNumber')}>
-          <input className="field font-mono" placeholder="081219201007"
+          <input className="field font-mono" placeholder={t('common.example', { example: '0812 3456 7890' })}
             value={form.phone_number ?? ''} onChange={setStr('phone_number')} />
         </FormField>
       </div>

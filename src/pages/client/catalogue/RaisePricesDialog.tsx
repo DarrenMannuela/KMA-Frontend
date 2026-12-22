@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/Modal'
 import { FormField, YearInput } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { useCatalogueBatch } from '@/hooks/catalogue'
-import { formatThousands, stripCommas } from '@/utils/NumberFormat'
+import { groupDigits, stripCommas } from '@/utils/NumberFormat'
 import type { ClientItem, ClientItemPrice } from '@/types'
 import {
   adjustPrice, compareSizes, itemLabel, noChange, pctChange, priceBefore, priceIn, yearStart, ROUNDINGS, type Change,
@@ -33,7 +33,7 @@ export function ChangeFields({ change, onChange }: { change: Change & { text: st
       <FormField label={change.mode === 'pct' ? t('catalogue.raise.percentLabel') : t('catalogue.raise.amountLabel')}>
         <input className="field font-mono" inputMode="decimal" autoFocus
           placeholder={change.mode === 'pct' ? t('catalogue.raise.percentPlaceholder') : t('catalogue.raise.amountPlaceholder')}
-          value={change.mode === 'pct' ? change.text : (change.text.startsWith('-') ? '-' : '') + formatThousands(change.text.replace('-', ''))}
+          value={change.mode === 'pct' ? change.text : (change.text.startsWith('-') ? '-' : '') + groupDigits(change.text.replace('-', ''))}
           onChange={e => setText(e.target.value)} />
       </FormField>
       <FormField label={t('catalogue.raise.roundUpTo')}>
@@ -41,6 +41,14 @@ export function ChangeFields({ change, onChange }: { change: Change & { text: st
           {ROUNDINGS.map(r => <option key={r} value={r}>{r ? formatRp(r) : t('catalogue.raise.noRounding')}</option>)}
         </select>
       </FormField>
+      {/* A percentage past doubling is almost always a rupiah amount typed
+          under Persen ("5000" became +5000% on every price, with nothing
+          but a green figure to say so). Said, not blocked: it can be meant. */}
+      {change.mode === 'pct' && (change.amount > 100 || change.amount <= -100) && (
+        <p role="status" className="sm:col-span-3 -mt-1 text-xs text-amber-700 dark:text-amber-400">
+          {change.amount > 100 ? t('catalogue.raise.bigPercent', { pct: change.amount }) : t('catalogue.raise.toZero')}
+        </p>
+      )}
     </div>
   )
 }

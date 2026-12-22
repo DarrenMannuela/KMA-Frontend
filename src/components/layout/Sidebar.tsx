@@ -161,7 +161,7 @@ export function Sidebar({ open, onClose, collapsed, onToggleCollapsed }: Sidebar
         {/* Logo */}
         <div className={`px-5 py-5 border-b border-navy-800 flex items-center justify-between ${collapsed ? 'dock:justify-center' : ''}`}>
           <div className="flex items-center gap-3">
-              <img src="/Logo.png" alt="KMA" className="w-9 h-9 rounded-xl object-contain shrink-0" />
+              <img src="/logo-192.png" alt="KMA" width={36} height={36} className="w-9 h-9 rounded-xl object-contain shrink-0" />
             <div className={collapsed ? 'dock:hidden' : ''}>
               <p className="font-display font-bold text-white text-sm leading-tight">KMA</p>
               <p className="text-navy-400 text-[10px] font-mono leading-tight">Kreasi Makmur Abadi</p>

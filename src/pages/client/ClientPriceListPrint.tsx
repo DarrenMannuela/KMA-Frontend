@@ -132,9 +132,9 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
 
         <div className="print-area px-8 py-8">
           <div className="text-center mb-8">
-            <p className="text-xs uppercase tracking-widest text-slate-400 font-mono">Kreasi Makmur Abadi</p>
+            <p className="text-xs uppercase tracking-widest text-slate-500 font-mono">Kreasi Makmur Abadi</p>
             <h1 className="text-xl font-display font-bold text-navy-900 mt-1">Price List {year} — {client.client_name}</h1>
-            <p className="text-sm text-slate-400 mt-1">{today}</p>
+            <p className="text-sm text-slate-500 mt-1">{today}</p>
           </div>
 
           {allRows.length === 0 ? (
@@ -164,15 +164,15 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
                       </td>
                       <td className="py-2 text-navy-900">
                         {item.item_name}
-                        {item.size && <span className="text-slate-400"> ({item.size})</span>}
+                        {item.size && <span className="text-slate-500"> ({item.size})</span>}
                       </td>
-                      <td className="py-2 text-right text-slate-400 font-mono">
+                      <td className="py-2 text-right text-slate-500 font-mono">
                         {previous ? formatRp(previous.price) : '—'}
                         {previous && <span className="block text-[10px] font-normal">{previous.year}</span>}
                       </td>
                       <td className={`py-2 text-right font-mono font-semibold ${changed ? 'text-red-600' : 'text-navy-900'}`}>
                         {formatRp(latest.price)}
-                        <span className="block text-[10px] text-slate-400 font-normal">{latest.year}</span>
+                        <span className="block text-[10px] text-slate-500 font-normal">{latest.year}</span>
                       </td>
                       <td className="py-2 text-right text-slate-500 font-mono">
                         {latest.effective_date ? format(new Date(latest.effective_date), 'd MMM yyyy') : '—'}
@@ -185,7 +185,7 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
             </div>
           )}
 
-          <p className="text-xs text-slate-400 mt-8">
+          <p className="text-xs text-slate-500 mt-8">
             Prices are subject to change based on material costs. Please contact us for the latest quotation.
           </p>
         </div>

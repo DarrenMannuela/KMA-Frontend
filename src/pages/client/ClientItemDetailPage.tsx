@@ -9,7 +9,7 @@ import { formatRp } from '@/utils/money'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
 import { clientHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
 import { useCatalogueBatch, undoCatalogue, useClientSales } from '@/hooks/catalogue'
-import { formatThousands, stripCommas } from '@/utils/NumberFormat'
+import { groupDigits, stripCommas } from '@/utils/NumberFormat'
 import { priceForYear } from '@/utils/PriceHistory'
 import { formatDateShort } from '@/utils/MonthUtils'
 import { isTyping } from '@/utils/isTyping'
@@ -230,8 +230,8 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
         className="flex flex-wrap items-center gap-2 px-4 sm:px-5 py-2.5 border-t border-slate-100 bg-slate-50/60 dark:border-navy-800 dark:bg-navy-950/60">
         <YearInput className="field !py-1 !px-2 !w-20" value={newYear} aria-label={t('catalogue.item.year')} onChange={setNewYear} />
         <input className="field !py-1 font-mono text-right flex-1 min-w-[7rem] max-w-[160px]" inputMode="numeric" aria-label={t('orders.detail.price')}
-          placeholder={last ? formatThousands(String(last.price)) : t('catalogue.item.pricePlaceholder')}
-          value={formatThousands(newPrice)} onChange={e => setNewPrice(stripCommas(e.target.value).slice(0, 10))}
+          placeholder={last ? groupDigits(String(last.price)) : t('catalogue.item.pricePlaceholder')}
+          value={groupDigits(newPrice)} onChange={e => setNewPrice(stripCommas(e.target.value).slice(0, 10))}
           onKeyDown={e => e.key === 'Enter' && newPrice && add()} />
         <div className="flex items-center gap-1 ml-auto">
           {last && [5, 10].map(pct => (
@@ -309,7 +309,7 @@ export function ClientItemDetailPage() {
   const itemId = Number(itemIdParam)
 
   const { data: client } = clientHooks.useGet(clientId)
-  const { data: item, isLoading: itemLoading, isError: itemError, refetch: refetchItem } = clientItemHooks.useGet(itemId)
+  const { data: item, isLoading: itemLoading, isError: itemError, error: itemFetchError, refetch: refetchItem } = clientItemHooks.useGet(itemId)
   const { data: prices = [], isLoading: pricesLoading, isError: pricesError, refetch: refetchPrices } = clientItemPriceHooks.useByItem(itemId)
   const { data: catalogue = [] } = clientItemHooks.useByClient(clientId)
   const qc = useQueryClient()
@@ -326,8 +326,8 @@ export function ClientItemDetailPage() {
   }, [qc])
 
   if (itemLoading) return <div className="p-4 md:p-6"><LoadingState label={t('catalogue.item.loading')} /></div>
-  if (itemError) return <div className="p-4 md:p-6"><ErrorState what={t('catalogue.item.errorWhat')} onRetry={() => refetchItem()} /></div>
-  if (!item) return <div className="p-4 md:p-6"><ErrorState what={t('catalogue.item.errorWhat')} /></div>
+  if (itemError) return <div className="p-4 md:p-6"><ErrorState what={t('catalogue.item.errorWhat')} onRetry={() => refetchItem()} error={itemFetchError} back={{ to: `/clients/${clientId}?tab=catalogue` }} /></div>
+  if (!item) return <div className="p-4 md:p-6"><ErrorState what={t('catalogue.item.errorWhat')} notFound back={{ to: `/clients/${clientId}?tab=catalogue` }} /></div>
 
   const sizes = catalogue.filter(i => i.item_name === item.item_name).sort((a, b) => compareSizes(a.size, b.size))
   const back = `/clients/${clientId}?tab=catalogue`

@@ -22,8 +22,6 @@ const TITLE_KEYS: Record<string, string> = {
   '/items':           'topbar.titles.items',
   '/invoice':     'topbar.titles.invoice',
   '/delivery':        'topbar.titles.delivery',
-  '/delivery-orders': 'topbar.titles.deliveryOrders',
-  '/surat-jalan':     'topbar.titles.suratJalan',
   '/production':      'topbar.titles.production',
   '/suppliers':       'topbar.titles.suppliers',
   '/operations':      'topbar.titles.operations',
@@ -221,8 +219,9 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
     const record = /^\/(?:orders|delivery)\/([^/]+)$/.exec(pathname)?.[1]
     let doc = ''
     if (record) { try { doc = decodeURIComponent(record) } catch { doc = record } }
-    document.title = `${doc ? `${doc} · ` : ''}${title} — KMA`
-  }, [pathname, title])
+    // An address no page has: the tab says so, as the page does.
+    document.title = titleKey ? `${doc ? `${doc} · ` : ''}${title} — KMA` : `${t('common.pageNotFound')} — KMA`
+  }, [pathname, title, titleKey, t])
   useEffect(() => () => { document.title = APP_TITLE }, [])
 
   // The unauthenticated health endpoint: is the backend up at all.

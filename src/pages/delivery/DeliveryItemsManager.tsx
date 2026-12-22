@@ -1,11 +1,15 @@
-import { useState, useMemo } from 'react'
-import { Plus, Pencil, Check, X, Copy, Box, Replace, Trash2 } from 'lucide-react'
+import { useState, useMemo, useRef, useEffect } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Plus, Pencil, Check, X, Copy, Box, Replace, Trash2, PackagePlus } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { deliveryHooks, deliveryItemHooks, useOrderRemainingItems } from '@/hooks'
+import { refreshIfStale } from '@/hooks/crud'
+import { deliveryItemApi } from '@/api'
+import { friendlyError } from '@/utils/friendlyError'
 import { OrderItemSelect } from './DeliveryOrderItemSelect'
 import type { DeliveryItem, CreateDeliveryItemRequest } from '@/types'
 import { changedFields } from '@/utils/changedFields'
@@ -78,6 +82,54 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
     [allItems, deliveryId]
   )
 
+  // "Add everything left": what of the order isn't on any of its deliveries
+  // yet, one line per item and size (an order can list the same item and
+  // size twice; the server counts them together, so this does too).
+  const orderRemaining = useOrderRemainingItems(isDO ? orderId : null)
+  const leftToSend = useMemo(() => {
+    const byKey = new Map<string, { item_name: string; size: string | null; ordered: number; delivered: number }>()
+    orderRemaining.forEach(r => {
+      const key = `${r.item_name}|${r.size ?? ''}`
+      const seen = byKey.get(key)
+      if (seen) seen.ordered += r.amount
+      else byKey.set(key, { item_name: r.item_name, size: r.size || null, ordered: r.amount, delivered: r.delivered })
+    })
+    return [...byKey.values()]
+      .map(e => ({ item_name: e.item_name, size: e.size, amount: e.ordered - e.delivered }))
+      .filter(e => e.amount > 0)
+  }, [orderRemaining])
+  const leftToSendPcs = leftToSend.reduce((sum, l) => sum + l.amount, 0)
+  const [addAllOpen, setAddAllOpen] = useState(false)
+  const [addAllBox, setAddAllBox] = useState<number | null>(null)
+  const qc = useQueryClient()
+  // One line at a time, in order, so a refusal (someone else just sent some
+  // of it) stops there and says how far it got; the server checks each
+  // against what's left. One mutation, so the history and "editing" marker
+  // update once, and one toast instead of one per line.
+  const addAll = useMutation({
+    mutationFn: async ({ lines, box }: { lines: typeof leftToSend; box: number | null }) => {
+      let added = 0
+      for (const line of lines) {
+        try {
+          await deliveryItemApi.create({ delivery_id: deliveryId, item_name: line.item_name, size: line.size, amount: line.amount, box_number: box })
+        } catch (error) {
+          return { added, total: lines.length, error: error as Error }
+        }
+        added++
+      }
+      return { added, total: lines.length, error: null }
+    },
+    onSuccess: async ({ added, total, error }) => {
+      await qc.invalidateQueries({ queryKey: ['delivery-orders'] })
+      setAddAllOpen(false)
+      if (!error) { toast.success(t('delivery.items.addAllDone', { count: added })); return }
+      refreshIfStale(qc, error, ['delivery-orders', 'delivery'])
+      toast.error(added
+        ? t('delivery.items.addAllPartly', { added, total, message: friendlyError(error) })
+        : friendlyError(error))
+    },
+  })
+
   const boxGroups = useMemo(() => {
     if (!isDO) return []
     const map = new Map<string, DeliveryItem[]>()
@@ -104,6 +156,13 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
     })
     return Array.from(map.values()).sort((a, b) => a.item_name.localeCompare(b.item_name))
   }, [items])
+
+  // On a computer the panel takes the focus when it opens, and again after
+  // each add, so line after line is typed without reaching for the mouse
+  // (a phone's dialog does this itself). It used to stay on the button.
+  const panelRef = useRef<HTMLDivElement>(null)
+  const focusPanel = () => panelRef.current?.querySelector<HTMLElement>('select, input:not([type=hidden]), textarea')?.focus()
+  useEffect(() => { if (open && !isMobile) focusPanel() }, [open, isMobile, duplicatingFrom])
 
   const openAdd = () => { setDuplicatingFrom(null); setQuickAdd(emptyQuickAddItem()); setMissing(false); setOpen(true) }
   const openDuplicate = (item: DeliveryItem) => {
@@ -138,6 +197,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
         // without reopening the panel.
         setDuplicatingFrom(null)
         setQuickAdd(emptyQuickAddItem())
+        if (!isMobile) requestAnimationFrame(focusPanel)
       },
     })
   }
@@ -158,12 +218,53 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
         </h2>
         {/* Opens the add panel and, while it's open on a computer, closes it:
             it said "Add Item" both ways, beside the panel's own Add Item. */}
-        <button className={`${open && !isMobile ? 'btn-secondary' : 'btn-primary'} flex items-center gap-1 !py-1.5 text-sm`} onClick={open ? () => setOpen(false) : openAdd} aria-expanded={open}>
-          {open && !isMobile
-            ? <><X size={14} /> {t('common.close')}</>
-            : <><Plus size={14} /> {isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}</>}
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Only while something of the order is still to send. */}
+          {isDO && orderId && leftToSend.length > 0 && !isError && (
+            <button className="btn-secondary flex items-center gap-1 !py-1.5 text-sm" onClick={() => { setAddAllBox(null); setAddAllOpen(true) }}>
+              <PackagePlus size={14} aria-hidden /> {t('delivery.items.addAllLeft')}
+            </button>
+          )}
+          <button className={`${open && !isMobile ? 'btn-secondary' : 'btn-primary'} flex items-center gap-1 !py-1.5 text-sm`} onClick={open ? () => setOpen(false) : openAdd} aria-expanded={open}>
+            {open && !isMobile
+              ? <><X size={14} /> {t('common.close')}</>
+              : <><Plus size={14} /> {isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}</>}
+          </button>
+        </div>
       </div>
+
+      {addAllOpen && (
+        <Modal title={t('delivery.items.addAllTitle')} onClose={() => setAddAllOpen(false)}>
+          <Form onSubmit={() => addAll.mutate({ lines: leftToSend, box: addAllBox })} className="space-y-4">
+            <p className="text-sm text-slate-600 dark:text-slate-300">{t('delivery.items.addAllIntro', { id: deliveryId })}</p>
+            <div>
+              <ul className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-64 overflow-auto text-sm dark:border-navy-700 dark:divide-navy-800">
+                {leftToSend.map(l => (
+                  <li key={`${l.item_name}|${l.size ?? ''}`} className="flex items-start justify-between gap-3 px-3 py-2">
+                    <span className="font-medium min-w-0 break-words">{l.item_name}{l.size ? ` · ${l.size}` : ''}</span>
+                    <span className="font-mono font-semibold shrink-0">{l.amount}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-slate-500 mt-1.5 text-right dark:text-slate-400">
+                {t('delivery.items.itemCount', { count: leftToSend.length })} · {t('common.pcs', { count: leftToSendPcs })}
+              </p>
+            </div>
+            <FormField label={t('delivery.items.boxNumber')}>
+              <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={addAllBox ?? ''}
+                placeholder={t('delivery.items.boxNumberPlaceholder')}
+                onChange={e => setAddAllBox(wholeNumber(e.target.value) || null)} />
+              <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('delivery.items.addAllBoxHint')}</p>
+            </FormField>
+            <div className="form-actions flex flex-wrap gap-2">
+              <button type="submit" className="btn-primary" disabled={addAll.isPending}>
+                {addAll.isPending ? t('delivery.items.adding') : t('delivery.items.addAllConfirm', { count: leftToSend.length })}
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setAddAllOpen(false)}>{t('delivery.items.cancel')}</button>
+            </div>
+          </Form>
+        </Modal>
+      )}
 
       {/* On phones the form opens as a popup instead of pushing the lists down. */}
       {open && isMobile && (
@@ -245,6 +346,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
       )}
 
       {open && !isMobile && (
+        <div ref={panelRef}>
         <Form onSubmit={handleAdd} className="card p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-navy-950">
           <div className="col-span-1 sm:col-span-2 md:col-span-4 -mb-1 space-y-2">
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -322,6 +424,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             <FieldHint />
           </div>
         </Form>
+        </div>
       )}
 
       {isLoading ? (
@@ -646,7 +749,7 @@ function DeliveryItemRow({
             <button type="button" className="text-green-600 hover:text-green-700 dark:text-green-400" title={t('delivery.items.save')} aria-label={t('delivery.items.save')} disabled={update.isPending} onClick={save}>
               <Check size={16} />
             </button>
-            <button type="button" className="text-slate-500 hover:text-red-500 dark:text-slate-400" title={t('delivery.items.cancel')} aria-label={t('delivery.items.cancel')} onClick={cancelEdit}>
+            <button type="button" className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400" title={t('delivery.items.cancel')} aria-label={t('delivery.items.cancel')} onClick={cancelEdit}>
               <X size={16} />
             </button>
           </div>
@@ -790,7 +893,7 @@ function DeliveryOrderForm({ editing, onClose }: { editing: DeliveryItem; onClos
             </FormField>
             {isDO && (
               <FormField label={t('delivery.items.size')}>
-                <input className="field" placeholder="S / M / L / XL" value={form.size ?? ''}
+                <input className="field" placeholder={t('delivery.items.sizePlaceholder')} value={form.size ?? ''}
                   onChange={e => setForm(p => ({ ...p, size: e.target.value.toUpperCase() }))} />
               </FormField>
             )}

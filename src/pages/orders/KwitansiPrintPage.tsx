@@ -176,7 +176,7 @@ export function KwitansiPrintPage() {
   const fontAt = (weight: string, px: number) => `${weight} ${px}px ${fonts.main}`
   const gap = (px: number) => Math.round(px * L.spacing)
 
-  const { data: invoice, isLoading, isError, refetch } = useQuery({
+  const { data: invoice, isLoading, isError, error: invoiceFetchError, refetch } = useQuery({
     queryKey: ['invoice', invoiceId],
     queryFn: () => invoicesApi.get(invoiceId),
     enabled: !!invoiceId,
@@ -261,11 +261,11 @@ export function KwitansiPrintPage() {
   if (isError || isOrderError || isAllInvoicesError) {
     return (
       <div className="print-shell p-8">
-        <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => { refetch(); refetchOrder(); refetchAllInvoices() }} />
+        <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => { refetch(); refetchOrder(); refetchAllInvoices() }} error={invoiceFetchError} back={{ to: '/invoice' }} />
       </div>
     )
   }
-  if (!invoice) return <div className="print-shell p-8 text-red-600 dark:text-red-400">{t('invoicePage.notFound')}</div>
+  if (!invoice) return <div className="print-shell p-8"><ErrorState what={t('printSheet.thisInvoice')} notFound back={{ to: '/invoice' }} /></div>
 
   // What this receipt is for (see invoiceAmount: a 0% DP is a full payment).
   const isFullInvoice = invoice.type === 'dp' && (invoice.down_payment ?? 0) === 0

@@ -9,8 +9,12 @@ import type { Invoice } from '@/types'
  *  Used by the invoice list and the order page's next step (MarkPaidDialog). */
 export function useMarkPaid() {
   const { t } = useTranslation()
-  const update = invoiceHooks.useUpdate()
-  const unpaid = (inv: Invoice) => update.mutate({ id: inv.id, body: { status: 'unpaid', paid_date: null } })
+  // It says what happened itself, so the generic "Invoice updated" stays out.
+  const update = invoiceHooks.useUpdate({ quiet: true })
+  const unpaid = (inv: Invoice) => update.mutate(
+    { id: inv.id, body: { status: 'unpaid', paid_date: null } },
+    { onSuccess: () => { toast.success(t('invoiceList.markedUnpaid')) } },
+  )
   const paid = (inv: Invoice, date: string) => update.mutate(
     { id: inv.id, body: { status: 'paid', paid_date: new Date(date).toISOString() } },
     {

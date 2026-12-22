@@ -101,11 +101,14 @@ export function makeCrudHooks<T, C, U>(
       })
     },
 
-    useUpdate: () => {
+    // `quiet`: no "… updated" toast, for a caller that says what happened
+    // itself (marking paid says "Marked as paid" with Undo; both at once
+    // was one too many).
+    useUpdate: ({ quiet = false }: { quiet?: boolean } = {}) => {
       const qc = useQueryClient()
       return useMutation({
         mutationFn: ({ id, body }: { id: string | number; body: U }) => api.update(id, body),
-        onSuccess: () => { qc.invalidateQueries({ queryKey: [key] }); alsoInvalidate.forEach(k => qc.invalidateQueries({ queryKey: [k] })); toast.success(crudToast('updated', label)) },
+        onSuccess: () => { qc.invalidateQueries({ queryKey: [key] }); alsoInvalidate.forEach(k => qc.invalidateQueries({ queryKey: [k] })); if (!quiet) toast.success(crudToast('updated', label)) },
         onError:   (e: Error) => { toast.error(friendlyError(e)); refreshIfStale(qc, e, [key, ...alsoInvalidate]) },
       })
     },

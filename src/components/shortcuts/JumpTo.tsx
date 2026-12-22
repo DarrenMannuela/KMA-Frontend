@@ -7,6 +7,7 @@ import {
   ListOrdered, Moon, PiggyBank, Search, ShieldCheck, ShoppingBag, Truck, Users, Wrench,
 } from 'lucide-react'
 import { useDialog } from '@/hooks/useDialog'
+import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
 import { useTheme } from '@/contexts/theme'
 import { clientHooks, deliveryHooks, invoiceHooks, orderHooks } from '@/hooks'
 import { Kbd } from './Kbd'
@@ -23,6 +24,12 @@ interface Entry {
 }
 
 const RECORDS_PER_GROUP = 6
+
+/** Newest first: the later date, then the higher number ("025/KMA/26"
+ *  before "024/KMA/26"). A copy; the cached list keeps its order. */
+function newestFirst<T extends { id: string }>(list: T[], date: (r: T) => string | null | undefined): T[] {
+  return [...list].sort((a, b) => (date(b) ?? '').localeCompare(date(a) ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }))
+}
 
 /** "Jump to" (Ctrl+K / ⌘K): type part of a page's name, an order or invoice
  *  number, a client or a company, and Enter goes there. Pages and a few
@@ -47,31 +54,41 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
   const finance = t('sidebar.financeGroup')
   const ordersArea = t('sidebar.ordersGroup')
 
+  // The last field is extra words a page is also found by, in both
+  // languages and as staff say them ("kas bon" is the Production and
+  // Operations sheets; it found nothing).
   const pages: Entry[] = useMemo(() => {
-    const list: [string, string, LucideIcon, string?][] = [
-      [t('sidebar.dashboard'), '/', LayoutDashboard],
-      [t('sidebar.allOrders'), '/orders', ShoppingBag, ordersArea],
-      [t('sidebar.orderItems'), '/items', ListOrdered, ordersArea],
-      [t('sidebar.invoice'), '/invoice', FileText, ordersArea],
-      [t('sidebar.clients'), '/clients', Building2, ordersArea],
-      [t('sidebar.delivery'), '/delivery', Truck],
-      [t('financeTabs.overview'), '/finance', BarChart3, finance],
-      [t('common.production'), '/production', Factory, finance],
-      [t('common.operations'), '/operations', Wrench, finance],
-      [t('topbar.titles.buktiKas'), '/bukti-kas', Banknote, finance],
-      [t('financeTabs.budgets'), '/finance/budgets', PiggyBank, finance],
-      [t('topbar.titles.suppliers'), '/suppliers', Users, finance],
+    const list: [string, string, LucideIcon, string | undefined, string][] = [
+      [t('sidebar.dashboard'), '/', LayoutDashboard, undefined, 'dasbor dashboard beranda home'],
+      [t('sidebar.allOrders'), '/orders', ShoppingBag, ordersArea, 'pesanan orders po'],
+      [t('sidebar.orderItems'), '/items', ListOrdered, ordersArea, 'barang pesanan order items'],
+      [t('sidebar.invoice'), '/invoice', FileText, ordersArea, 'invoice tagihan faktur piutang kwitansi'],
+      [t('sidebar.clients'), '/clients', Building2, ordersArea, 'klien clients pelanggan customer katalog catalogue'],
+      [t('sidebar.delivery'), '/delivery', Truck, undefined, 'pengiriman delivery do sj surat jalan'],
+      [t('financeTabs.overview'), '/finance', BarChart3, finance, 'keuangan finance laporan report'],
+      [t('common.production'), '/production', Factory, finance, 'produksi production kas bon kasbon bahan'],
+      [t('common.operations'), '/operations', Wrench, finance, 'operasional operations kas bon kasbon biaya'],
+      [t('topbar.titles.buktiKas'), '/bukti-kas', Banknote, finance, 'bukti kas cash'],
+      [t('financeTabs.budgets'), '/finance/budgets', PiggyBank, finance, 'anggaran budgets biaya rutin recurring'],
+      [t('topbar.titles.suppliers'), '/suppliers', Users, finance, 'pemasok suppliers vendor'],
     ]
-    if (isAdmin) list.push([t('sidebar.users'), '/admin/users', ShieldCheck])
-    return list.map(([label, path, icon, hint]) => ({
+    if (isAdmin) list.push([t('sidebar.users'), '/admin/users', ShieldCheck, undefined, 'pengguna users akun accounts'])
+    return list.map(([label, path, icon, hint, words]) => ({
       key: `page:${path}`, group: t('jumpTo.pages'), label, hint, icon,
-      text: `${label} ${hint ?? ''}`.toLowerCase(), run: go(path),
+      text: `${label} ${hint ?? ''} ${words}`.toLowerCase(), run: go(path),
     }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, isAdmin])
 
   const nextLang = i18n.resolvedLanguage?.startsWith('id') ? 'en' : 'id'
+  // Straight into a page's add form, as the dashboard's quick links do.
+  const create = (path: string) => () => { onClose(); navigate(path, { state: CREATE_STATE }) }
+  const newWords = 'baru tambah buat new add create'
   const actions: Entry[] = [
+    { key: 'new:order', group: t('jumpTo.actions'), label: t('dashboard.newOrder'), icon: ShoppingBag, text: `${t('dashboard.newOrder')} pesanan order ${newWords}`.toLowerCase(), run: create('/orders') },
+    { key: 'new:delivery', group: t('jumpTo.actions'), label: t('dashboard.newDelivery'), icon: Truck, text: `${t('dashboard.newDelivery')} pengiriman delivery do sj surat jalan ${newWords}`.toLowerCase(), run: create('/delivery') },
+    { key: 'new:production', group: t('jumpTo.actions'), label: t('dashboard.addProduction'), icon: Factory, text: `${t('dashboard.addProduction')} produksi production kas bon kasbon ${newWords}`.toLowerCase(), run: create('/production') },
+    { key: 'new:client', group: t('jumpTo.actions'), label: t('clientsArea.addClient'), icon: Building2, text: `${t('clientsArea.addClient')} klien client pelanggan ${newWords}`.toLowerCase(), run: create('/clients') },
     { key: 'act:shortcuts', group: t('jumpTo.actions'), label: t('shortcuts.title'), icon: Keyboard, text: `${t('shortcuts.title')} keyboard shortcuts ?`.toLowerCase(), run: () => { onClose(); onShowShortcuts() } },
     { key: 'act:theme', group: t('jumpTo.actions'), label: theme === 'dark' ? t('topbar.switchToLight') : t('topbar.switchToDark'), icon: Moon, text: `${t('topbar.switchToLight')} ${t('topbar.switchToDark')} theme dark light`.toLowerCase(), run: () => { toggleTheme(); onClose() } },
     {
@@ -81,16 +98,19 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
     },
   ]
 
+  // Clients first (a name typed is most often the client's), then each
+  // kind newest first: by date, then by number. The lists come oldest
+  // first, so "kopi" listed a client's first orders and hid its latest.
   const records: Entry[] = useMemo(() => [
-    ...orders.map(o => ({ key: `order:${o.id}`, group: t('jumpTo.orders'), label: o.id, hint: o.company ?? undefined, icon: ShoppingBag, text: `${o.id} ${o.company ?? ''} ${o.po_number ?? ''}`.toLowerCase(), run: go(`/orders/${encodeURIComponent(o.id)}`) })),
-    ...invoices.map(i => ({ key: `invoice:${i.id}`, group: t('jumpTo.invoices'), label: i.id, hint: `${i.kepada_yth}${i.type === 'dp' ? ' · DP' : i.type === 'pelunasan' ? ' · Pelunasan' : ''}`, icon: FileText, text: `${i.id} ${i.kepada_yth} ${i.order_id} ${i.type}`.toLowerCase(), run: go(`/invoice/${encodeURIComponent(i.id)}`) })),
     ...clients.map(c => ({ key: `client:${c.id}`, group: t('jumpTo.clients'), label: c.client_name, hint: c.address ?? undefined, icon: Building2, text: `${c.client_name} ${c.address ?? ''}`.toLowerCase(), run: go(`/clients/${c.id}`) })),
-    ...deliveries.map(d => ({ key: `delivery:${d.id}`, group: t('jumpTo.deliveries'), label: d.id, hint: d.company ?? undefined, icon: Truck, text: `${d.id} ${d.company ?? ''} ${d.type}`.toLowerCase(), run: go(`/delivery/${encodeURIComponent(d.id)}`) })),
+    ...newestFirst(orders, o => o.date).map(o => ({ key: `order:${o.id}`, group: t('jumpTo.orders'), label: o.id, hint: o.company ?? undefined, icon: ShoppingBag, text: `${o.id} ${o.company ?? ''} ${o.po_number ?? ''}`.toLowerCase(), run: go(`/orders/${encodeURIComponent(o.id)}`) })),
+    ...newestFirst(invoices, i => i.tanggal).map(i => ({ key: `invoice:${i.id}`, group: t('jumpTo.invoices'), label: i.id, hint: `${i.kepada_yth}${i.type === 'dp' ? ' · DP' : i.type === 'pelunasan' ? ' · Pelunasan' : ''}`, icon: FileText, text: `${i.id} ${i.kepada_yth} ${i.order_id} ${i.type}`.toLowerCase(), run: go(`/invoice/${encodeURIComponent(i.id)}`) })),
+    ...newestFirst(deliveries, d => d.date).map(d => ({ key: `delivery:${d.id}`, group: t('jumpTo.deliveries'), label: d.id, hint: d.company ?? undefined, icon: Truck, text: `${d.id} ${d.company ?? ''} ${d.type}`.toLowerCase(), run: go(`/delivery/${encodeURIComponent(d.id)}`) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [orders, invoices, clients, deliveries, t])
 
   // Every word typed must appear; records come after pages and actions, a
-  // few per kind, newest first (they're listed newest first already).
+  // few per kind (see `records` for the order).
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const matches = (e: Entry) => words.every(w => e.text.includes(w))
   const shown: Entry[] = words.length === 0

@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, useRef, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { itemNumbersProblem } from '@/utils/limits'
 import { useNavigate } from 'react-router-dom'
 import { Eye, ListOrdered } from 'lucide-react'
@@ -8,37 +8,8 @@ import { Form, FormField, UppercaseField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { itemHooks, orderHooks } from '@/hooks'
 import type { Item, CreateItemRequest } from '@/types'
-import { stripCommas, formatThousands } from '@/utils/NumberFormat'
+import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { changedFields } from '@/utils/changedFields'
-
-// Keeps the caret in place while thousands separators come and go, by
-// restoring how many digits are to its left.
-function useFormattedNumberField(value: number, onValueChange: (n: number) => void) {
-  const ref = useRef<HTMLInputElement>(null)
-  const digitsBeforeCaret = useRef<number | null>(null)
-  const display = value ? formatThousands(String(value)) : ''
-
-  useLayoutEffect(() => {
-    if (!ref.current || digitsBeforeCaret.current == null) return
-    let digits = 0
-    let pos = display.length
-    for (let i = 0; i < display.length; i++) {
-      if (/\d/.test(display[i])) digits++
-      if (digits === digitsBeforeCaret.current) { pos = i + 1; break }
-    }
-    if (digitsBeforeCaret.current === 0) pos = 0
-    ref.current.setSelectionRange(pos, pos)
-  }, [display])
-
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value
-    const caretPos = e.target.selectionStart ?? raw.length
-    digitsBeforeCaret.current = (raw.slice(0, caretPos).match(/\d/g) ?? []).length
-    onValueChange(Number(stripCommas(raw)) || 0)
-  }
-
-  return { ref, display, onChange }
-}
 
 function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -58,7 +29,7 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
   // Out of range (a quantity of 0, a price with a few zeros too many): said
   // under the fields, and Save waits.
   const numbersProblem = itemNumbersProblem(form.amount, form.price)
-  const priceField = useFormattedNumberField(form.price, price => setForm(p => ({ ...p, price })))
+  const priceField = useGroupedNumberField(form.price, price => setForm(p => ({ ...p, price })))
 
   const handleSubmit = () => {
     if (numbersProblem) return

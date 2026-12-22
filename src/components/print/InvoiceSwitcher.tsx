@@ -9,11 +9,8 @@ import { useDateLocale } from '@/i18n/dateLocale'
 import { isFullInvoice } from '@/utils/invoiceAmount'
 import { isPastDue } from '@/utils/orderStatus'
 import type { Invoice } from '@/types'
+import { invoiceTypeTag } from '@/utils/invoiceType'
 
-const TYPE_TAG: Record<string, string> = {
-  dp: 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15',
-  pelunasan: 'text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-500/15',
-}
 
 /** Every invoice, newest first, to jump between them from the print page.
  *  On a computer a panel down the left under the toolbar ("side"); on a
@@ -115,7 +112,7 @@ export function InvoiceSwitcher({ variant, invoices, currentId, onPick, onClose 
               {current && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-navy-700 dark:bg-navy-300" />}
               <span className="flex items-center gap-2">
                 <span className={`flex-1 min-w-0 truncate text-sm tabular-nums ${current ? 'font-semibold text-navy-900 dark:text-slate-50' : 'font-medium text-slate-800 dark:text-slate-100'}`}>{inv.id}</span>
-                <span className={`shrink-0 rounded px-1.5 py-px text-[10px] font-medium ${TYPE_TAG[inv.type] ?? 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/10'}`}>{typeLabel}</span>
+                <span className={`shrink-0 rounded px-1.5 py-px text-[10px] font-medium ${invoiceTypeTag(inv.type)}`}>{typeLabel}</span>
               </span>
               <span className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span className="flex-1 min-w-0 truncate">{inv.kepada_yth || '—'}</span>

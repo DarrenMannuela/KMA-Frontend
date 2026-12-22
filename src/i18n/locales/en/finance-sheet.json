@@ -179,7 +179,8 @@
     "hint": "Enter moves to the next line · paste rows copied from Excel into any line · Ctrl+Enter saves",
     "addAtLeastOne": "Add at least one line.",
     "saveLines_one": "Save {{n}} line",
-    "saveLines_other": "Save {{n}} lines"
+    "saveLines_other": "Save {{n}} lines",
+    "farFromListPrice": "The supplier's price for this is {{price}}. Check the number."
   },
   "financeImport": {
     "noRows": "No rows found",

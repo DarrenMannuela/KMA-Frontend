@@ -110,7 +110,7 @@ export function BuktiKasPage() {
                           <button className="tap gap-1.5 px-2 rounded-lg text-sm text-slate-600 hover:text-navy-700 dark:text-slate-300" onClick={() => setEditingRow(r)} aria-label={t('qFinance.buktiKas.editLine', { name: r.item_description })}>
                             <Pencil size={14} aria-hidden /> {t('common.edit')}
                           </button>
-                          <button className="tap gap-1.5 px-2 rounded-lg text-sm text-slate-600 hover:text-red-600 dark:text-slate-300" onClick={() => setConfirmDeleteRow(r)} aria-label={t('qFinance.buktiKas.deleteLine', { name: r.item_description })}>
+                          <button className="tap gap-1.5 px-2 rounded-lg text-sm text-slate-600 hover:text-red-600 dark:text-slate-300 dark:hover:text-red-400" onClick={() => setConfirmDeleteRow(r)} aria-label={t('qFinance.buktiKas.deleteLine', { name: r.item_description })}>
                             <Trash2 size={14} aria-hidden /> {t('common.delete')}
                           </button>
                         </div>
@@ -144,7 +144,7 @@ export function BuktiKasPage() {
                             <td className="text-right">
                               <div className="flex items-center justify-end gap-1">
                                 <button className="btn-ghost btn-sm !px-2" onClick={() => setEditingRow(r)} title={t('common.edit')} aria-label={t('qFinance.buktiKas.editLine', { name: r.item_description })}><Pencil className="w-3.5 h-3.5" /></button>
-                                <button className="btn-ghost btn-sm !px-1.5 hover:!text-red-600" onClick={() => setConfirmDeleteRow(r)} title={t('common.delete')} aria-label={t('qFinance.buktiKas.deleteLine', { name: r.item_description })}><Trash2 className="w-3.5 h-3.5" /></button>
+                                <button className="btn-ghost btn-sm !px-1.5 hover:!text-red-600 dark:hover:!text-red-400" onClick={() => setConfirmDeleteRow(r)} title={t('common.delete')} aria-label={t('qFinance.buktiKas.deleteLine', { name: r.item_description })}><Trash2 className="w-3.5 h-3.5" /></button>
                               </div>
                             </td>
                           </tr>

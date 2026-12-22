@@ -1,44 +1,39 @@
-import i18n from 'i18next'
+import i18n, { type BackendModule } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
-import enBase from './locales/en/translation.json'
-import idBase from './locales/id/translation.json'
+import idStrings from './bundles/id'
 
-type Tree = { [key: string]: string | Tree }
-
-const merge = (into: Tree, from: Tree): Tree => {
-  for (const [k, v] of Object.entries(from)) {
-    const cur = into[k]
-    into[k] = typeof v === 'object' && typeof cur === 'object' ? merge({ ...cur }, v) : v
-  }
-  return into
+// Staff work in Indonesian, so its strings come with the app itself and
+// the first screen needs nothing more. English (about a quarter of what the
+// app used to download before its first screen) is a file of its own,
+// fetched only for someone using English: on start, or on switching to it.
+// The page waits for it before it draws (i18nReady, main.tsx), so no screen
+// shows a raw key.
+const localeBackend: BackendModule = {
+  type: 'backend',
+  init() {},
+  read(_language, _namespace, callback) {
+    import('./bundles/en')
+      .then(mod => callback(null, mod.default), err => callback(err as Error, false))
+  },
 }
-
-// Each screen area can keep its strings in its own file next to
-// translation.json (e.g. locales/en/ledger.json), merged into the one
-// "translation" namespace, so t('ledger.…') works without a namespace prefix.
-const areas = (files: Record<string, { default: Tree }>) =>
-  Object.entries(files)
-    .filter(([path]) => !path.endsWith('/translation.json'))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, mod]) => mod.default)
-
-const en = areas(import.meta.glob('./locales/en/*.json', { eager: true })).reduce(merge, merge({}, enBase as Tree))
-const id = areas(import.meta.glob('./locales/id/*.json', { eager: true })).reduce(merge, merge({}, idBase as Tree))
 
 // English and Bahasa Indonesia only, for now — print documents (invoices,
 // kwitansi, surat jalan, price lists) are deliberately NOT wired to this:
 // they're formal Indonesian business documents that stay in Indonesian
 // regardless of what the staff UI is set to.
-i18n
+export const i18nReady = i18n
+  .use(localeBackend)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: {
-      en: { translation: en },
-      id: { translation: id },
-    },
-    fallbackLng: 'en',
+    // English stands in for a language the app doesn't have. Indonesian has
+    // every string English has (checked when strings are added), so it
+    // needs no fallback, and the English file isn't fetched with it.
+    resources: { id: { translation: idStrings } },
+    partialBundledLanguages: true,
+    fallbackLng: { id: [], default: ['en'] },
+    load: 'languageOnly',
     supportedLngs: ['en', 'id'],
     nonExplicitSupportedLngs: true,
     interpolation: { escapeValue: false },

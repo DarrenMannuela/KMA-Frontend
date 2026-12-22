@@ -90,7 +90,7 @@ export function ClientDetailPage() {
   const { t } = useTranslation()
   const clientId = Number(id)
 
-  const { data: client, isLoading: clientLoading, isError: clientError, refetch: refetchClient } = clientHooks.useGet(clientId)
+  const { data: client, isLoading: clientLoading, isError: clientError, error: clientFetchError, refetch: refetchClient } = clientHooks.useGet(clientId)
 
   const { data: contacts = [], isLoading: contactsLoading, isError: contactsError, refetch: refetchContacts } = clientContactHooks.useByClient(clientId)
   const delContact = clientContactHooks.useDelete()
@@ -121,12 +121,12 @@ export function ClientDetailPage() {
   if (clientLoading) {
     return <div className="p-4 md:p-6"><LoadingState label={t('clientsArea.loading')} /></div>
   }
-  // A failed fetch shows Retry, not "Client not found".
+  // A failed fetch shows Retry, not "Client not found"; only a 404 says that.
   if (clientError) {
-    return <div className="p-4 md:p-6"><ErrorState what={t('clientsArea.errorWhat')} onRetry={() => refetchClient()} /></div>
+    return <div className="p-4 md:p-6"><ErrorState what={t('clientsArea.errorWhat')} onRetry={() => refetchClient()} error={clientFetchError} back={{ to: '/clients' }} /></div>
   }
   if (!client) {
-    return <div className="p-4 md:p-6"><ErrorState what={t('clientsArea.errorWhat')} /></div>
+    return <div className="p-4 md:p-6"><ErrorState what={t('clientsArea.errorWhat')} notFound back={{ to: '/clients' }} /></div>
   }
 
   return (

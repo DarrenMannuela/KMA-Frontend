@@ -91,7 +91,26 @@ export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
   const key = monthKey(now.getFullYear(), now.getMonth())
   const recurringDue = recurring.filter(c => c.active && (!c.last_posted || c.last_posted < key)).length
 
-  if (!items.data || !deliveryItems.data) return null
+  // While its data loads: the card's frame with placeholder rows, so the
+  // KPIs and lists under it don't jump down when it fills in (they did, the
+  // dashboard's one big layout shift).
+  if (!items.data || !deliveryItems.data) {
+    return (
+      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 sm:p-5 dark:bg-navy-900 dark:border-navy-800" aria-labelledby="todo-title" aria-busy="true">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mb-2">
+          <h2 id="todo-title" className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('todo.title')}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('todo.subtitle')}</p>
+        </div>
+        <ul aria-hidden className="grid gap-x-6 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+          {[0, 1, 2, 3].map(i => (
+            <li key={i} className="border-b border-slate-100 dark:border-navy-800 py-2 min-h-[2.75rem] flex items-center">
+              <span className="h-3.5 w-3/4 rounded bg-slate-100 motion-safe:animate-pulse dark:bg-white/5" />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
   const tiles = GROUPS.filter(g => groups.get(g.key)?.length)
   const shown = open ? groups.get(open) ?? [] : []
 
@@ -115,7 +134,7 @@ export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
         <h2 id="todo-title" className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('todo.title')}</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">{t('todo.subtitle')}</p>
       </div>
-      <ul className="grid gap-x-6 grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))]">
+      <ul className="grid gap-x-6 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
         {tiles.map(g => {
           const count = groups.get(g.key)!.length
           const selected = open === g.key

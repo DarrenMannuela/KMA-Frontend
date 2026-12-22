@@ -42,8 +42,10 @@ export function OrderCosts({ orderId, value }: { orderId: string; value: number 
         <div className="flex items-baseline justify-between gap-3 sm:block"><div className="text-xs text-slate-500 dark:text-slate-400">{t('orderCosts.linkedCosts')}</div><div className="font-mono whitespace-nowrap text-slate-700 dark:text-slate-300">{formatRp(costs)}</div></div>
         <div className="flex items-baseline justify-between gap-3 sm:block">
           <div className="text-xs text-slate-500 dark:text-slate-400">{t('common.profit')}</div>
-          <div className={`font-mono font-semibold whitespace-nowrap ${profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-            {formatRp(profit)} {value > 0 && <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{Math.round((profit / value) * 100)}%</span>}
+          {/* With no costs linked yet it's the whole order value: neutral,
+              without a margin, not a green "100%" that reads as a result. */}
+          <div className={`font-mono font-semibold whitespace-nowrap ${!lines.length || profit === 0 ? 'text-slate-700 dark:text-slate-300' : profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+            {formatRp(profit)} {value > 0 && lines.length > 0 && <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{Math.round((profit / value) * 100)}%</span>}
           </div>
         </div>
       </div>

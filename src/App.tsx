@@ -16,6 +16,8 @@ import { OrdersSection } from '@/components/orders/OrdersSection'
 import { KeyboardShortcuts } from '@/components/shortcuts/KeyboardShortcuts'
 import { PresenceLoop } from '@/components/presence/Presence'
 import { LiveUpdates } from '@/components/live/LiveUpdates'
+import { NotFoundState } from '@/components/ui/Page'
+import { useTranslation } from 'react-i18next'
 
 // Each page is its own chunk, loaded the first time its route is visited.
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then(m => ({ default: m.DashboardPage })))
@@ -70,6 +72,65 @@ function ContentSpinner() {
   )
 }
 
+// An address no page has (mistyped, or a link from an older version): says
+// so, with the way to the dashboard, instead of an empty page.
+function PageNotFound() {
+  const { t } = useTranslation()
+  return (
+    <div className="p-4 md:p-6">
+      <NotFoundState title={t('common.pageNotFound')} body={t('common.pageNotFoundBody')} back={{ to: '/', label: t('errorScreen.home') }} />
+    </div>
+  )
+}
+
+// The pages people open most, fetched in the background once the app has
+// settled (usePrefetchPages), one after another, so opening one later
+// doesn't wait on the network: over Tailscale, a page's first visit had a
+// noticeable pause while its file arrived. Same files as the lazy() pages
+// above (one file per module, however many times it's imported).
+const PREFETCH: (() => Promise<unknown>)[] = [
+  () => import('@/pages/orders/OrdersPage'),
+  () => import('@/pages/orders/OrderDetailPage'),
+  () => import('@/pages/orders/InvoiceListPage'),
+  () => import('@/pages/orders/InvoicePrintRoute'),
+  () => import('@/pages/delivery/DeliveryPages'),
+  () => import('@/pages/delivery/DeliveryDetailsPages'),
+  () => import('@/pages/finance/FinancePage'),
+  () => import('@/pages/production/ProductionPage'),
+  () => import('@/pages/client/ClientsPage'),
+  () => import('@/pages/client/ClientDetailPage'),
+  () => import('@/pages/orders/ItemsPage'),
+  () => import('@/pages/DashboardPage'),
+]
+
+/** Starts the background fetch a few seconds after sign-in, when the browser
+ *  is idle; not on a phone set to save data or on a slow connection. While it
+ *  runs, <html data-prefetching> tells main.tsx's update handler that a
+ *  failed fetch is only this one (a deploy since the tab opened): it stops
+ *  quietly instead of reloading the page under someone's typing. */
+function usePrefetchPages() {
+  useEffect(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (conn?.saveData || ['slow-2g', '2g', '3g'].includes(conn?.effectiveType ?? '')) return
+    let stopped = false
+    const run = async () => {
+      document.documentElement.dataset.prefetching = ''
+      try {
+        for (const load of PREFETCH) {
+          if (stopped) break
+          await load()
+        }
+      } catch { /* a missing file (new build): the page's own visit handles it */ }
+      delete document.documentElement.dataset.prefetching
+    }
+    const timer = window.setTimeout(() => {
+      if ('requestIdleCallback' in window) window.requestIdleCallback(() => { void run() }, { timeout: 5000 })
+      else void run()
+    }, 3000)
+    return () => { stopped = true; window.clearTimeout(timer) }
+  }, [])
+}
+
 // Below this width the docked sidebar starts as an icon rail.
 const NARROW_SIDEBAR = '(max-width: 1359px)'
 
@@ -115,6 +176,7 @@ function AppShell() {
   useLayoutEffect(() => {
     document.documentElement.style.setProperty('--sidebar-w', sidebarCollapsed ? '72px' : '240px')
   }, [sidebarCollapsed])
+  usePrefetchPages()
   return (
     <div className="flex min-h-screen">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
@@ -149,7 +211,12 @@ function AppShell() {
               <Route path="/clients/:clientId/items/:itemId" element={<ClientItemDetailPage />} />
             </Route>
             <Route path="/reports/yearly"                 element={<Navigate to="/finance" replace />} />
+            {/* The DO and SJ lists were their own pages until July 2026; old
+                bookmarks land on the one Delivery list that replaced them. */}
+            <Route path="/delivery-orders/*"              element={<Navigate to="/delivery" replace />} />
+            <Route path="/surat-jalan/*"                  element={<Navigate to="/delivery" replace />} />
             <Route path="/admin/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
+            <Route path="*" element={<PageNotFound />} />
           </Routes>
           </Suspense>
           </ErrorBoundary>

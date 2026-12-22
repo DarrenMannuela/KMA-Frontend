@@ -50,6 +50,10 @@ export class ApiError extends Error {
   }
 }
 
+/** The server answered that the record isn't there: deleted (by someone
+ *  else, perhaps), or a link that was mistyped or is out of date. */
+export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404
+
 const http = axios.create({
   baseURL: '/api/v1',
   // X-Tab: the server announces each change to every open tab with the id
