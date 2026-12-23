@@ -85,6 +85,12 @@ function PhoneRow({ title, amount, amountClass = '', sub, aside, onOpen }: {
 }
 
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '—')
+// With no Kas Bon linked yet, the "profit" is only the order's value: it's
+// shown plain and without a margin (that would always read 100%), as the
+// order page's Costs & margin does.
+const profitTone = (profit: number, costs: number) =>
+  !costs ? 'text-slate-700 dark:text-slate-300' : profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'
+const marginOf = (profit: number, value: number, costs: number) => (costs ? pct(profit, value) : null)
 // A jump of three times or more reads as "8×", not "703%" (see changeLabel):
 // against a nearly empty last year, the percentage was alarming noise.
 const delta = (now: number, before: number, t: TFunction) => {
@@ -162,7 +168,7 @@ export function FinancePage() {
       daysLate: r.daysLate, amount: r.amount,
     }))
   }
-  const lateClass = (days: number) => days > 30 ? 'text-red-600 font-semibold dark:text-red-400' : days > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
+  const lateClass = (days: number) => days > 30 ? 'text-red-600 font-semibold dark:text-red-400' : days > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
   const inPeriodOrders = useMemo(() => orders.filter(o => inPeriod(o.date, period)), [orders, period])
   const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients), [orders, items, invoices, costs, clients])
   const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(Boolean).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
@@ -443,8 +449,8 @@ export function FinancePage() {
                       onOpen={c.clientId != null ? () => navigate(`/clients/${c.clientId}`) : undefined}
                       sub={<>
                         <span>{c.orders} {t('financeOverview.columns.orders').toLowerCase()}</span>
-                        <span>{t('financeOverview.columns.costs')} <span className="font-mono">{shortRp(c.costs)}</span></span>
-                        <span className={c.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}>{t('common.profit')} <span className="font-mono">{shortRp(c.profit)}</span> {pct(c.profit, c.value)}</span>
+                        <span>{t('financeOverview.columns.costs')} {c.costs ? <span className="font-mono">{shortRp(c.costs)}</span> : <span className="text-amber-700 dark:text-amber-400">{t('financeOverview.noneLinked')}</span>}</span>
+                        <span className={profitTone(c.profit, c.costs)}>{t('common.profit')} <span className="font-mono">{shortRp(c.profit)}</span> {marginOf(c.profit, c.value, c.costs)}</span>
                         {c.outstanding > 0 && <span className="text-amber-700 dark:text-amber-400">{t('financeOverview.columns.owed')} <span className="font-mono">{shortRp(c.outstanding)}</span></span>}
                       </>}
                     />
@@ -460,9 +466,9 @@ export function FinancePage() {
                       <td className="font-medium truncate max-w-[20rem]">{c.name}</td>
                       <td className="!text-right">{c.orders}</td>
                       <td className="!text-right font-mono tabular-nums">{shortRp(c.value)}</td>
-                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{shortRp(c.costs)}</td>
-                      <td className={`!text-right font-mono tabular-nums ${c.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{shortRp(c.profit)} <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(c.profit, c.value)}</span></td>
-                      <td className={`!text-right font-mono tabular-nums ${c.outstanding ? 'text-amber-700 dark:text-amber-400' : 'text-slate-300 dark:text-navy-700'}`}>{c.outstanding ? shortRp(c.outstanding) : '—'}</td>
+                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{c.costs ? shortRp(c.costs) : <span className="text-amber-700 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
+                      <td className={`!text-right font-mono tabular-nums ${profitTone(c.profit, c.costs)}`}>{shortRp(c.profit)} {c.costs > 0 && <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(c.profit, c.value)}</span>}</td>
+                      <td className={`!text-right font-mono tabular-nums ${c.outstanding ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{c.outstanding ? shortRp(c.outstanding) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -490,7 +496,7 @@ export function FinancePage() {
                       onOpen={() => navigate(`/orders/${encodeURIComponent(s.order.id)}`)}
                       sub={<>
                         <span>{t('financeOverview.columns.costs')} {s.costs ? <span className="font-mono">{shortRp(s.costs)}</span> : <span className="text-amber-700 dark:text-amber-400">{t('financeOverview.noneLinked')}</span>}</span>
-                        <span className={s.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}>{t('common.profit')} <span className="font-mono">{shortRp(s.profit)}</span> {pct(s.profit, s.value)}</span>
+                        <span className={profitTone(s.profit, s.costs)}>{t('common.profit')} <span className="font-mono">{shortRp(s.profit)}</span> {marginOf(s.profit, s.value, s.costs)}</span>
                         <span className="ml-auto">{t('financeOverview.columns.paid')} {pct(s.paid, s.value)}</span>
                       </>}
                     />
@@ -506,7 +512,7 @@ export function FinancePage() {
                       <td><span className="font-mono text-xs">{s.order.id}</span> <span className="text-xs text-slate-500 truncate dark:text-slate-400">{s.client}</span></td>
                       <td className="!text-right font-mono tabular-nums">{shortRp(s.value)}</td>
                       <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{s.costs ? shortRp(s.costs) : <span className="text-amber-700 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
-                      <td className={`!text-right font-mono tabular-nums ${s.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{shortRp(s.profit)} <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(s.profit, s.value)}</span></td>
+                      <td className={`!text-right font-mono tabular-nums ${profitTone(s.profit, s.costs)}`}>{shortRp(s.profit)} {s.costs > 0 && <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(s.profit, s.value)}</span>}</td>
                       <td className="!text-right text-xs text-slate-500 dark:text-slate-400">{pct(s.paid, s.value)}</td>
                     </tr>
                   ))}

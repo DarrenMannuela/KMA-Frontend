@@ -360,7 +360,9 @@ export function ClientItemDetailPage() {
           empty photo square took the whole first screen), in one card
           rather than a card each. */}
       <div className="card p-3 sm:p-4 flex flex-row gap-3 md:gap-5 items-start">
-        <div className="w-32 sm:w-44 md:w-64 shrink-0">
+        {/* An empty photo square stays small: at full size, with "No notes"
+            beside it, the card was mostly blank space. */}
+        <div className={`shrink-0 ${item.photo_path ? 'w-32 sm:w-44 md:w-64' : 'w-28 sm:w-36'}`}>
           <ItemPhotoPanel item={item} />
         </div>
         <ItemDetailsPanel item={item} />

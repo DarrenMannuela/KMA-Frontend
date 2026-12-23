@@ -83,6 +83,9 @@
   .btn-ghost    { @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100; }
   .btn-danger   { @apply btn bg-red-600 text-white hover:bg-red-700; }
   .btn-sm       { @apply !px-3 !py-1.5 !text-xs; }
+  /* A button's icon keeps its size when the button is squeezed: on a phone a
+     form's buttons share the row, and Delete's bin shrank to a dot. */
+  :where(.btn, .btn-primary, .btn-gold, .btn-secondary, .btn-ghost, .btn-danger) > svg { flex-shrink: 0; }
   /* A row in a dropdown menu (the print pages' Alat menu). */
   .menu-item    { @apply w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-left text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 dark:text-slate-200 dark:hover:bg-white/10; }
   /* A helper button on a printed sheet (Add note, Add attachment line):
@@ -131,7 +134,10 @@
   .kma-table tbody tr {
     @apply border-b border-slate-50 hover:bg-slate-50 transition-colors dark:border-navy-800/60 dark:hover:bg-white/5;
   }
-  .kma-table tbody td { @apply px-3 py-3 text-slate-700 dark:text-slate-300; }
+  /* :where() too, so a cell's own colour wins: at this weight every cell came
+     out slate, and Finance's red loss, green profit and amber amount owed,
+     like the dashboard's navy names, never showed. */
+  :where(.kma-table tbody td) { @apply px-3 py-3 text-slate-700 dark:text-slate-300; }
   /* A column shown only on a wide screen (CrudPage's wideOnly): on a
      smaller laptop its room goes to a name that would wrap. (Tailwind's
      min-[…] variants are off here: the config has a raw `dock` screen.) */

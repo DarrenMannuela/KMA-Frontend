@@ -595,6 +595,24 @@ export function Ledger({ kind, initial, title }: {
   const orderSuggestions = useMemo(() => orders.filter(o => !o.cancelled_at).slice(-300).map(o => o.id).reverse(), [orders])
   const headerSuggestions = useMemo(() => headers.slice(-300).map(h => h.id).reverse(), [headers])
   const byKasBon = filters.groupBy === 'kasbon'
+  // The longest amount on the sheet (a line's price or total, or a group's sum,
+  // which sits in the same column) sets how wide Price and Total are, so a
+  // billion-rupiah line isn't cut off; an ordinary sheet keeps the usual width.
+  // One mono digit is 0.525rem; 1.6rem is the cell's padding and border.
+  const amountWidths = useMemo(() => {
+    let price = 0, total = 0, sum = 0
+    for (const g of groups) {
+      for (const r of g.rows) {
+        price = Math.max(price, amount(r.price).length)
+        total = Math.max(total, amount(r.total).length)
+      }
+      if (filters.groupBy !== 'none' && g.rows.length > 1) sum = Math.max(sum, amount(g.rows.reduce((n, r) => n + r.total, 0)).length)
+    }
+    const fit = (chars: number, floor: number) => `${Math.max(floor, chars * 0.525 + 1.6)}rem`
+    return kind === 'production'
+      ? { price: fit(price, 7.5), total: fit(Math.max(total, sum), 8) }
+      : { price: fit(Math.max(price, sum), 7.5), total: '8rem' }
+  }, [groups, filters.groupBy, kind])
 
   const columns = useMemo<LedgerCol[]>(() => [
     ...(!byKasBon ? [
@@ -689,11 +707,11 @@ export function Ledger({ kind, initial, title }: {
       { key: 'category', header: t('ledger.columns.category'), width: '9rem', sortKey: 'group' as SortKey, field: 'category' as EditField, type: 'text' as const, suggestions: categories, value: (r: LedgerRow) => r.category },
       { key: 'name', header: t('ledger.columns.item'), width: 'auto', sortKey: 'name' as SortKey, field: 'name' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.name, render: (r: LedgerRow) => <span className="block truncate font-medium text-slate-800 dark:text-slate-200" title={(r.name ?? '').length > 24 ? r.name : undefined}>{r.name}</span> },
     ]),
-    { key: 'price', header: `${t('ledger.columns.price')} (Rp)`, width: '7.5rem', sortKey: 'price', align: 'right', field: 'price', type: 'number', value: r => r.price, render: r => money(r.price) },
-    ...(kind === 'production' ? [{ key: 'total', header: `${t('ledger.columns.total')} (Rp)`, width: '8rem', sortKey: 'total' as SortKey, align: 'right' as const, value: (r: LedgerRow) => r.total, render: (r: LedgerRow) => <span className="font-mono tabular-nums font-semibold">{amount(r.total)}</span> }] : []),
+    { key: 'price', header: `${t('ledger.columns.price')} (Rp)`, width: amountWidths.price, sortKey: 'price', align: 'right', field: 'price', type: 'number', value: r => r.price, render: r => money(r.price) },
+    ...(kind === 'production' ? [{ key: 'total', header: `${t('ledger.columns.total')} (Rp)`, width: amountWidths.total, sortKey: 'total' as SortKey, align: 'right' as const, value: (r: LedgerRow) => r.total, render: (r: LedgerRow) => <span className="font-mono tabular-nums font-semibold">{amount(r.total)}</span> }] : []),
     { key: 'order', header: t('ledger.columns.order'), width: '8rem', sortKey: 'order_id', field: 'order_id', type: 'text', suggestions: orderSuggestions, value: r => r.order_id ?? '',
       render: r => (r.order_id ? <span className="font-mono text-xs text-navy-700 dark:text-slate-200" title={orderLabel(orders, r.order_id)}>{r.order_id}</span> : <span className="text-slate-300 dark:text-navy-700">—</span>) },
-  ], [byKasBon, kind, t, headerSuggestions, suppliers, catalogues, designs, supplierOptions, unitOptions, categories, orderSuggestions, orders])
+  ], [byKasBon, kind, t, headerSuggestions, suppliers, catalogues, designs, supplierOptions, unitOptions, categories, orderSuggestions, orders, amountWidths])
   // The checkbox and actions columns (2.25rem each) plus every fixed-width column.
   const fixedRem = 4.5 + columns.reduce((n, c) => n + (c.width.endsWith('rem') ? parseFloat(c.width) : 0), 0)
 

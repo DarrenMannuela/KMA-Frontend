@@ -15,6 +15,8 @@ import type {
   Delivery, CreateDeliveryRequest, Order, Invoice,
 } from '@/types'
 import { PresenceDots } from '@/components/presence/Presence'
+import { CompanyCell } from '@/components/ui/CompanyCell'
+import { useIsMobile } from '@/hooks/useIsMobile'
 
 // ─── Delivery ─────────────────────────────────────────────────────────────────
 
@@ -465,6 +467,7 @@ export function DeliveryPage() {
   const { data, isLoading, isError, refetch } = deliveryHooks.useList()
   const del = deliveryHooks.useDelete()
   const navigate = useNavigate()
+  const isMobile = useIsMobile()
   // Reached from an order's next step: the new DO is for that order. Read on
   // the first render, before the arrival state is dropped; used once.
   const location = useLocation()
@@ -498,11 +501,13 @@ export function DeliveryPage() {
               {r.type === 'SJ' ? 'SJ' : 'DO'}
             </span>
           ) },
+        // The client link sits beside the name, as on Orders, rather than in a
+        // column of its own that took width from the address.
         { header: t('delivery.columns.company'),         key: 'company', card: 'title',        render: r => <>
-            <span className="block font-semibold text-navy-900 xl:min-w-[11rem] dark:text-slate-50">{r.company ?? '—'}</span>
+            <CompanyCell name={r.company} clientId={isMobile ? null : r.client_id} label={t('delivery.viewClientRecord')} className="xl:min-w-[11rem]" />
             {(r.contact_person || r.phone_number) && <span className="tablet-only text-xs text-slate-500 dark:text-slate-400">{[r.contact_person, r.phone_number].filter(Boolean).join(' · ')}</span>}
           </> },
-        { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, wideOnly: 'xl', sortValue: false, render: r => r.client_id ? (
+        { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, mobileOnly: true, sortValue: false, render: r => r.client_id ? (
             <button
               onClick={(e) => { e.stopPropagation(); navigate(`/clients/${r.client_id}`) }}
               // An icon, as on Orders: "View →" on every row made this one
@@ -516,7 +521,7 @@ export function DeliveryPage() {
           // A dash, as in the orders list: the words took the narrow
           // column to two lines and the row with it.
           ) : <span className="text-slate-500 dark:text-slate-400" title={t('delivery.notLinked')}><span aria-hidden>—</span><span className="sr-only">{t('delivery.notLinked')}</span></span> },
-        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet',        render: r => <span className="block font-medium xl:min-w-[10rem] table-clamp-3" title={r.address}>{r.address}</span> },
+        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet',        render: r => <span className="block text-slate-600 xl:min-w-[10rem] table-clamp-3 dark:text-slate-300" title={r.address}>{r.address}</span> },
         { header: t('delivery.columns.contact'),         key: 'contact_person', secondary: true, wideOnly: 'lg', render: r => r.contact_person || r.phone_number ? (
             // A long name wraps within the column instead of widening it
             // (it squeezed the address to nine lines).

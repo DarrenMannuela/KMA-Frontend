@@ -95,26 +95,21 @@ export function BuktiKasPage() {
                 {isMobile ? (
                   <div className="divide-y divide-slate-100 dark:divide-navy-800">
                     {h.rows.map(r => (
-                      <div key={r.id} className="px-4 pt-3 pb-1">
+                      // Tap a line to change it (Delete is in its form), as on the
+                      // Kas Bon sheet: an Ubah / Hapus row under every line made
+                      // the card twice as long.
+                      <button key={r.id} type="button" className="block w-full px-4 py-3 text-left active:bg-slate-50 dark:active:bg-white/5" onClick={() => setEditingRow(r)}>
                         {/* A line reads under its card's heading (text-sm), not
                             above it: at 16px a long description beside an
                             amount in the billions ran five lines deep. */}
-                        <div className="flex items-start justify-between gap-3">
+                        <span className="flex items-start justify-between gap-3">
                           <span className="min-w-0 text-sm font-medium text-slate-800 break-words dark:text-slate-200">{r.item_description}</span>
                           <span className="font-mono text-sm font-semibold shrink-0 tabular-nums text-navy-900 dark:text-slate-50">{formatRp(r.price)}</span>
-                        </div>
-                        {r.order_id && <div className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('buktiKas.orderColon', { order: orderLabel(orders, r.order_id) })}</div>}
+                        </span>
+                        {r.order_id && <span className="block text-xs text-slate-500 mt-1 dark:text-slate-400">{t('buktiKas.orderColon', { order: orderLabel(orders, r.order_id) })}</span>}
                         {/* The phone left out which invoice this cash pays. */}
-                        {r.invoice_id && <div className="text-xs mt-0.5 font-medium text-green-700 dark:text-green-400">{t('buktiKas.paysInvoice', { id: r.invoice_id })}</div>}
-                        <div className="flex items-center gap-1 mt-1 -ml-2">
-                          <button className="tap gap-1.5 px-2 rounded-lg text-sm text-slate-600 hover:text-navy-700 dark:text-slate-300" onClick={() => setEditingRow(r)} aria-label={t('qFinance.buktiKas.editLine', { name: r.item_description })}>
-                            <Pencil size={14} aria-hidden /> {t('common.edit')}
-                          </button>
-                          <button className="tap gap-1.5 px-2 rounded-lg text-sm text-slate-600 hover:text-red-600 dark:text-slate-300 dark:hover:text-red-400" onClick={() => setConfirmDeleteRow(r)} aria-label={t('qFinance.buktiKas.deleteLine', { name: r.item_description })}>
-                            <Trash2 size={14} aria-hidden /> {t('common.delete')}
-                          </button>
-                        </div>
-                      </div>
+                        {r.invoice_id && <span className="block text-xs mt-0.5 font-medium text-green-700 dark:text-green-400">{t('buktiKas.paysInvoice', { id: r.invoice_id })}</span>}
+                      </button>
                     ))}
                     <button className="w-full min-h-[2.75rem] flex items-center gap-1.5 px-4 text-sm font-medium text-navy-600 dark:text-navy-300" onClick={() => setFormFor({ headerId: h.header_id })} aria-label={t('buktiKas.addLineTo', { id: h.header_id })}>
                       <Plus size={14} aria-hidden /> {t('qFinance.buktiKas.addLine')}
@@ -170,7 +165,8 @@ export function BuktiKasPage() {
       )}
 
       {editingRow && (
-        <BuktiKasEditForm row={editingRow} orders={orders} invoices={invoices} onClose={() => setEditingRow(null)} />
+        <BuktiKasEditForm row={editingRow} orders={orders} invoices={invoices} onClose={() => setEditingRow(null)}
+          onDelete={() => { setConfirmDeleteRow(editingRow); setEditingRow(null) }} />
       )}
 
       {confirmDeleteRow && (
@@ -263,7 +259,7 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
         <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={null}
           onChange={(id, amount) => { setInvoiceId(id); if (id && !price) setPrice(String(amount)) }} />
         <div className="form-actions flex gap-2">
-          <button type="submit" className="btn-primary flex-1 justify-center" disabled={create.isPending}>
+          <button type="submit" className="btn-primary" disabled={create.isPending}>
             {create.isPending ? t('common.saving') : t('finance.budgets.add')}
           </button>
           <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
@@ -276,11 +272,13 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
 // Editing one existing line — description/amount/order only; the header's
 // own date/description change from the header card itself, not here (same
 // split OrderDetailPage/DeliveryItemsManager use elsewhere in this app).
-function BuktiKasEditForm({ row, orders, invoices, onClose }: {
+function BuktiKasEditForm({ row, orders, invoices, onClose, onDelete }: {
   row: BuktiKasRow
   orders: { id: string; company?: string | null }[]
   invoices: Invoice[]
   onClose: () => void
+  /** Asks first (the page's confirm); on a phone this is the line's only delete. */
+  onDelete: () => void
 }) {
   const { t } = useTranslation()
   const update = buktiKasHooks.useUpdate()
@@ -322,11 +320,15 @@ function BuktiKasEditForm({ row, orders, invoices, onClose }: {
         </FormField>
         <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={row.invoice_id}
           onChange={id => setInvoiceId(id)} />
-        <div className="form-actions flex gap-2">
-          <button type="submit" className="btn-primary flex-1 justify-center" disabled={update.isPending}>
+        <div className="form-actions flex items-center gap-2">
+          <button type="submit" className="btn-primary" disabled={update.isPending}>
             {update.isPending ? t('common.saving') : t('common.save')}
           </button>
           <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          {/* As in the Kas Bon line editor: Delete last, in red, apart at the
+              far end on a computer (on a phone the three share the row). */}
+          <span className="hidden dock:block flex-1" />
+          <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}><Trash2 size={14} aria-hidden /> {t('common.delete')}</button>
         </div>
       </Form>
     </Modal>

@@ -15,6 +15,7 @@ import { ApiError } from '@/api'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { todayISODate } from '@/utils/MonthUtils'
 import { PresenceDots } from '@/components/presence/Presence'
+import { CompanyCell } from '@/components/ui/CompanyCell'
 
 // ─── ID auto-numbering ────────────────────────────────────────────────────
 // Order IDs are "NNN/KMA/YY", numbered from 001 each year.
@@ -243,19 +244,7 @@ export function OrdersPage() {
           cardRender: r => r.company ?? '—', render: r => (
           // The client link sits beside the name on desktop, where the Client
           // column is left out to keep the table on screen.
-          <span className="flex items-center gap-1.5 min-w-[8.5rem] xl:min-w-[11rem]">
-            <span className="font-medium text-navy-900 dark:text-slate-50">{r.company ?? '—'}</span>
-            {r.client_id != null && !isMobile && (
-              <button
-                onClick={e => { e.stopPropagation(); navigate(`/clients/${r.client_id}`) }}
-                className="shrink-0 rounded p-1 -m-0.5 text-navy-500 hover:text-navy-800 hover:bg-navy-50 dark:text-navy-300 dark:hover:bg-white/10"
-                title={t('orders.viewClientRecord')}
-                aria-label={t('orders.viewClientRecord')}
-              >
-                <Building2 size={13} />
-              </button>
-            )}
-          </span>
+          <CompanyCell name={r.company} clientId={isMobile ? null : r.client_id} label={t('orders.viewClientRecord')} className="min-w-[8.5rem] xl:min-w-[11rem]" />
         ) },
         { header: t('orders.columns.client'),    key: 'client_id',   secondary: true, mobileOnly: true, render: r => r.client_id ? (
             // An icon, not "View →" on every row: the column was one of the

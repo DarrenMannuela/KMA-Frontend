@@ -49,7 +49,9 @@ export function BudgetPanel({ year, month, costs, categories }: { year: number; 
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.budgetsHeading', { month: monthLabel(year, month) })}</h3>
-        {lines.length > 0 && <button className="ml-auto btn-ghost btn-sm" onClick={() => setEditing(true)}><Pencil size={13} /> {t('finance.budgets.setBudgets')}</button>}
+        {/* -mr-2: the plain button's text lines up with the card's edge, which
+            (with its narrower padding) leaves it room beside the title on a phone. */}
+        {lines.length > 0 && <button className="ml-auto -mr-2 btn-ghost btn-sm !px-2" onClick={() => setEditing(true)}><Pencil size={13} aria-hidden className="hidden sm:block" /> {t('finance.budgets.setBudgets')}</button>}
       </div>
       {!lines.length ? (
         <EmptyPanel icon={Scale} title={t('qFinance.budgets.noBudgetsTitle')} body={t('qFinance.budgets.noBudgetsBody')}
@@ -168,8 +170,9 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.recurringCosts')}</h3>
         {costs.length > 0 && <>
-          <span className="text-xs text-slate-500 dark:text-slate-400">{t('finance.budgets.aMonth', { amount: formatRp(monthlyTotal) })}</span>
-          <button className="ml-auto btn-ghost btn-sm" onClick={startNew}><Plus size={13} /> {t('finance.budgets.add')}</button>
+          {/* On a phone the monthly total goes under the title, so Add stays beside it. */}
+          <span className="order-last w-full -mt-2.5 text-xs text-slate-500 sm:order-none sm:w-auto sm:mt-0 dark:text-slate-400">{t('finance.budgets.aMonth', { amount: formatRp(monthlyTotal) })}</span>
+          <button className="ml-auto -mr-2 btn-ghost btn-sm !px-2" onClick={startNew}><Plus size={13} /> {t('finance.budgets.add')}</button>
         </>}
       </div>
       {!costs.length ? (
