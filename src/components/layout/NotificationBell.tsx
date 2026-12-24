@@ -88,7 +88,12 @@ export function NotificationBell() {
                   <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${TONE[n.tone]}`} />
                   <span className="flex-1 min-w-0">
                     <span className={`block text-sm leading-snug text-navy-900 dark:text-slate-50 ${seen ? '' : 'font-medium'}`}>{n.title}</span>
-                    {n.detail && <span className="block text-xs text-slate-500 truncate dark:text-slate-400">{n.detail}</span>}
+                    {(n.detail || n.amount) && (
+                      <span className="flex gap-1 text-xs text-slate-500 dark:text-slate-400">
+                        {n.detail && <span className="truncate min-w-0">{n.detail}</span>}
+                        {n.amount && <span className="shrink-0 whitespace-nowrap">{n.detail ? '· ' : ''}{n.amount}</span>}
+                      </span>
+                    )}
                   </span>
                   {!seen && <span className="mt-2 w-2 h-2 shrink-0 rounded-full bg-navy-600 dark:bg-navy-300" aria-label={t('notifications.unread')} />}
                 </button>

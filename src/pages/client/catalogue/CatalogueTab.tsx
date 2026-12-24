@@ -10,7 +10,7 @@ import { formatRp } from '@/utils/money'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
 import { useCatalogueBatch, undoCatalogue, useClientSales, type Sale } from '@/hooks/catalogue'
 import { buildXlsx, downloadBlob, type SheetSpec } from '@/utils/xlsx'
-import { formatDateShort } from '@/utils/MonthUtils'
+import { formatDateShort, localDay } from '@/utils/MonthUtils'
 import { isTyping } from '@/utils/isTyping'
 import i18n from '@/i18n/config'
 import type { Client, ClientItem, ClientItemPrice } from '@/types'
@@ -170,7 +170,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
         { header: 'Order' }, { header: 'Date', kind: 'date', width: 12 }, { header: 'Item', width: 34 }, { header: 'Size', width: 8 },
         { header: 'Qty', kind: 'number', width: 8 }, { header: 'Price', kind: 'money', width: 14 }, { header: 'Subtotal', kind: 'money', width: 15 },
       ],
-      rows: lines.map(s => [s.orderId, s.date.slice(0, 10), s.item, s.size, s.qty, s.price, s.qty * s.price]),
+      rows: lines.map(s => [s.orderId, localDay(s.date), s.item, s.size, s.qty, s.price, s.qty * s.price]),
     }
     downloadBlob(buildXlsx([catalogueSheet(items, pricesByItem), salesSheet]), `Catalogue ${client.client_name}.xlsx`)
   }

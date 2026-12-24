@@ -85,7 +85,7 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
           <input className="field font-mono" type="text" inputMode="numeric"
             ref={priceField.ref}
             value={priceField.display}
-            onChange={priceField.onChange} />
+            onChange={priceField.onChange} onPaste={priceField.onPaste} onBlur={priceField.onBlur} />
         </FormField>
       </div>
       <div className="bg-slate-50 rounded-lg px-4 py-3 flex justify-between items-center dark:bg-navy-950">

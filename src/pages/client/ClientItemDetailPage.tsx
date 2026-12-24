@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, Link, Navigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Image as ImageIcon, Pencil, X, Check, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -9,9 +9,10 @@ import { formatRp } from '@/utils/money'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
 import { clientHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
 import { useCatalogueBatch, undoCatalogue, useClientSales } from '@/hooks/catalogue'
-import { groupDigits, stripCommas } from '@/utils/NumberFormat'
+import { groupDigits, onAmountPaste, stripCommas } from '@/utils/NumberFormat'
+import { MAX_UNIT_PRICE } from '@/utils/limits'
 import { priceForYear } from '@/utils/PriceHistory'
-import { formatDateShort } from '@/utils/MonthUtils'
+import { formatDateShort, localDay } from '@/utils/MonthUtils'
 import { isTyping } from '@/utils/isTyping'
 import type { Client, ClientItem, ClientItemPrice, UpdateClientItemRequest } from '@/types'
 import { adjustPrice, compareSizes, itemKey, itemLabel, pctChange, yearStart } from './catalogue/catalogueModel'
@@ -155,6 +156,7 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
   const rows = [...prices].sort((a, b) => b.year - a.year)
   const [newYear, setNewYear] = useState(() => (rows[0]?.year ?? new Date().getFullYear() - 1) + 1)
   const [newPrice, setNewPrice] = useState('')
+  const tooBig = Number(newPrice || 0) > MAX_UNIT_PRICE
   const set = (year: number, price: number, effective: string | null, label: string) => save.mutate({
     label, batch: { client_id: item.client_id, set_prices: [{ client_item_id: item.id, year, price, effective_date: effective }] },
   })
@@ -205,7 +207,7 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
                   {pct == null ? '' : pct === 0 ? t('catalogue.same') : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`}
                 </td>
                 <td className="px-1 sm:px-3 py-0.5 whitespace-nowrap text-slate-500 dark:text-slate-400">
-                  <EditableCell type="date" value={p.effective_date?.slice(0, 10) ?? null}
+                  <EditableCell type="date" value={p.effective_date ? localDay(p.effective_date) : null}
                     format={v => formatDateShort(String(v))}
                     onSave={v => set(p.year, p.price, v ? new Date(String(v)).toISOString() : null, t('catalogue.item.priceDateChanged', { year: p.year }))} />
                 </td>
@@ -232,7 +234,9 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
         <input className="field !py-1 font-mono text-right flex-1 min-w-[7rem] max-w-[160px]" inputMode="numeric" aria-label={t('orders.detail.price')}
           placeholder={last ? groupDigits(String(last.price)) : t('catalogue.item.pricePlaceholder')}
           value={groupDigits(newPrice)} onChange={e => setNewPrice(stripCommas(e.target.value).slice(0, 10))}
-          onKeyDown={e => e.key === 'Enter' && newPrice && add()} />
+          onPaste={onAmountPaste(d => setNewPrice(d.slice(0, 10)))}
+          aria-invalid={tooBig || undefined}
+          onKeyDown={e => e.key === 'Enter' && newPrice && !tooBig && add()} />
         <div className="flex items-center gap-1 ml-auto">
           {last && [5, 10].map(pct => (
             <button key={pct} className="btn-ghost btn-sm" title={t('catalogue.item.roundedUpTitle', { pct, year: last.year })}
@@ -240,10 +244,11 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
               +{pct}%
             </button>
           ))}
-          <button className="btn-primary btn-sm" disabled={!newPrice || save.isPending} onClick={add}>
+          <button className="btn-primary btn-sm" disabled={!newPrice || tooBig || save.isPending} onClick={add}>
             {rows.some(r => r.year === newYear) ? t('catalogue.item.replace') : t('catalogue.item.add')}
           </button>
         </div>
+        {tooBig && <p role="alert" className="basis-full text-xs font-medium text-red-600 dark:text-red-400">{t('serverErrors.badPrice')}</p>}
       </div>
     </Card>
   )
@@ -328,6 +333,9 @@ export function ClientItemDetailPage() {
   if (itemLoading) return <div className="p-4 md:p-6"><LoadingState label={t('catalogue.item.loading')} /></div>
   if (itemError) return <div className="p-4 md:p-6"><ErrorState what={t('catalogue.item.errorWhat')} onRetry={() => refetchItem()} error={itemFetchError} back={{ to: `/clients/${clientId}?tab=catalogue` }} /></div>
   if (!item) return <div className="p-4 md:p-6"><ErrorState what={t('catalogue.item.errorWhat')} notFound back={{ to: `/clients/${clientId}?tab=catalogue` }} /></div>
+  // A link with the wrong client in it (typed, or the client's number
+  // changed) showed this item under that other client: go to its own.
+  if (item.client_id !== clientId) return <Navigate replace to={`/clients/${item.client_id}/items/${item.id}`} />
 
   const sizes = catalogue.filter(i => i.item_name === item.item_name).sort((a, b) => compareSizes(a.size, b.size))
   const back = `/clients/${clientId}?tab=catalogue`

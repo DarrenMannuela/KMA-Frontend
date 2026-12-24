@@ -246,7 +246,7 @@ export const budgetApi = {
 
 export const recurringCostApi = {
   ...crud<RecurringCost, Omit<RecurringCost, 'id'>, Partial<RecurringCost>>('/recurring-cost'),
-  postMonth: (body: { month: string; header_id: string; date: string }) =>
+  postMonth: (body: { month: string; header_id: string; date: string; description?: string }) =>
     http.post<{ posted: OperationItem[] | null }>('/recurring-cost/post-month', body).then(r => r.data),
 }
 

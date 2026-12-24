@@ -161,6 +161,9 @@ export function Form({ onSubmit, className, children }: {
   className?: string
   children: React.ReactNode
 }) {
+  // A double click sends one save, not two: two clicks 10ms apart both got
+  // in before the button turned busy, and made the same client twice.
+  const lastSubmit = useRef(0)
   return (
     <form
       noValidate
@@ -169,6 +172,8 @@ export function Form({ onSubmit, className, children }: {
       onSubmit={e => {
         e.preventDefault()
         e.stopPropagation()
+        if (e.timeStamp - lastSubmit.current < 600) return
+        lastSubmit.current = e.timeStamp
         const form = e.currentTarget
         // Fires `invalid` at each failing field, which its FormField shows.
         if (!form.checkValidity()) {
@@ -254,10 +259,16 @@ export function FormField({ label, children, required, check = true, invalid }: 
       if (field instanceof HTMLInputElement && !field.pattern && TEXT_TYPES.has(field.type)) field.pattern = '.*\\S.*'
     }
     const described = (field.getAttribute('aria-describedby') ?? '').split(' ').filter(id => id && id !== errorId)
+    // The error as the field's tooltip too: without a title, the browser's
+    // own English one ("Please match the requested format.") showed on hover
+    // beside the message. A title the field had of its own is left alone.
+    const ownTitle = field.hasAttribute('title') && !field.hasAttribute('data-error-title')
     if (error) {
       field.setAttribute('aria-invalid', 'true')
       field.setAttribute('aria-describedby', [...described, errorId].join(' '))
+      if (!ownTitle) { field.title = error; field.setAttribute('data-error-title', '') }
     } else {
+      if (field.hasAttribute('data-error-title')) { field.removeAttribute('title'); field.removeAttribute('data-error-title') }
       field.removeAttribute('aria-invalid')
       if (described.length) field.setAttribute('aria-describedby', described.join(' '))
       else field.removeAttribute('aria-describedby')

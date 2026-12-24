@@ -10,6 +10,7 @@ import { supplierDesignApi } from '@/api'
 import { friendlyError } from '@/utils/friendlyError'
 import { DesignThumb } from '@/components/finance/DesignPicker'
 import type { Supplier, SupplierDesign } from '@/types'
+import { onAmountPaste } from '@/utils/NumberFormat'
 
 const MAX_PHOTO = 10 * 1024 * 1024
 const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`
@@ -44,7 +45,7 @@ function DesignFields({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) =
       <label>
         <span className="field-label">{t('designs.price')}</span>
         <input className="field font-mono text-right" inputMode="numeric" value={draft.price ? Number(draft.price).toLocaleString('id-ID') : ''}
-          onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} placeholder="0" />
+          onChange={e => set({ price: e.target.value.replace(/\D/g, '') })} onPaste={onAmountPaste(d => set({ price: d }))} placeholder="0" />
       </label>
       <label>
         <span className="field-label">{t('designs.notes')}</span>

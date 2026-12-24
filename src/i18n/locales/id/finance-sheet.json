@@ -63,6 +63,7 @@
     "noGroups": "Tanpa kelompok",
     "summary_other": "{{count}} baris · {{kasBon}} Kas Bon · {{period}}",
     "allMonths": "semua bulan",
+    "searchAllMonths": "Mencari di semua bulan, tidak hanya {{period}}",
     "vsPrevious": "{{arrow}} {{change}} dibanding {{period}}",
     "budget": "Anggaran {{amount}}",
     "showAllAgain": "Tampilkan semua lagi",

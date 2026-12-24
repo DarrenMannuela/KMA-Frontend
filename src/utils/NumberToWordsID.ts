@@ -31,9 +31,15 @@ function chunkToWords(n: number): string {
     const rest = n % 1_000_000
     return rest === 0 ? `${chunkToWords(millions)} juta` : `${chunkToWords(millions)} juta ${chunkToWords(rest)}`
   }
-  const billions = Math.floor(n / 1_000_000_000)
-  const rest = n % 1_000_000_000
-  return rest === 0 ? `${chunkToWords(billions)} miliar` : `${chunkToWords(billions)} miliar ${chunkToWords(rest)}`
+  if (n < 1_000_000_000_000) {
+    const billions = Math.floor(n / 1_000_000_000)
+    const rest = n % 1_000_000_000
+    return rest === 0 ? `${chunkToWords(billions)} miliar` : `${chunkToWords(billions)} miliar ${chunkToWords(rest)}`
+  }
+  // Past a thousand miliar it's triliun ("seribu miliar" read wrong).
+  const trillions = Math.floor(n / 1_000_000_000_000)
+  const rest = n % 1_000_000_000_000
+  return rest === 0 ? `${chunkToWords(trillions)} triliun` : `${chunkToWords(trillions)} triliun ${chunkToWords(rest)}`
 }
 
 /** e.g. numberToWordsID(21600000) -> "Dua Puluh Satu Juta Enam Ratus Ribu Rupiah" */

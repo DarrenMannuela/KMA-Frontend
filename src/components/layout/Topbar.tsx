@@ -293,7 +293,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
                 is left out of the name (aria-keyshortcuts says it). */}
             <Search className="w-4 h-4 shrink-0" aria-hidden />
             <span className="sr-only md:not-sr-only md:flex-1 md:text-left md:text-sm md:font-normal">{t('jumpTo.button')}</span>
-            <span className="hidden md:flex items-center gap-0.5" aria-hidden><Kbd>{MOD}</Kbd><Kbd>K</Kbd></span>
+            <span className="hidden md:flex items-center gap-0.5 keys-hint" aria-hidden><Kbd>{MOD}</Kbd><Kbd>K</Kbd></span>
           </button>
 
           <NotificationBell />

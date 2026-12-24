@@ -5,6 +5,13 @@ import { formatRp } from '@/utils/money'
 import { COLORS, shortRp } from './chartParts'
 import { useIsMobile } from '@/hooks/useIsMobile'
 
+/** Where a chart's tooltip sits over point x: from its left on the left half,
+ *  from the chart's right edge on the right half, so a wide one (billions
+ *  of rupiah) grows inwards instead of being cut off at the edge. */
+function tipAt(x: number, width: number, half: number): React.CSSProperties {
+  return x > width / 2 ? { right: Math.max(width - x - half, 0) } : { left: Math.max(x - half, 0) }
+}
+
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   const [width, setWidth] = useState(0)
@@ -110,7 +117,7 @@ export function TrendChart({ data, selected, onSelect }: { data: TrendPoint[]; s
             {tip && active != null && (
               <div
                 className="pointer-events-none absolute top-2 z-10 rounded-lg bg-navy-900 text-white text-xs px-3 py-2 shadow-xl dark:bg-navy-700 dark:ring-1 dark:ring-white/15 space-y-0.5 whitespace-nowrap"
-                style={{ left: Math.min(Math.max(cx(active) - 80, 0), Math.max(0, cw - 180)) }}
+                style={tipAt(cx(active), cw, 80)}
               >
                 <div className="font-semibold mb-1">{tip.label}</div>
                 <div className="flex justify-between gap-4"><span className="text-navy-200">{t('financeCharts.invoiced')}</span><span className="font-mono">{formatRp(tip.invoiced)}</span></div>
@@ -197,7 +204,7 @@ export function CashFlowChart({ data }: { data: { label: string; cashIn: number;
               <path d={balance.map((b, i) => `${i ? 'L' : 'M'}${cx(i)},${y(b)}`).join(' ')} fill="none" stroke={COLORS.balance} strokeWidth="1.75" pointerEvents="none" />
             </svg>
             {tip && hover != null && (
-              <div className="pointer-events-none absolute top-1 z-10 rounded-lg bg-navy-900 text-white text-xs px-3 py-2 shadow-xl dark:bg-navy-700 dark:ring-1 dark:ring-white/15 whitespace-nowrap" style={{ left: Math.min(Math.max(cx(hover) - 80, 0), Math.max(0, cw - 180)) }}>
+              <div className="pointer-events-none absolute top-1 z-10 rounded-lg bg-navy-900 text-white text-xs px-3 py-2 shadow-xl dark:bg-navy-700 dark:ring-1 dark:ring-white/15 whitespace-nowrap" style={tipAt(cx(hover), cw, 80)}>
                 <div className="font-semibold mb-1">{tip.label}</div>
                 <div className="flex justify-between gap-4"><span className="text-navy-200">{t('financeCharts.in')}</span><span className="font-mono text-green-300">{formatRp(tip.cashIn)}</span></div>
                 <div className="flex justify-between gap-4"><span className="text-navy-200">{t('financeCharts.out')}</span><span className="font-mono text-red-300">{formatRp(tip.cashOut)}</span></div>
@@ -412,7 +419,7 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
       {tip && shown != null && !isMobile && (
         <div
           className="pointer-events-none absolute z-20 rounded-lg bg-navy-950 text-white text-xs px-3 py-2 shadow-xl whitespace-nowrap ring-1 ring-white/10"
-          style={{ top: 0, left: Math.min(Math.max(cx(shown) - 95, 0), Math.max(0, width - 190)) }}
+          style={{ top: 0, ...tipAt(cx(shown), width, 95) }}
         >
           <div className="font-semibold mb-1.5">{tip.name}</div>
           <div className="grid grid-cols-[auto_auto] gap-x-5 gap-y-0.5">

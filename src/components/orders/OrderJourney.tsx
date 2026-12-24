@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format, differenceInCalendarDays } from 'date-fns'
 import { Check, CheckCircle2, Factory, FileText, Plus, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { deliveryHooks, productionHooks, operationHooks, useOrderRemainingItems } from '@/hooks'
+import { buktiKasHooks, deliveryHooks, productionHooks, operationHooks, useOrderRemainingItems } from '@/hooks'
+import { paidByLines, stillOwed } from '@/utils/paidInParts'
+import { formatRp } from '@/utils/money'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { sheetParams } from '@/components/finance/ledgerParams'
 import { createForOrder } from '@/hooks/useCreateOnArrival'
@@ -46,10 +48,13 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const dateLocale = useDateLocale()
   const { data: allDeliveries = [] } = deliveryHooks.useList()
   const production = productionHooks.useList()
   const operations = operationHooks.useList()
+  const { data: cashLines = [] } = buktiKasHooks.useList()
+  const byLines = useMemo(() => paidByLines(cashLines), [cashLines])
 
   const deliveries = useMemo(
     () => allDeliveries.filter(d => d.order_id === orderId).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')),
@@ -59,14 +64,18 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
   const remaining = useOrderRemainingItems(orderId)
   const ordered = remaining.reduce((n, r) => n + r.amount, 0)
   const shipped = remaining.reduce((n, r) => n + Math.min(r.amount, r.delivered), 0)
+  const delivered = deliveries.length > 0
   const kasBonLines = useMemo(
     () => production.data.filter(r => r.order_id === orderId).length + operations.data.filter(r => r.order_id === orderId).length,
     [production.data, operations.data, orderId],
   )
 
   const day = (d: string | null | undefined) => (d ? format(new Date(d), 'dd MMM', { locale: dateLocale }) : '')
+  // An invoice's Back comes here again (see InvoicePrintPage). Its 44px tap
+  // area reaches into the space round it (-my-3), so a step with a link isn't
+  // taller than one without (a phone's list of steps had uneven gaps).
   const link = (text: string, to: string) => (
-    <button type="button" className="py-1 font-medium text-navy-600 hover:underline dark:text-navy-200" onClick={() => navigate(to)}>{text}</button>
+    <button type="button" className="tap -my-3 font-medium text-navy-600 hover:underline dark:text-navy-200" onClick={() => navigate(to, { state: { backTo: location.pathname } })}>{text}</button>
   )
   const invoiceLink = (inv: Invoice) => link(inv.id, `/invoice/${encodeURIComponent(inv.id)}`)
 
@@ -74,7 +83,21 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
   const act = (label: string, icon: LucideIcon, run?: () => void): Action[] => (run ? [{ label, icon, run }] : [])
   const newDelivery = act(t('delivery.formTitleNew'), Truck, () => navigate('/delivery', { state: createForOrder(orderId) }))
   const newKasBon = act(t('ledger.newKasBon'), Factory, () => navigate('/production', { state: createForOrder(orderId) }))
-  const markPaid = (inv: Invoice) => act(t('invoiceList.markPaid'), CheckCircle2, onMarkPaid && (() => onMarkPaid(inv)))
+  // Being paid in instalments through Bukti Kas: what's left instead of
+  // "not paid", and no Mark paid (the rest is recorded as a Bukti Kas line;
+  // the server refuses marking it by hand).
+  const owedInParts = (inv: Invoice) => (byLines.get(inv.id) ?? 0) > 0
+    ? stillOwed(inv, [dpInvoice, pelunasanInvoice].filter((i): i is Invoice => !!i), byLines) : null
+  const markPaid = (inv: Invoice) => owedInParts(inv) != null ? [] : act(t('invoiceList.markPaid'), CheckCircle2, onMarkPaid && (() => onMarkPaid(inv)))
+  const unpaidWords = (inv: Invoice) => {
+    const left = owedInParts(inv)
+    if (left != null) return <span className="font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(left) })}</span>
+    return inv.due_date ? t('orderJourney.due', { date: day(inv.due_date) }) : t('orderJourney.unpaid')
+  }
+  // Waiting on a DP doesn't hold up the work: production often starts as
+  // soon as the order is in, so its next button sits beside Mark paid.
+  const meanwhile = (key: string): Action[] =>
+    key !== 'dp' ? [] : !kasBonLines ? newKasBon : !deliveries.length ? newDelivery : []
 
   // The rules (src/utils/orderJourney.ts, shared with the dashboard's to-do
   // list) say which steps there are and where the order stands; here each
@@ -90,7 +113,8 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
     },
     // Billing in one go once it's delivered (COD), or a DP after all.
     payment: {
-      label: t('orderJourney.steps.payment'), make: t('orderJourney.next.makeInvoice'), wait: t('orderJourney.next.waitPayment'), chase: t('orderJourney.next.chasePayment'),
+      // Delivered without an invoice: billing in one go (COD) is what's left.
+      label: t('orderJourney.steps.payment'), make: t(delivered ? 'orderJourney.next.makeCodInvoice' : 'orderJourney.next.makeInvoice'), wait: t('orderJourney.next.waitPayment'), chase: t('orderJourney.next.chasePayment'),
       makeActions: [...act(t('orders.detail.generateCodInvoice'), FileText, onOpenInvoice && (() => onOpenInvoice('cod'))),
         ...act(t('orders.detail.generateDpInvoice'), FileText, onOpenInvoice && (() => onOpenInvoice('dp')))],
     },
@@ -110,8 +134,11 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
           key, state, label: t('orderJourney.steps.production'),
           detail: kasBonLines
             ? link(t('orderJourney.kasBon', { count: kasBonLines }), `/production?${new URLSearchParams(sheetParams({ order: orderId, period: 'all' })).toString()}`)
-            : t('orderJourney.noKasBon'),
-          next: kasBonLines ? t('orderJourney.next.ship') : t('orderJourney.next.recordProduction'),
+            // Shipped, so made, but with nothing linked: not "not yet" beside a tick.
+            : delivered ? t('orderJourney.noKasBonShipped') : t('orderJourney.noKasBon'),
+          // Both buttons below are a way on, so the heading names both
+          // (it said "record production" while delivery was the real next step).
+          next: kasBonLines ? t('orderJourney.next.ship') : t('orderJourney.next.recordOrShip'),
           // Nothing recorded yet: the Kas Bon first, though shipping straight
           // away is fine too (not every order has its costs linked).
           actions: kasBonLines ? newDelivery : [...newKasBon, ...newDelivery],
@@ -134,9 +161,12 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
         if (p.phase === 'paid') return { key, state, label: w.label, detail: <>{invoiceLink(inv)}{inv.paid_date && <> · {t('orderJourney.paid', { date: day(inv.paid_date) })}</>}</>, next: '' }
         if (p.phase === 'chase') {
           const days = differenceInCalendarDays(new Date(), new Date(inv.due_date!))
-          return { key, state, label: w.label, detail: <>{invoiceLink(inv)} · <span className="font-medium text-red-600 dark:text-red-400">{t('orderJourney.overdue', { count: days })}</span></>, next: w.chase, actions: markPaid(inv) }
+          return { key, state, label: w.label, detail: <>{invoiceLink(inv)} · <span className="font-medium text-red-600 dark:text-red-400">{t('orderJourney.overdue', { count: days })}</span></>, next: w.chase, actions: [...markPaid(inv), ...meanwhile(key)] }
         }
-        return { key, state, label: w.label, detail: <>{invoiceLink(inv)} · {inv.due_date ? t('orderJourney.due', { date: day(inv.due_date) }) : t('orderJourney.unpaid')}</>, next: w.wait, actions: markPaid(inv) }
+        // Waiting on a DP with nothing made yet: the heading says the work
+        // can start anyway ("wait for the DP" read as production waiting).
+        const waitWords = key === 'dp' && !kasBonLines && !deliveries.length ? t('orderJourney.next.waitDpMeanwhile') : w.wait
+        return { key, state, label: w.label, detail: <>{invoiceLink(inv)} · {unpaidWords(inv)}</>, next: waitWords, actions: [...markPaid(inv), ...meanwhile(key)] }
       }
     }
   })

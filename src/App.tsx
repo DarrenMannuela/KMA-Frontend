@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Topbar } from '@/components/layout/Topbar'
 import { AuthProvider } from '@/contexts/AuthContext'
@@ -8,7 +9,6 @@ import { ThemeProvider } from '@/contexts/ThemeContext'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { AdminRoute } from '@/components/auth/AdminRoute'
 import { MustChangePasswordRoute } from '@/components/auth/MustChangePasswordRoute'
-import { RedirectDirectAccess } from '@/components/auth/RedirectDirectAccess'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import i18n from '@/i18n/config'
 import { FinanceSection } from '@/components/finance/FinanceSection'
@@ -137,6 +137,7 @@ const NARROW_SIDEBAR = '(max-width: 1359px)'
 // Print pages and login render outside the sidebar/topbar shell.
 function AppShell() {
   const location = useLocation()
+  const { t } = useTranslation()
   // Only meaningful while the sidebar isn't docked — see Sidebar's own
   // dock:translate-x-0, which keeps it permanently visible once docked
   // (tailwind config's `dock` screen) regardless of this.
@@ -179,12 +180,18 @@ function AppShell() {
   usePrefetchPages()
   return (
     <div className="flex min-h-screen">
+      {/* First Tab stop: straight to the page, past the menu and top bar
+          (13 Tabs before). Shown only while it has focus. */}
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-navy-900 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-navy-300"
+        onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>
+        {t('common.skipToContent')}
+      </a>
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
       {/* min-w-0 lets this flex item shrink below its content's width, so wide
          tables scroll inside their own containers instead of the whole page. */}
       <div className={`flex-1 flex flex-col min-h-screen min-w-0 transition-[margin] duration-200 ${sidebarCollapsed ? 'dock:ml-[72px]' : 'dock:ml-[240px]'}`}>
         <Topbar onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-navy-950">
+        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto bg-slate-50 outline-none dark:bg-navy-950">
           {/* Only routed content is behind the boundary; it resets on navigation. */}
           <ErrorBoundary resetKeys={[location.pathname]}>
           <Suspense fallback={<ContentSpinner />}>
@@ -227,6 +234,7 @@ function AppShell() {
 }
 
 export default function App() {
+  const isMobile = useIsMobile()
   return (
     <ThemeProvider>
     <AuthProvider>
@@ -242,13 +250,14 @@ export default function App() {
           <Route path="/change-password" element={<ProtectedRoute><ChangePasswordPage /></ProtectedRoute>} />
           <Route path="/two-factor" element={<ProtectedRoute><TwoFactorPage /></ProtectedRoute>} />
 
-          {/* Print routes: logged in, no app chrome. A direct hit (typed URL, refresh)
-             goes to the dashboard instead; see RedirectDirectAccess. */}
-          <Route path="/invoice/:id" element={<ProtectedRoute><RedirectDirectAccess><InvoicePrintRoute /></RedirectDirectAccess></ProtectedRoute>} />
-          <Route path="/invoice/:id/kwitansi" element={<ProtectedRoute><RedirectDirectAccess><KwitansiPrintPage /></RedirectDirectAccess></ProtectedRoute>} />
-          <Route path="/delivery/:id/print" element={<ProtectedRoute><RedirectDirectAccess><DeliveryPrintPage /></RedirectDirectAccess></ProtectedRoute>} />
-          <Route path="/finance/report" element={<ProtectedRoute><RedirectDirectAccess><FinanceReportPrintPage /></RedirectDirectAccess></ProtectedRoute>} />
-          <Route path="/finance/kasbon/print" element={<ProtectedRoute><RedirectDirectAccess><KasBonPrintPage /></RedirectDirectAccess></ProtectedRoute>} />
+          {/* Print routes: logged in, no app chrome. A link to one, or a refresh,
+             opens it (it used to go to the dashboard); its Back then goes to
+             the list it belongs to (see useBack). */}
+          <Route path="/invoice/:id" element={<ProtectedRoute><InvoicePrintRoute /></ProtectedRoute>} />
+          <Route path="/invoice/:id/kwitansi" element={<ProtectedRoute><KwitansiPrintPage /></ProtectedRoute>} />
+          <Route path="/delivery/:id/print" element={<ProtectedRoute><DeliveryPrintPage /></ProtectedRoute>} />
+          <Route path="/finance/report" element={<ProtectedRoute><FinanceReportPrintPage /></ProtectedRoute>} />
+          <Route path="/finance/kasbon/print" element={<ProtectedRoute><KasBonPrintPage /></ProtectedRoute>} />
 
           {/* Everything else is behind one ProtectedRoute; a temporary password must be
              changed first. */}
@@ -277,9 +286,11 @@ export default function App() {
         {/* Others' saves on screen within a second (utils/liveUpdates). */}
         <LiveUpdates />
 
+        {/* On a phone at the top: at the bottom they covered a sheet's
+            Simpan / Batal. */}
         <Toaster
           containerClassName="kma-toaster"
-          position="bottom-right"
+          position={isMobile ? 'top-center' : 'bottom-right'}
           toastOptions={{
             style: {
               fontFamily: "'Sora', sans-serif",

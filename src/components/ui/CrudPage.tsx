@@ -109,6 +109,11 @@ interface CrudPageProps<T extends { id: string | number }> {
   onAddClick?: () => void
   /** Inside another page (a client's contacts tab): no page padding of its own. */
   embedded?: boolean
+  /** Said under the search while there is one: e.g. Invoices' matches that
+   *  its Paid/Unpaid filter hides, with the tap that shows them. When the
+   *  search finds nothing here it is the empty state's message instead of
+   *  "try another search", which would send staff the wrong way. */
+  searchHint?: (query: string) => { text: string; action: string; onAction: () => void } | null
   filterBar?: React.ReactNode
   /** Commits an inline edit from a column's `edit` config (see Column.edit)
    *  — e.g. `(row, key, value) => update.mutate({ id: row.id, body: { [key]: value } })`.
@@ -119,13 +124,19 @@ interface CrudPageProps<T extends { id: string | number }> {
 export function CrudPage<T extends { id: string | number }>({
   title, icon: Icon, data = [], isLoading, isError = false, onRetry, embedded = false,
   columns, formTitle, renderForm, onDelete,
-  deleteMessage, searchKeys = [], rowActions, rowHref, undoDeletes = false, onEditClick, onAddClick, filterBar, onCellEdit,
+  deleteMessage, searchKeys = [], rowActions, rowHref, undoDeletes = false, onEditClick, onAddClick, filterBar, onCellEdit, searchHint,
 }: CrudPageProps<T>) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<T | null>(null)
   const [confirmRow, setConfirmRow] = useState<T | null>(null)
   // Phones: the row whose ⋯ sheet (details and actions) is open.
   const [sheetRow, setSheetRow] = useState<T | null>(null)
+  // A row that leaves the list (marked paid under "Unpaid", say) closes its
+  // sheet: the sheet kept showing the row as it was, "Belum Lunas" after
+  // "Ditandai lunas".
+  useEffect(() => {
+    if (sheetRow && !data.some(r => r.id === sheetRow.id)) setSheetRow(null)
+  }, [data, sheetRow])
   // The search survives opening a row and coming back (sessionStorage, keyed
   // by the page title).
   const searchStorageKey = `crud-search:${title}`
@@ -159,6 +170,7 @@ export function CrudPage<T extends { id: string | number }>({
   }
   // The box shows each keystroke at once; the list filters a beat behind.
   const query = useDeferredValue(search)
+  const hint = query ? searchHint?.(query) ?? null : null
 
   const filtered = query
     ? data.filter(row =>
@@ -291,6 +303,15 @@ export function CrudPage<T extends { id: string | number }>({
         </div>
       </div>
 
+      {hint && filtered.length > 0 && (
+        <p role="status" className="-mt-2 mb-3 text-xs text-slate-500 dark:text-slate-400">
+          {hint.text}{' '}
+          <button type="button" className="tap font-medium text-navy-600 hover:underline dark:text-navy-200" onClick={hint.onAction}>
+            {hint.action}
+          </button>
+        </p>
+      )}
+
       {/* Table */}
       <div className="card fade-up delay-2 overflow-hidden">
         {isLoading ? (
@@ -298,7 +319,10 @@ export function CrudPage<T extends { id: string | number }>({
         ) : isError ? (
           <ErrorState what={title.toLowerCase()} onRetry={onRetry} />
         ) : filtered.length === 0 ? (
-          search
+          search && hint
+            ? <EmptyState icon={Icon} title={t('common.nothingMatches', { search })} subtitle={hint.text}
+                action={<button className="btn-secondary btn-sm" onClick={hint.onAction}>{hint.action}</button>} />
+            : search
             ? <EmptyState icon={Icon} title={t('common.nothingMatches', { search })} subtitle={t('common.tryAnotherSearch')}
                 action={<button className="btn-secondary btn-sm" onClick={() => setSearch('')}>{t('common.clearSearch')}</button>} />
             : <EmptyState icon={Icon} title={t('common.noItemsYet', { items: title.toLowerCase() })} action={addButton} />
@@ -506,7 +530,9 @@ export function CrudPage<T extends { id: string | number }>({
 
       {/* Phones: a row's details and actions. */}
       {sheetRow && (() => {
-        const row = sheetRow
+        // The row as it is now: after an action in the sheet (Tandai lunas)
+        // the list refreshes, and the sheet shows the new status.
+        const row = data.find(r => r.id === sheetRow.id) ?? sheetRow
         const titleCol = columns.find(c => c.card === 'title') ?? columns.find(c => c.key === titleKey)
         const details = columns.filter(c => c !== titleCol && c.card !== 'hide' && c.header)
         const value = (c: Column<T>) => c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key as string] ?? '—')

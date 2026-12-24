@@ -7,6 +7,22 @@ const stack: object[] = []
 /** Whether any dialog is open (app-wide shortcuts stay quiet while one is). */
 export const anyDialogOpen = () => stack.length > 0
 
+// Where focus was before it last moved. A field with autoFocus inside a
+// dialog takes focus before the dialog's effect runs, so "where focus was
+// on open" was that field, and closing dropped focus to the page body (the
+// next Tab went back to the top of the page) instead of the button that
+// opened it.
+let focused: HTMLElement | null = null
+let focusedBefore: HTMLElement | null = null
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', e => {
+    if (e.target instanceof HTMLElement && e.target !== focused) {
+      focusedBefore = focused
+      focused = e.target
+    }
+  }, true)
+}
+
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
 /** Dialog keyboard behaviour: focus moves in on open (to `initialFocus`, or
@@ -25,8 +41,9 @@ export function useDialog(
   useEffect(() => {
     const token = {}
     stack.push(token)
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const opened = panelRef.current
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previous = active && opened?.contains(active) ? focusedBefore : active
     // A field with autoFocus has already taken focus by now; leave it there.
     if (opened && !opened.contains(document.activeElement)) {
       (initialFocus?.current ?? opened).focus({ preventScroll: true })

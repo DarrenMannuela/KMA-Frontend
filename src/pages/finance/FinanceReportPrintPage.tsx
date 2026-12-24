@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { format } from 'date-fns'
+import { useSearchParams } from 'react-router-dom'
+import { useBack } from '@/hooks/useBack'
+import { format, parseISO } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, supplierHooks, productionHooks, operationHooks, buktiKasHooks } from '@/hooks'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
@@ -15,6 +16,9 @@ import { usePrintLightBody } from '@/hooks/usePrintLightBody'
 import { useScaleToFit } from '@/hooks/useScaleToFit'
 import { usePreviewZoom } from '@/hooks/usePreviewZoom'
 import { PrintToolbar, ZoomButton } from '@/components/print/PrintToolbar'
+import { useDateLocale } from '@/i18n/dateLocale'
+import i18n from '@/i18n/config'
+import { changeLabel } from '@/utils/changeLabel'
 
 // A printable monthly or yearly summary — same underlying numbers as the
 // Finance Overview page (same financeStats functions, so the two can never
@@ -44,14 +48,23 @@ const profitColor = (v: number) => (v > 0 ? '#15803d' : v < 0 ? '#b91c1c' : unde
 function delta(now: number, before: number, vsLabel: string): string | null {
   if (!before) return null
   const d = Math.round(((now - before) / Math.abs(before)) * 100)
-  return `${d > 0 ? '▲' : d < 0 ? '▼' : ''} ${Math.abs(d)}% vs ${vsLabel}`
+  // A jump from a near-empty period reads "8×" or ">100×", as on the
+  // Finance page, not "▲ 421430727%" (see changeLabel).
+  return i18n.t('reports.delta', { arrow: d > 0 ? '▲' : d < 0 ? '▼' : '', change: changeLabel(Math.abs(d), d > 0), period: vsLabel })
+}
+// The report follows the app's language (it was always English); the
+// aging labels are the Finance page's own.
+const AGING_KEYS: Record<string, string> = {
+  current: 'financeOverview.aging.current', '1-30': 'financeOverview.aging.days1to30', '31-60': 'financeOverview.aging.days31to60',
+  '61-90': 'financeOverview.aging.days61to90', '90+': 'financeOverview.aging.over90',
 }
 
 export function FinanceReportPrintPage() {
   usePrintLightBody()
   // tr, not t: t is this page's totals below.
   const { t: tr } = useTranslation()
-  const navigate = useNavigate()
+  const dateLocale = useDateLocale()
+  const back = useBack('/finance')
   // The A4 page fits the screen (it overflowed both edges of a phone);
   // ZoomButton shows it at its real size instead.
   const zoom = usePreviewZoom()
@@ -86,11 +99,11 @@ export function FinanceReportPrintPage() {
   // Receivables are a snapshot of what's owed right now, not scoped to the
   // report's period — same as the Finance Overview, and the only sensible
   // reading for "Owed to you" on a document meant to be handed to someone.
-  const open = useMemo(() => receivables(invoices, orders, clients), [invoices, orders, clients])
+  const open = useMemo(() => receivables(invoices, orders, clients, undefined, buktiKas), [invoices, orders, clients, buktiKas])
   const owed = open.reduce((n, r) => n + r.amount, 0)
 
   const inPeriodOrders = useMemo(() => orders.filter(o => inPeriod(o.date, period)), [orders, period])
-  const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients), [orders, items, invoices, costs, clients])
+  const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients, buktiKas), [orders, items, invoices, costs, clients, buktiKas])
   const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(Boolean).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
   const byClient = useMemo(() => clientStats(periodStats, open, orders), [periodStats, open, orders])
 
@@ -101,35 +114,35 @@ export function FinanceReportPrintPage() {
       if (c.kind !== 'production') continue
       const s = suppliers.find(x => x.id === c.supplier_id)
       const key = String(c.supplier_id)
-      const cur = sum.get(key) ?? { label: s?.supplier_name ?? 'No supplier', value: 0, color: s ? CATEGORY_COLORS[s.supplier_category] : undefined }
+      const cur = sum.get(key) ?? { label: s?.supplier_name ?? tr('reports.noSupplier'), value: 0, color: s ? CATEGORY_COLORS[s.supplier_category] : undefined }
       cur.value += c.total
       sum.set(key, cur)
     }
     return [...sum.values()].sort((a, b) => b.value - a.value).slice(0, 10)
-  }, [periodCosts, suppliers])
+  }, [periodCosts, suppliers, tr])
   const whereOps = useMemo(() => {
     const sum = new Map<string, number>()
     for (const c of periodCosts) {
       if (c.kind !== 'operation') continue
-      const key = c.category || 'Uncategorized'
+      const key = c.category || tr('reports.uncategorized')
       sum.set(key, (sum.get(key) ?? 0) + c.total)
     }
     return [...sum.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 10)
-  }, [periodCosts])
+  }, [periodCosts, tr])
 
   if (queries.some(q => q.isLoading)) return <LoadingState label={tr('printPages.loadingReport')} />
   if (queries.some(q => q.isError)) {
     return <div className="p-4 md:p-6"><div className="card"><ErrorState what={tr('printPages.reportData')} onRetry={() => queries.forEach(q => q.refetch())} /></div></div>
   }
 
-  const title = isYear ? 'Yearly Report' : 'Monthly Report'
+  const title = tr(isYear ? 'reports.yearly' : 'reports.monthly')
   const margin = t.invoiced ? Math.round((t.profit / t.invoiced) * 100) : null
 
   return (
     <div className="print-shell">
       {/* Toolbar — hidden when printing */}
       {/* The bar's title is in the app's language; the sheet's own heading prints as before. */}
-      <PrintToolbar title={tr(isYear ? 'printPages.reportYear' : 'printPages.reportMonth', { period: periodLabel(period) })} onBack={() => navigate(-1)} onPrint={() => window.print()} />
+      <PrintToolbar title={tr(isYear ? 'printPages.reportYear' : 'printPages.reportMonth', { period: periodLabel(period) })} onBack={back} onPrint={() => window.print()} />
 
       <div className="p-3 dock:p-8 print:p-0 overflow-x-auto print:overflow-visible" ref={scaleContainerRef}>
         {/* Centred by its margins, not flexbox: a centred page wider than the
@@ -146,7 +159,7 @@ export function FinanceReportPrintPage() {
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{title.toUpperCase()}</div>
               <div style={{ fontSize: '12px', color: '#333' }}>{periodLabel(period)}</div>
-              <div style={{ fontSize: '9px', color: '#666', marginTop: '2px' }}>Generated {format(new Date(), 'd MMMM yyyy, HH:mm')}</div>
+              <div style={{ fontSize: '9px', color: '#666', marginTop: '2px' }}>{tr('reports.generated', { date: format(new Date(), 'd MMMM yyyy, HH:mm', { locale: dateLocale }) })}</div>
             </div>
           </div>
           <div style={{ borderTop: '2px solid #000', marginBottom: '16px' }} />
@@ -154,17 +167,17 @@ export function FinanceReportPrintPage() {
           {/* KPI summary */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '20px', breakInside: 'avoid' }}>
             {[
-              { label: 'Invoiced', value: t.invoiced, subs: [prevT ? delta(t.invoiced, prevT.invoiced, prevLabel) : null] },
-              { label: 'Spent', value: t.cost, subs: [`${money(t.production)} bahan · ${money(t.operation)} ops`, prevT ? delta(t.cost, prevT.cost, prevLabel) : null] },
-              { label: 'Profit', value: t.profit, subs: [margin != null ? `${margin}% margin` : null, prevT ? delta(t.profit, prevT.profit, prevLabel) : null] },
-              { label: 'Cash in', value: t.cashIn, subs: [prevT ? delta(t.cashIn, prevT.cashIn, prevLabel) : null] },
-              { label: 'Owed to you', value: owed, subs: [`${open.length} unpaid invoice${open.length === 1 ? '' : 's'}`] },
-              { label: 'Orders in period', value: inPeriodOrders.length, subs: [] },
-            ].map(({ label, value, subs }) => (
-              <div key={label} style={{ border: '1px solid #ddd', borderRadius: '6px', padding: '8px 10px' }}>
+              { key: 'invoiced', label: tr('reports.invoiced'), value: t.invoiced, subs: [prevT ? delta(t.invoiced, prevT.invoiced, prevLabel) : null] },
+              { key: 'spent', label: tr('reports.spent'), value: t.cost, subs: [tr('financeOverview.spentSub', { production: money(t.production), operation: money(t.operation) }), prevT ? delta(t.cost, prevT.cost, prevLabel) : null] },
+              { key: 'profit', label: tr('reports.profit'), value: t.profit, subs: [margin != null ? tr('financeOverview.marginSub', { percent: margin }) : null, prevT ? delta(t.profit, prevT.profit, prevLabel) : null] },
+              { key: 'cashIn', label: tr('reports.cashIn'), value: t.cashIn, subs: [prevT ? delta(t.cashIn, prevT.cashIn, prevLabel) : null] },
+              { key: 'owed', label: tr('reports.owed'), value: owed, subs: [tr('reports.unpaidInvoices', { count: open.length })] },
+              { key: 'orders', label: tr('reports.ordersInPeriod'), value: inPeriodOrders.length, subs: [] },
+            ].map(({ key, label, value, subs }) => (
+              <div key={key} style={{ border: '1px solid #ddd', borderRadius: '6px', padding: '8px 10px' }}>
                 <div style={{ fontSize: '9px', color: '#666', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
-                <div style={{ fontWeight: 'bold', fontSize: '14px', fontFamily: 'monospace', color: label === 'Profit' ? profitColor(value) : undefined }}>
-                  {label === 'Orders in period' ? value : money(value)}
+                <div style={{ fontWeight: 'bold', fontSize: '14px', fontFamily: 'monospace', whiteSpace: 'nowrap', color: key === 'profit' ? profitColor(value) : undefined }}>
+                  {key === 'orders' ? value : money(value)}
                 </div>
                 {subs.filter((s): s is string => s != null).map((s, i) => (
                   <div key={i} style={{ fontSize: '9px', color: '#666' }}>{s}</div>
@@ -174,15 +187,15 @@ export function FinanceReportPrintPage() {
           </div>
 
           {/* Month by month (full year, selected month marked when reporting on one) */}
-          <Section title={`${period.year} · Month by month`}>
+          <Section title={tr('reports.monthByMonth', { year: period.year })}>
             <table style={tableStyle}>
               <thead>
                 <tr style={theadRowStyle}>
-                  <th style={thStyle}>Month</th>
-                  <th style={thStyleRight}>Invoiced</th>
-                  <th style={thStyleRight}>Spent</th>
-                  <th style={thStyleRight}>Profit</th>
-                  <th style={thStyleRight}>Cash In</th>
+                  <th style={thStyle}>{tr('reports.month')}</th>
+                  <th style={thStyleRight}>{tr('reports.invoiced')}</th>
+                  <th style={thStyleRight}>{tr('reports.spent')}</th>
+                  <th style={thStyleRight}>{tr('reports.profit')}</th>
+                  <th style={thStyleRight}>{tr('reports.cashInCol')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,7 +211,7 @@ export function FinanceReportPrintPage() {
               </tbody>
               <tfoot>
                 <tr style={{ borderTop: '1.5px solid #000', fontWeight: 'bold' }}>
-                  <td style={tdStyle}>Total {period.year}</td>
+                  <td style={tdStyle}>{tr('reports.totalOf', { what: period.year })}</td>
                   <td style={tdStyleRight}>{money(months.reduce((n, m) => n + m.invoiced, 0))}</td>
                   <td style={tdStyleRight}>{money(months.reduce((n, m) => n + m.cost, 0))}</td>
                   <td style={{ ...tdStyleRight, color: profitColor(months.reduce((n, m) => n + m.profit, 0)) }}>{money(months.reduce((n, m) => n + m.profit, 0))}</td>
@@ -209,13 +222,13 @@ export function FinanceReportPrintPage() {
           </Section>
 
           {/* Where the money went */}
-          <Section title={`Where the money went · ${periodLabel(period)}`}>
+          <Section title={tr('reports.whereMoney', { period: periodLabel(period) })}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div>
-                <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#555', marginBottom: '4px' }}>By supplier · bahan</div>
-                {where.length === 0 ? <Empty text="No bahan costs in this period." /> : (
+                <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#555', marginBottom: '4px' }}>{tr('reports.bySupplier')}</div>
+                {where.length === 0 ? <Empty text={tr('reports.noBahan')} /> : (
                   <table style={tableStyle}>
-                    <thead><tr style={theadRowStyle}><th style={thStyle}>Supplier</th><th style={thStyleRight}>Spent</th></tr></thead>
+                    <thead><tr style={theadRowStyle}><th style={thStyle}>{tr('reports.supplier')}</th><th style={thStyleRight}>{tr('reports.spent')}</th></tr></thead>
                     <tbody>
                       {where.map(w => (
                         <tr key={w.label}>
@@ -231,10 +244,10 @@ export function FinanceReportPrintPage() {
                 )}
               </div>
               <div>
-                <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#555', marginBottom: '4px' }}>By category · operations</div>
-                {whereOps.length === 0 ? <Empty text="No operations costs in this period." /> : (
+                <div style={{ fontSize: '10px', fontWeight: 'bold', color: '#555', marginBottom: '4px' }}>{tr('reports.byCategory')}</div>
+                {whereOps.length === 0 ? <Empty text={tr('reports.noOps')} /> : (
                   <table style={tableStyle}>
-                    <thead><tr style={theadRowStyle}><th style={thStyle}>Category</th><th style={thStyleRight}>Spent</th></tr></thead>
+                    <thead><tr style={theadRowStyle}><th style={thStyle}>{tr('reports.category')}</th><th style={thStyleRight}>{tr('reports.spent')}</th></tr></thead>
                     <tbody>
                       {whereOps.map(w => (
                         <tr key={w.label}>
@@ -250,13 +263,13 @@ export function FinanceReportPrintPage() {
           </Section>
 
           {/* Clients */}
-          <Section title={`Clients · ${periodLabel(period)}`}>
-            {byClient.length === 0 ? <Empty text="No orders in this period." /> : (
+          <Section title={tr('reports.clientsSection', { period: periodLabel(period) })}>
+            {byClient.length === 0 ? <Empty text={tr('reports.noOrders')} /> : (
               <table style={tableStyle}>
                 <thead>
                   <tr style={theadRowStyle}>
-                    <th style={thStyle}>Client</th><th style={thStyleRight}>Orders</th><th style={thStyleRight}>Value</th>
-                    <th style={thStyleRight}>Costs</th><th style={thStyleRight}>Profit</th><th style={thStyleRight}>Owed now</th>
+                    <th style={thStyle}>{tr('reports.client')}</th><th style={thStyleRight}>{tr('reports.orders')}</th><th style={thStyleRight}>{tr('reports.value')}</th>
+                    <th style={thStyleRight}>{tr('reports.costs')}</th><th style={thStyleRight}>{tr('reports.profit')}</th><th style={thStyleRight}>{tr('reports.owedNow')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -276,19 +289,19 @@ export function FinanceReportPrintPage() {
           </Section>
 
           {/* Orders */}
-          <Section title={`Orders · profit after linked costs · ${periodLabel(period)}`}>
-            {periodStats.length === 0 ? <Empty text="No orders in this period." /> : (
+          <Section title={tr('reports.ordersSection', { period: periodLabel(period) })}>
+            {periodStats.length === 0 ? <Empty text={tr('reports.noOrders')} /> : (
               <table style={tableStyle}>
                 <thead>
                   <tr style={theadRowStyle}>
-                    <th style={thStyle}>Order</th><th style={thStyle}>Client</th>
-                    <th style={thStyleRight}>Value</th><th style={thStyleRight}>Costs</th><th style={thStyleRight}>Profit</th>
+                    <th style={thStyle}>{tr('reports.order')}</th><th style={thStyle}>{tr('reports.client')}</th>
+                    <th style={thStyleRight}>{tr('reports.value')}</th><th style={thStyleRight}>{tr('reports.costs')}</th><th style={thStyleRight}>{tr('reports.profit')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {periodStats.map(s => (
                     <tr key={s.order.id}>
-                      <td style={{ ...tdStyle, fontFamily: 'monospace' }}>{s.order.id}</td>
+                      <td style={{ ...tdStyle, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{s.order.id}</td>
                       <td style={tdStyle}>{s.client}</td>
                       <td style={tdStyleRight}>{money(s.value)}</td>
                       <td style={tdStyleRight}>{money(s.costs)}</td>
@@ -301,30 +314,30 @@ export function FinanceReportPrintPage() {
           </Section>
 
           {/* Receivables */}
-          <Section title={`Owed to you · as of ${format(new Date(), 'd MMM yyyy')}`}>
-            {open.length === 0 ? <Empty text="Nothing outstanding." /> : (
+          <Section title={tr('reports.owedSection', { date: format(new Date(), 'd MMM yyyy', { locale: dateLocale }) })}>
+            {open.length === 0 ? <Empty text={tr('reports.nothingOutstanding')} /> : (
               <table style={tableStyle}>
                 <thead>
                   <tr style={theadRowStyle}>
-                    <th style={thStyle}>Client</th><th style={thStyle}>Invoice</th><th style={thStyle}>Order</th>
-                    <th style={thStyle}>Due</th><th style={thStyleRight}>Late</th><th style={thStyleRight}>Amount</th>
+                    <th style={thStyle}>{tr('reports.client')}</th><th style={thStyle}>{tr('reports.invoice')}</th><th style={thStyle}>{tr('reports.order')}</th>
+                    <th style={thStyle}>{tr('reports.due')}</th><th style={thStyleRight}>{tr('reports.late')}</th><th style={thStyleRight}>{tr('reports.amount')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {open.map(r => (
                     <tr key={r.invoice.id}>
                       <td style={tdStyle}>{r.client}</td>
-                      <td style={{ ...tdStyle, fontFamily: 'monospace' }}>{r.invoice.id}</td>
-                      <td style={{ ...tdStyle, fontFamily: 'monospace' }}>{r.invoice.order_id}</td>
-                      <td style={tdStyle}>{dueOn(r.invoice) || '—'}</td>
-                      <td style={tdStyleRight}>{r.daysLate > 0 ? `${r.daysLate}d` : 'not due'}</td>
+                      <td style={{ ...tdStyle, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{r.invoice.id}</td>
+                      <td style={{ ...tdStyle, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{r.invoice.order_id}</td>
+                      <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{dueOn(r.invoice) ? format(parseISO(dueOn(r.invoice)), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</td>
+                      <td style={{ ...tdStyleRight, whiteSpace: 'nowrap' }}>{r.daysLate > 0 ? tr('reports.daysShort', { count: r.daysLate }) : r.invoice.due_date ? tr('financeOverview.notDue') : tr('financeOverview.noDueDate')}</td>
                       <td style={tdStyleRight}>{money(r.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr style={{ borderTop: '1.5px solid #000', fontWeight: 'bold' }}>
-                    <td style={tdStyle} colSpan={5}>Total owed</td>
+                    <td style={tdStyle} colSpan={5}>{tr('reports.totalOwed')}</td>
                     <td style={tdStyleRight}>{money(owed)}</td>
                   </tr>
                 </tfoot>
@@ -334,7 +347,7 @@ export function FinanceReportPrintPage() {
               {AGING.map(b => (
                 <span key={b.key} style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                   <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: b.color, display: 'inline-block' }} />
-                  {b.label}
+                  {tr(AGING_KEYS[b.key])}
                 </span>
               ))}
             </div>
@@ -389,4 +402,5 @@ const theadRowStyle: React.CSSProperties = { borderTop: '1.5px solid #000', bord
 const thStyle: React.CSSProperties = { padding: '4px 6px', textAlign: 'left' }
 const thStyleRight: React.CSSProperties = { padding: '4px 6px', textAlign: 'right' }
 const tdStyle: React.CSSProperties = { padding: '3px 6px', borderBottom: '1px solid #eee' }
-const tdStyleRight: React.CSSProperties = { padding: '3px 6px', textAlign: 'right', borderBottom: '1px solid #eee' }
+// Amounts, dates and numbers stay on one line ("Rp / 606.250" wrapped).
+const tdStyleRight: React.CSSProperties = { padding: '3px 6px', textAlign: 'right', borderBottom: '1px solid #eee', whiteSpace: 'nowrap' }

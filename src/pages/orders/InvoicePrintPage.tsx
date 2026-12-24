@@ -1,6 +1,6 @@
-import { liveDownPayment as resolveLiveDownPayment, balanceDue } from '@/utils/invoiceAmount'
+import { liveDownPayment as resolveLiveDownPayment, balanceDue, isFullInvoice } from '@/utils/invoiceAmount'
 import { useRef, useLayoutEffect, useEffect, useState, useCallback, Fragment } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import toast from 'react-hot-toast'
@@ -340,6 +340,22 @@ function PageBreakGap({
   )
 }
 
+// The CATATAN lines a new print starts with.
+const DP_NOTES = [
+  'Barang akan di proses setelah mock up sudah di ACC dan saat D/P 50% sudah masuk',
+  'Barang akan di kirim sesuai PO',
+  'Saat pengiriman  barang harus membawa PO',
+  'Pembayaran 1 minggu saat pelunasan',
+  'Tanggal Pengiriman : 2 - 3 minggu hari kerja setelah di terima D/P',
+]
+const PO_NOTES = [
+  'Barang akan di proses setelah mock up sudah di ACC dan PO sudah di terima',
+  'Barang akan di kirim sesuai PO',
+  'Saat pengiriman  barang harus membawa PO',
+  'Pembayaran 1 minggu saat pelunasan',
+  'Tanggal Pengiriman : 2 - 3 minggu hari kerja setelah PO di terima',
+]
+
 export function InvoicePrintPage({ invoiceList }: {
   /** The list of other invoices beside the page (see InvoicePrintRoute). */
   invoiceList?: { open: boolean; onToggle: () => void }
@@ -348,6 +364,7 @@ export function InvoicePrintPage({ invoiceList }: {
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const invoiceId = decodeURIComponent(id ?? '')
   // Others see that this invoice is open here (and being edited, once a
   // change is saved).
@@ -367,13 +384,7 @@ export function InvoicePrintPage({ invoiceList }: {
   const jatuhTempoInitialized = useRef(false)
   // CATATAN lines, editable for this print only (nothing is saved). The bank
   // details are a separate block below.
-  const [notes, setNotes] = useState<string[]>([
-    'Barang akan di proses setelah mock up sudah di ACC dan saat D/P 50% sudah masuk',
-    'Barang akan di kirim sesuai PO',
-    'Saat pengiriman  barang harus membawa PO',
-    'Pembayaran 1 minggu saat pelunasan',
-    'Tanggal Pengiriman : 2 - 3 minggu hari kerja setelah di terima D/P',
-  ])
+  const [notes, setNotes] = useState<string[]>(DP_NOTES)
   const updateNote = (idx: number, value: string) => {
     setNotes(prev => prev.map((n, i) => (i === idx ? value : n)))
   }
@@ -520,6 +531,13 @@ export function InvoicePrintPage({ invoiceList }: {
       invoice.due_date ? `J/T : ${format(new Date(invoice.due_date), 'd MMMM yyyy').toUpperCase()}` : ''
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invoice])
+  // An invoice paid in one go (COD) has no D/P to wait for: its notes say PO.
+  const notesInitialized = useRef(false)
+  useEffect(() => {
+    if (notesInitialized.current || !invoice) return
+    notesInitialized.current = true
+    if (isFullInvoice(invoice)) setNotes(n => (n === DP_NOTES ? PO_NOTES : n))
   }, [invoice])
 
   // Per-invoice, not global — see PaperFormatStore's own comment for why
@@ -1045,6 +1063,9 @@ export function InvoicePrintPage({ invoiceList }: {
   // The Pelunasan balance, recomputed live from that same figure rather than
   // this invoice's own stored remaining/ar_receivable, for the same reason.
   const liveBalanceDue = balanceDue(invoice, allInvoices)
+  // A discount prints as its own DISKON line, so the gap between TOTAL and
+  // PELUNASAN is explained.
+  const invoiceDiscount = invoice.discount ?? 0
 
   const dpPercent = invoice.total > 0
     ? Math.round((liveDownPayment / invoice.total) * 100)
@@ -1072,6 +1093,7 @@ export function InvoicePrintPage({ invoiceList }: {
       ...items.map(i => num(i.price)),
       'TOTAL',
       ...(hasDp ? [`D/P - ${dpPercent} %`] : []),
+      ...(invoiceDiscount > 0 ? ['DISKON'] : []),
       'PELUNASAN',
     ],
     jumlah: [
@@ -1081,6 +1103,7 @@ export function InvoicePrintPage({ invoiceList }: {
       num(invoice.total),
       // A Pelunasan prints the paid D/P in brackets.
       ...(hasDp ? [invoice.type === 'pelunasan' ? `(${num(liveDownPayment)})` : num(liveDownPayment)] : []),
+      ...(invoiceDiscount > 0 ? [`(${num(invoiceDiscount)})`] : []),
       // Matches the PELUNASAN cell's actual rendered value below — must
       // stay in sync or a discounted invoice could size the JUMLAH column
       // to a number narrower than what's really printed in it.
@@ -1172,6 +1195,7 @@ export function InvoicePrintPage({ invoiceList }: {
   })
   rowOrder.push({ key: 'total', group: 'totals', cols: ['ket', 'qty', 'hargaNet', 'jumlah'] })
   if (hasDp) rowOrder.push({ key: 'dp', group: 'totals', cols: ['ket', 'qty', 'hargaNet', 'jumlah'] })
+  if (invoiceDiscount > 0) rowOrder.push({ key: 'diskon', group: 'totals', cols: ['ket', 'qty', 'hargaNet', 'jumlah'] })
   rowOrder.push({ key: 'pelunasan', group: 'totals', cols: ['ket', 'hargaNet', 'jumlah'] })
   const rowIndex = new Map(rowOrder.map((r, i) => [r.key, i]))
   const splitKey = (k: string) => { const at = k.lastIndexOf('|'); return { row: k.slice(0, at), col: k.slice(at + 1) as FormatColumn } }
@@ -1331,6 +1355,7 @@ export function InvoicePrintPage({ invoiceList }: {
     if (rowKey === 'head') return t('invoiceFormat.headerRow')
     if (rowKey === 'total') return 'TOTAL'
     if (rowKey === 'dp') return 'D/P'
+    if (rowKey === 'diskon') return 'DISKON'
     if (rowKey === 'pelunasan') return 'PELUNASAN'
     if (rowKey.startsWith('item-')) {
       const it = items.find(i => `item-${i.id}` === rowKey)
@@ -1506,6 +1531,7 @@ export function InvoicePrintPage({ invoiceList }: {
             ref={newItemPriceField.ref}
             value={newItemPriceField.display}
             onChange={newItemPriceField.onChange}
+            onPaste={newItemPriceField.onPaste}
           />
         </FormField>
       </div>
@@ -1610,7 +1636,8 @@ export function InvoicePrintPage({ invoiceList }: {
     <div className="print-shell">
       {/* Toolbar (screen only); wraps on narrow screens. */}
       <PrintToolbar
-        onBack={() => navigate('/invoice')}
+        // Back to where it was opened from (an order), else the invoice list.
+        onBack={() => navigate((location.state as { backTo?: string } | null)?.backTo ?? '/invoice')}
         onPrint={handlePrint}
         notice={<PresenceNotice kind="invoice" id={invoice.id} className="bg-white border-b border-slate-200 px-3 py-1.5 sm:px-6 sm:py-2 dark:bg-navy-900 dark:border-navy-700" />}
         layout={{ state: printLayout, open: layoutOpen, onToggle: () => setLayoutOpen(o => !o) }}
@@ -2028,6 +2055,14 @@ export function InvoicePrintPage({ invoiceList }: {
                     {/* Already paid on a Pelunasan, so taken off, in brackets. */}
                     {invoice.type === 'pelunasan' ? `(${num(liveDownPayment)})` : num(liveDownPayment)}
                   </td>
+                </tr>
+              )}
+              {invoiceDiscount > 0 && (
+                <tr>
+                  <td colSpan={3} {...cellProps('diskon', 'ket', { ...openCell, position: 'relative' })}>{freeText('diskon', 'ket', '')}{rowHandle('diskon')}</td>
+                  <td {...cellProps('diskon', 'qty', { ...sumCell, textAlign: 'right' })}>{freeText('diskon', 'qty', '', 'right')}</td>
+                  <td {...cellProps('diskon', 'hargaNet', { ...sumCell, fontWeight: 'normal', textAlign: 'center' })}>{freeText('diskon', 'hargaNet', 'DISKON', 'center')}</td>
+                  <td {...cellProps('diskon', 'jumlah', { ...sumCell, textAlign: 'right' })}>({num(invoiceDiscount)})</td>
                 </tr>
               )}
               <tr>

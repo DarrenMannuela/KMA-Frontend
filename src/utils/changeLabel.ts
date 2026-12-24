@@ -5,5 +5,8 @@
 export function changeLabel(percent: number, up: boolean): string {
   if (!up || percent < 200) return `${percent}%`
   const times = (percent + 100) / 100
+  // Past 100 times the exact multiple says nothing ("▲5551641×" from a
+  // near-empty month): it's just very much more.
+  if (times > 100) return '>100×'
   return `${times >= 10 ? Math.round(times) : Math.round(times * 10) / 10}×`
 }

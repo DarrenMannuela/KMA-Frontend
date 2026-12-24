@@ -17,6 +17,8 @@ import type {
 import { PresenceDots } from '@/components/presence/Presence'
 import { CompanyCell } from '@/components/ui/CompanyCell'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { localDay, todayISODate } from '@/utils/MonthUtils'
+import { DOC_ID_PATTERN } from '@/utils/limits'
 
 // ─── Delivery ─────────────────────────────────────────────────────────────────
 
@@ -102,7 +104,8 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
     po_number:         editing?.po_number          ?? '',
     phone_number:      editing?.phone_number       ?? '',
     contact_person:    editing?.contact_person     ?? '',
-    date:              editing?.date ? editing.date.split('T')[0] : '',
+    // A new one starts on today, as Kas Bon and Bukti Kas do.
+    date:              editing ? (editing.date ? localDay(editing.date) : '') : todayISODate(),
     // Only DO deliveries are tied to an order — a DO's box contents come
     // from that order's Items, capped by what's left to deliver. SJ
     // deliveries (documents) aren't order-item-constrained.
@@ -112,7 +115,7 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
   // This client's contacts, for the optional Contact picker below — only
   // fetched once a client is actually linked, same "enabled" gating as
   // ClientDetailPage's POC list.
-  const { data: contacts = [] } = clientContactHooks.useByClient(form.client_id ?? undefined)
+  const { data: contacts = [], isFetched: contactsFetched } = clientContactHooks.useByClient(form.client_id ?? undefined)
 
   // For both the DO and SJ order selects: fill the untouched fields from the order.
   const applyOrderSelection = (newOrderId: string | null) => {
@@ -191,6 +194,25 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
       address: primary.address ? primary.address.toUpperCase() : p.address,
     })
   }, [contacts, form.client_id, editing])
+
+  // No primary contact on file: the person the order's invoice went to
+  // (its Untuk) and its phone, as typed there; the contact was typed again
+  // on every DO. Only into empty fields, once per order.
+  const autoFromInvoice = useRef<string | null>(null)
+  useEffect(() => {
+    if (editing || !form.order_id || autoFromInvoice.current === form.order_id) return
+    if (form.client_id && (!contactsFetched || contacts.some(c => c.is_primary))) return
+    const inv = invoices
+      .filter(i => i.order_id === form.order_id && i.untuk?.trim())
+      .sort((a, b) => String(b.tanggal ?? '').localeCompare(String(a.tanggal ?? '')))[0]
+    if (!inv) return
+    autoFromInvoice.current = form.order_id
+    setForm(p => (p.client_contact_id || p.contact_person?.trim()) ? p : {
+      ...p,
+      contact_person: inv.untuk!.trim().toUpperCase(),
+      phone_number: p.phone_number?.trim() ? p.phone_number : (inv.telp?.trim() || p.phone_number),
+    })
+  }, [form.order_id, form.client_id, contacts, contactsFetched, invoices, editing])
 
   // The order it was opened for, once the orders have loaded (only once).
   const prefilled = useRef(false)
@@ -281,16 +303,26 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
     <Form onSubmit={handleSubmit} className="space-y-4">
       {/* Type selector */}
       {!editing && (
-        <FormField label={t('delivery.form.deliveryType')} required>
-          <select className="field" value={type} onChange={e => {
-            const newType = e.target.value as 'DO' | 'SJ'
-            setType(newType)
-            setForm(p => ({ ...p, type: newType, order_id: newType === 'SJ' ? null : p.order_id }))
-          }}>
-            <option value="DO">{t('delivery.form.doOption')}</option>
-            <option value="SJ">{t('delivery.form.sjOption')}</option>
-          </select>
-        </FormField>
+        // Two cards side by side, each with what it's for: the dropdown's
+        // long option ("DO — Delivery Order (pengiriman barang, per dus)")
+        // was cut off on a phone.
+        <fieldset>
+          <legend className="field-label">{t('delivery.form.deliveryType')}<span className="text-red-500 ml-0.5">*</span></legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(['DO', 'SJ'] as const).map(v => (
+              <label key={v} className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-navy-400 ${type === v
+                ? 'border-navy-600 bg-navy-50 dark:border-navy-300 dark:bg-white/10'
+                : 'border-slate-200 hover:bg-slate-50 dark:border-navy-700 dark:hover:bg-white/5'}`}>
+                <input type="radio" name="delivery-type" value={v} className="sr-only" checked={type === v} onChange={() => {
+                  setType(v)
+                  setForm(p => ({ ...p, type: v, order_id: v === 'SJ' ? null : p.order_id }))
+                }} />
+                <span className="text-sm font-semibold text-navy-900 dark:text-slate-50">{v === 'DO' ? 'Delivery Order' : 'Surat Jalan'}</span>
+                <span className="text-xs text-slate-600 dark:text-slate-300">{t(v === 'DO' ? 'delivery.form.doFor' : 'delivery.form.sjFor')}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
 
       {type === 'DO' && (
@@ -343,13 +375,14 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
         </FormField>
       )}
 
-      <FormField label={type === 'DO' ? t('delivery.form.doNumber') : t('delivery.form.sjNumber')} required>
+      <FormField label={type === 'DO' ? t('delivery.form.doNumber') : t('delivery.form.sjNumber')} required invalid={t('serverErrors.badDocId')}>
         <div className="flex items-center gap-2">
           <UppercaseField
             className="field font-mono"
             placeholder={t('qShell.delivery.idPlaceholder', { id: idPlaceholder })}
             readOnly={!!editing}
             maxLength={40}
+            pattern={DOC_ID_PATTERN}
             value={form.id}
             onChange={v => { setIdTouched(true); setForm(p => ({ ...p, id: v })) }}
           />
@@ -433,7 +466,7 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
             value={form.contact_person ?? ''} onChange={setContactPerson} />
         </FormField>
         <FormField label={t('delivery.form.phoneNumber')}>
-          <input className="field font-mono" placeholder={t('common.example', { example: '0812 3456 7890' })}
+          <input className="field font-mono" type="tel" inputMode="tel" autoComplete="off" placeholder={t('common.example', { example: '0812 3456 7890' })}
             value={form.phone_number ?? ''} onChange={setStr('phone_number')} />
         </FormField>
       </div>

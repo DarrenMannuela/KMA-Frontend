@@ -6,7 +6,7 @@
     "openHint": "Buka pesanan untuk mengerjakan langkah berikutnya.",
     "more": "+{{count}} lagi",
     "groups": {
-      "chase_other": "pembayaran lewat jatuh tempo",
+      "chase_other": "pesanan dengan pembayaran lewat jatuh tempo",
       "makeInvoice_other": "pesanan perlu dibuatkan invoice",
       "makePelunasan_other": "invoice Pelunasan perlu dibuat",
       "shipRest_other": "pesanan baru terkirim sebagian",

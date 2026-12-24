@@ -10,6 +10,32 @@ export function stripCommas(value: string): string {
   return value.replace(/[^\d]/g, '')
 }
 
+const DECIMAL_TAIL = /[.,]\d{1,2}\s*$/
+
+/** The digits of an amount pasted in with a decimal part, which is dropped:
+ *  "1.500.000,50" and "1,500,000.50" are Rp 1.500.000 (no cents in rupiah
+ *  here). Keeping every digit made the first 150.000.050, a hundred times
+ *  too much. Null when there's no decimal part ("Rp 85.000"), so the field
+ *  takes the paste as before. Only for a paste: while typing, "8.50" is a
+ *  digit being deleted from "8.500". */
+export function pastedAmountDigits(text: string): string | null {
+  const s = text.trim()
+  if (DECIMAL_TAIL.test(s)) return s.replace(DECIMAL_TAIL, '').replace(/\D/g, '')
+  // Grouped with commas, as the invoice paper writes it ("1,500,000"): a
+  // field grouped with dots took the first comma as the decimal one, and
+  // the paste became Rp 1.
+  return COMMA_GROUPED.test(s) ? s.replace(/\D/g, '') : null
+}
+const COMMA_GROUPED = /^(?:(?:rp|idr)\.?\s*)?\d{1,3}(?:,\d{3})+$/i
+
+/** An amount field's onPaste (see pastedAmountDigits): `set` gets the digits. */
+export const onAmountPaste = (set: (digits: string) => void) => (e: { clipboardData: DataTransfer; preventDefault: () => void }) => {
+  const digits = pastedAmountDigits(e.clipboardData.getData('text'))
+  if (digits == null) return
+  e.preventDefault()
+  set(digits)
+}
+
 /** Adds thousands separators for display, e.g. "10000" -> "10,000".
  *  Takes the raw digit string (not a parsed Number) so it works correctly
  *  mid-typing and doesn't reintroduce leading-zero/NaN issues. */

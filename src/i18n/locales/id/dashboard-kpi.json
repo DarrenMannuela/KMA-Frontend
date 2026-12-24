@@ -11,7 +11,8 @@
       "pelunasanOverdue": "Pelunasan terlambat",
       "overdue": "Terlambat",
       "cancelled": "Dibatalkan",
-      "dpStillUnpaid": "Pelunasan lunas, DP belum"
+      "dpStillUnpaid": "Pelunasan lunas, DP belum",
+      "dpPaid": "DP lunas"
     },
     "vsMonth": "{{arrow}} {{change}} vs {{month}}",
     "unchanged": "Sama dengan {{month}}",

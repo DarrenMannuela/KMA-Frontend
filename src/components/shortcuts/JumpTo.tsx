@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
   Banknote, BarChart3, Building2, CornerDownLeft, Factory, FileText, Keyboard, Languages, LayoutDashboard,
-  ListOrdered, Moon, PiggyBank, Search, ShieldCheck, ShoppingBag, Truck, Users, Wrench,
+  ListOrdered, Moon, PiggyBank, Search, ShieldCheck, ShoppingBag, Truck, Users, Wrench, X,
 } from 'lucide-react'
 import { useDialog } from '@/hooks/useDialog'
 import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
@@ -104,7 +104,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
   const records: Entry[] = useMemo(() => [
     ...clients.map(c => ({ key: `client:${c.id}`, group: t('jumpTo.clients'), label: c.client_name, hint: c.address ?? undefined, icon: Building2, text: `${c.client_name} ${c.address ?? ''}`.toLowerCase(), run: go(`/clients/${c.id}`) })),
     ...newestFirst(orders, o => o.date).map(o => ({ key: `order:${o.id}`, group: t('jumpTo.orders'), label: o.id, hint: o.company ?? undefined, icon: ShoppingBag, text: `${o.id} ${o.company ?? ''} ${o.po_number ?? ''}`.toLowerCase(), run: go(`/orders/${encodeURIComponent(o.id)}`) })),
-    ...newestFirst(invoices, i => i.tanggal).map(i => ({ key: `invoice:${i.id}`, group: t('jumpTo.invoices'), label: i.id, hint: `${i.kepada_yth}${i.type === 'dp' ? ' · DP' : i.type === 'pelunasan' ? ' · Pelunasan' : ''}`, icon: FileText, text: `${i.id} ${i.kepada_yth} ${i.order_id} ${i.type}`.toLowerCase(), run: go(`/invoice/${encodeURIComponent(i.id)}`) })),
+    ...newestFirst(invoices, i => i.tanggal).map(i => ({ key: `invoice:${i.id}`, group: t('jumpTo.invoices'), label: i.id, hint: `${i.kepada_yth}${i.type === 'dp' ? ` · ${(i.down_payment ?? 0) === 0 ? t('invoiceList.fullInvoice') : 'DP'}` : i.type === 'pelunasan' ? ' · Pelunasan' : ''}`, icon: FileText, text: `${i.id} ${i.kepada_yth} ${i.order_id} ${i.type}`.toLowerCase(), run: go(`/invoice/${encodeURIComponent(i.id)}`) })),
     ...newestFirst(deliveries, d => d.date).map(d => ({ key: `delivery:${d.id}`, group: t('jumpTo.deliveries'), label: d.id, hint: d.company ?? undefined, icon: Truck, text: `${d.id} ${d.company ?? ''} ${d.type}`.toLowerCase(), run: go(`/delivery/${encodeURIComponent(d.id)}`) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [orders, invoices, clients, deliveries, t])
@@ -165,7 +165,8 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
           <button type="button" onClick={onClose} className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400">
             {/* Named "Tutup Esc" by its own text, so the visible key is part of the name. */}
             <span className="sr-only">{t('common.close')} </span>
-            <Kbd className="cursor-pointer">Esc</Kbd>
+            <Kbd className="cursor-pointer keys-hint">Esc</Kbd>
+            <X className="touch-only w-5 h-5 m-2.5 text-slate-500 dark:text-slate-400" aria-hidden />
           </button>
         </div>
         <div ref={listRef} id="jump-to-list" role="listbox" className="max-h-[min(60vh,420px)] overflow-y-auto py-2">

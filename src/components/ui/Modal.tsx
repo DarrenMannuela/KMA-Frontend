@@ -6,6 +6,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useVisualViewportHeight } from '@/hooks/useVisualViewportHeight'
 import { useDialog } from '@/hooks/useDialog'
 import { ConfirmDialog } from './index'
+import { SAVED_EVENT } from '@/utils/markSaved'
 
 interface ModalProps {
   title: string
@@ -43,11 +44,17 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
     const el = contentRef.current
     if (!el) return
     const onTouch = () => { touchedRef.current = true }
+    // A form that saves and stays open for the next one (Tambah & lanjut, a
+    // delivery's add panel) says so: closing then asked "discard unsaved
+    // changes?" about a line already saved (see markSaved).
+    const onSaved = () => { touchedRef.current = false }
     el.addEventListener('input', onTouch)
     el.addEventListener('change', onTouch)
+    el.addEventListener(SAVED_EVENT, onSaved)
     return () => {
       el.removeEventListener('input', onTouch)
       el.removeEventListener('change', onTouch)
+      el.removeEventListener(SAVED_EVENT, onSaved)
     }
   }, [isMobile])
 
@@ -119,16 +126,20 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
            keyboard on a field inside the sheet just overlaid it over
            whatever was at the bottom instead of the sheet shrinking to
            make room — this tracks the real visible height live instead. */}
-        <div {...panelProps} className="bg-white w-full rounded-t-3xl shadow-2xl slide-up flex flex-col outline-none dark:bg-navy-900" style={{ maxHeight: viewportHeight * 0.88 }}>
+        {/* A phone on its side (under 500px tall) gives the sheet the whole
+            height, less the handle and some padding: at 88% with the title
+            and the Save row pinned, about one field showed at a time. */}
+        <div {...panelProps} className="bg-white w-full rounded-t-3xl short:rounded-t-2xl shadow-2xl slide-up flex flex-col outline-none dark:bg-navy-900" style={{ maxHeight: viewportHeight < 500 ? viewportHeight - 8 : viewportHeight * 0.88 }}>
           {/* The grab handle is only a visual cue; the backdrop and X close it. */}
-          <div className="shrink-0 pt-2.5 pb-1 flex justify-center" aria-hidden>
+          <div className="shrink-0 pt-2.5 pb-1 flex justify-center short:hidden" aria-hidden>
             <div className="w-9 h-1 rounded-full bg-slate-200 dark:bg-navy-700" />
           </div>
-          <div className="flex items-center justify-between px-5 pb-2 shrink-0">{header}</div>
+          <div className="flex items-center justify-between px-5 pb-2 short:py-1 shrink-0">{header}</div>
           {/* A form's Save row (.form-actions) stays at the sheet's bottom
               edge while a long form scrolls under it. */}
-          <div ref={contentRef} className="overflow-y-auto flex-1 px-5 pb-6
+          <div ref={contentRef} className="overflow-y-auto flex-1 px-5 pb-6 short:pb-2
             [&_.form-actions]:sticky [&_.form-actions]:-bottom-6 [&_.form-actions]:z-[1] [&_.form-actions]:-mx-5 [&_.form-actions]:px-5 [&_.form-actions]:py-3 [&_.form-actions]:pb-6
+            short:[&_.form-actions]:-bottom-2 short:[&_.form-actions]:py-2 short:[&_.form-actions]:pb-2
             [&_.form-actions]:bg-white dark:[&_.form-actions]:bg-navy-900 [&_.form-actions]:border-t [&_.form-actions]:border-slate-100 dark:[&_.form-actions]:border-navy-800">{children}</div>
         </div>
         {discard}

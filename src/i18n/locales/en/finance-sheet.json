@@ -66,6 +66,7 @@
     "summary_one": "{{count}} line · {{kasBon}} Kas Bon · {{period}}",
     "summary_other": "{{count}} lines · {{kasBon}} Kas Bon · {{period}}",
     "allMonths": "all months",
+    "searchAllMonths": "Searching every month, not just {{period}}",
     "vsPrevious": "{{arrow}} {{change}} vs {{period}}",
     "budget": "Budget {{amount}}",
     "showAllAgain": "Show all again",

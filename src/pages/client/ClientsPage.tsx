@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { Building2, ArrowRight } from 'lucide-react'
@@ -8,11 +8,19 @@ import { Form, FormField, UppercaseField } from '@/components/ui'
 import { clientHooks } from '@/hooks'
 import type { Client, CreateClientRequest } from '@/types'
 import { changedFields } from '@/utils/changedFields'
+import { useIsMobile } from '@/hooks/useIsMobile'
+
+/** A name as it's saved: no spaces around it, one between words. */
+const tidyName = (n: string) => n.trim().replace(/\s+/g, ' ')
 
 function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () => void }) {
   const { t } = useTranslation()
+  // Typing starts in the name on a computer (focus sat on the box); a phone
+  // keeps its keyboard down until a field is tapped.
+  const isMobile = useIsMobile()
   const create = clientHooks.useCreate()
   const update = clientHooks.useUpdate()
+  const { data: clients = [] } = clientHooks.useList()
 
   const [form, setForm] = useState<CreateClientRequest>({
     client_name: editing?.client_name ?? '',
@@ -20,12 +28,23 @@ function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () 
     notes:       editing?.notes       ?? null,
   })
 
+  // The same client again, told before saving: names are compared without
+  // case or spacing ("  pt  abc " is PT ABC; a browser shows both the same),
+  // as the server does. The message links to the one already there.
+  const sameName = (n: string) => tidyName(n).toUpperCase()
+  const twin = form.client_name.trim()
+    ? clients.find(c => c.id !== editing?.id && sameName(c.client_name) === sameName(form.client_name))
+    : undefined
+  const nameTaken = !!twin
+
   const handleSubmit = () => {
+    if (nameTaken) return
+    const body = { ...form, client_name: tidyName(form.client_name) }
     if (editing) {
       // Only what changed here, so someone else's edit to another field stands.
-      update.mutate({ id: editing.id, body: changedFields(form, editing) }, { onSuccess: onClose })
+      update.mutate({ id: editing.id, body: changedFields(body, editing) }, { onSuccess: onClose })
     } else {
-      create.mutate(form, { onSuccess: onClose })
+      create.mutate(body, { onSuccess: onClose })
     }
   }
 
@@ -34,8 +53,16 @@ function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () 
   return (
     <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label={t('clientsArea.clientName')} required>
-        <UppercaseField className="field" placeholder={t('clientsArea.clientNamePlaceholder')} value={form.client_name}
+        <UppercaseField className="field" autoFocus={!isMobile} placeholder={t('clientsArea.clientNamePlaceholder')} value={form.client_name}
           onChange={v => setForm(p => ({ ...p, client_name: v }))} />
+        {twin && (
+          <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">
+            {t('clientsArea.nameTakenShort')}{' '}
+            <Link to={`/clients/${twin.id}`} onClick={onClose} className="underline underline-offset-2 hover:text-red-800 dark:hover:text-red-300">
+              {t('clientsArea.openExisting')}
+            </Link>
+          </p>
+        )}
       </FormField>
       <FormField label={t('clientsArea.address')}>
         <UppercaseField as="textarea" className="field resize-none" rows={2} placeholder={t('clientsArea.addressPlaceholder')} value={form.address ?? ''}
@@ -46,7 +73,7 @@ function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () 
           onChange={v => setForm(p => ({ ...p, notes: v || null }))} />
       </FormField>
       <div className="form-actions flex gap-2 pt-1">
-        <button type="submit" className="btn-primary" disabled={busy}>
+        <button type="submit" className="btn-primary" disabled={busy || nameTaken}>
           {busy ? t('common.saving') : editing ? t('clientsArea.updateClient') : t('clientsArea.addClient')}
         </button>
         <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
@@ -102,6 +129,7 @@ export function ClientsPage() {
       deleteMessage={r => t('clientsArea.deleteConfirm', { name: r.client_name })}
       onCellEdit={(row, key, value) => {
         if (key === 'client_name' && !String(value ?? '').trim()) { toast.error(t('clientsArea.nameRequired')); return }
+        if (key === 'client_name') value = tidyName(String(value))
         update.mutate({ id: row.id, body: { [key]: value || null } as Partial<CreateClientRequest> })
       }}
     />

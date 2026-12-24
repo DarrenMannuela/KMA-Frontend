@@ -4,14 +4,15 @@
       "notInvoiced": "Not invoiced",
       "awaitingPayment": "Awaiting payment",
       "awaitingDp": "Awaiting DP",
-      "awaitingPelunasan": "Awaiting pelunasan",
+      "awaitingPelunasan": "Awaiting Pelunasan",
       "fullyPaid": "Fully paid",
       "paymentOverdue": "Payment overdue",
       "dpOverdue": "DP overdue",
       "pelunasanOverdue": "Pelunasan overdue",
       "overdue": "Overdue",
       "cancelled": "Cancelled",
-      "dpStillUnpaid": "Pelunasan paid, DP not yet"
+      "dpStillUnpaid": "Pelunasan paid, DP not yet",
+      "dpPaid": "DP paid"
     },
     "vsMonth": "{{arrow}} {{change}} vs {{month}}",
     "unchanged": "Same as {{month}}",

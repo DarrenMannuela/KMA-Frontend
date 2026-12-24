@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { useBack } from '@/hooks/useBack'
 import { useTranslation } from 'react-i18next'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useQuery } from '@tanstack/react-query'
@@ -23,7 +24,7 @@ export function DeliveryPrintPage() {
   usePrintLightBody()
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const back = useBack(`/delivery/${encodeURIComponent(id ?? '')}`)
   const deliveryId = decodeURIComponent(id ?? '')
 
   const { data: delivery, isLoading, isError, error: deliveryFetchError, refetch } = useQuery({
@@ -111,8 +112,10 @@ export function DeliveryPrintPage() {
     <div className="print-shell">
       {/* Toolbar — hidden when printing */}
       <PrintToolbar
-        title={<>{isDO ? 'Delivery Order' : 'Surat Jalan'} — {delivery.id}{slips.length > 1 && ` · ${slips.length} ${isDO ? 'boxes' : 'packages'}`}</>}
-        onBack={() => navigate(-1)}
+        // A phone's short row cut "Delivery Order — 21/KMA/DO/26" to
+        // "Delivery Order –": there the number goes first, after DO / SJ.
+        title={<>{zoom.isMobile ? (isDO ? 'DO' : 'SJ') : isDO ? 'Delivery Order' : 'Surat Jalan'} {zoom.isMobile ? '' : '— '}{delivery.id}{slips.length > 1 && !zoom.isMobile && ` · ${t(isDO ? 'delivery.boxCount' : 'delivery.packageCount', { count: slips.length })}`}</>}
+        onBack={back}
         onPrint={() => window.print()}
         layout={{ state: printLayout, open: layoutOpen, onToggle: () => setLayoutOpen(o => !o) }}
       />

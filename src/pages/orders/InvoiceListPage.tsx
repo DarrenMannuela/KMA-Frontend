@@ -1,6 +1,6 @@
 import { invoiceAmount, isFullInvoice as isFull } from '@/utils/invoiceAmount'
 import { useState } from 'react'
-import { FileText, Eye, Receipt } from 'lucide-react'
+import { FileText, Eye, Receipt, CircleCheck, RotateCcw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
@@ -15,6 +15,7 @@ import type { Invoice } from '@/types'
 import { isPastDue } from '@/utils/orderStatus'
 import { PresenceDots } from '@/components/presence/Presence'
 import { invoiceTypeTag } from '@/utils/invoiceType'
+import { paidByLines, stillOwed } from '@/utils/paidInParts'
 
 // Colour by meaning: unpaid is in progress (blue), red only once it's past
 // its due date, paid is done (green).
@@ -57,6 +58,11 @@ export function InvoiceListPage() {
   // Invoices paid by a Bukti Kas line: unpaid again only by unlinking it there.
   const { data: buktiKas = [] } = buktiKasHooks.useList()
   const paidByBuktiKas = (id: string) => buktiKas.find(b => b.invoice_id === id)?.header_id ?? null
+  // Being paid in instalments (Bukti Kas lines short of its amount so far):
+  // what's left shows under the amount, and the rest is recorded there too,
+  // so it isn't marked paid from here.
+  const byLines = paidByLines(buktiKas)
+  const partPaid = (r: Invoice) => r.status === 'unpaid' && (byLines.get(r.id) ?? 0) > 0
 
   // Marking paid asks the date it was paid (today unless changed); marking
   // unpaid clears it, so a paid date always means paid.
@@ -71,6 +77,8 @@ export function InvoiceListPage() {
   // marked paid from here: reactivate its order.
   const statusCell = (r: Invoice) => r.status === 'paid' && paidByBuktiKas(r.id) ? (
       <span className={`badge ${statusBadge(r)} min-w-16 justify-center`} title={t('invoiceList.paidByBuktiKas', { id: paidByBuktiKas(r.id) })}>{statusLabel(r)}</span>
+    ) : partPaid(r) ? (
+      <span className={`badge ${statusBadge(r)} min-w-16 justify-center`} title={t('invoiceList.payingInParts')}>{statusLabel(r)}</span>
     ) : r.status === 'cancelled' ? (
       <span className={`badge ${statusBadge(r)} min-w-16 justify-center`} title={t('invoiceList.cancelledTitle')}>{statusLabel(r)}</span>
     ) : (
@@ -97,6 +105,16 @@ export function InvoiceListPage() {
       isError={isError}
       onRetry={refetch}
       searchKeys={['id', 'kepada_yth', 'order_id']}
+      // A search found nothing in Belum Lunas while the paid invoice was
+      // there under Lunas: the ones the filter hides are counted, a tap away.
+      searchHint={query => {
+        if (statusFilter === 'all') return null
+        const q = query.toLowerCase()
+        const hidden = (data ?? []).filter(inv => inv.status !== statusFilter &&
+          [inv.id, inv.kepada_yth, inv.order_id].some(v => String(v ?? '').toLowerCase().includes(q))).length
+        if (!hidden) return null
+        return { text: t('invoiceList.hiddenByFilter', { count: hidden }), action: t('invoiceList.showAll'), onAction: () => setStatusFilter('all') }
+      }}
       filterBar={
         <div role="group" aria-label={t('qOrders.invoiceFilter')} className="flex gap-1 bg-slate-100 rounded-lg p-1 dark:bg-white/10">
           {(['unpaid', 'paid', 'all'] as const).map(f => (
@@ -141,7 +159,11 @@ export function InvoiceListPage() {
           sortValue: r => invoiceAmount(r, data),
           // A phone card shows what's due alone: "of total …" beside it took
           // the client's name down to three lines. The ⋯ details keep it.
-          cardRender: r => <span className="font-mono">{formatRp(invoiceAmount(r, data))}</span>,
+          // Being paid in instalments: what's left under it, as on a computer
+          // (the card read as wholly unpaid until its ⋯ was opened).
+          cardRender: r => partPaid(r)
+            ? <span className="flex flex-col items-end"><span className="font-mono">{formatRp(invoiceAmount(r, data))}</span><span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(stillOwed(r, data ?? [], byLines)) })}</span></span>
+            : <span className="font-mono">{formatRp(invoiceAmount(r, data))}</span>,
           render: r => {
             // The unfiltered list, not filteredData: a Pelunasan's sibling DP
             // invoice may be 'paid' and hidden under the Unpaid filter, but
@@ -153,6 +175,7 @@ export function InvoiceListPage() {
                 {/* The total only when it differs from what's due (a DP or
                     Pelunasan is part of it); a full invoice's would repeat it. */}
                 {due !== r.total && <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('invoiceList.ofTotal', { amount: formatRp(r.total) })}</div>}
+                {partPaid(r) && <div className="text-[10px] font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(stillOwed(r, data ?? [], byLines)) })}</div>}
                 {/* Upright tablet: the status under the amount, its column left out. */}
                 <div className="tablet-only mt-1">{statusCell(r)}</div>
               </div>
@@ -163,12 +186,29 @@ export function InvoiceListPage() {
         { header: t('common.status'), key: 'status', card: 'badge', wideOnly: 'lg',
           // The card shows a plain badge; marking paid is in its ⋯ details.
           cardRender: r => <span className={`badge ${statusBadge(r)}`}>{statusLabel(r)}</span>,
-          render: statusCell },
+          // In a phone's ⋯ sheet, the day it was paid under the badge.
+          render: r => (
+            <span className="inline-flex flex-col items-start gap-0.5">
+              {/* A phone's ⋯ sheet has Tandai lunas / belum lunas as named
+                  actions, so its badge is only a badge: as a button it looked
+                  like a label, and one tap changed the payment. */}
+              {isMobile ? <span className={`badge ${statusBadge(r)}`}>{statusLabel(r)}</span> : statusCell(r)}
+              {/* Why the sheet has no Tandai lunas: the rest goes on a Bukti Kas line. */}
+              {isMobile && partPaid(r) && <span className="text-xs text-amber-700 dark:text-amber-400">{t('invoiceList.payingInParts')}</span>}
+              {r.status === 'paid' && r.paid_date && (
+                <span className="sm:hidden text-xs text-slate-500 dark:text-slate-400">{t('invoiceList.paidOn')} {format(new Date(r.paid_date), 'd MMM yyyy', { locale: dateLocale })}</span>
+              )}
+            </span>
+          ) },
       ]}
       formTitle={() => ''}
       renderForm={() => null}
       onDelete={id => del.mutate(id)}
-      deleteMessage={r => t('invoiceList.deleteConfirm', { id: r.id })}
+      // Paid by Bukti Kas lines: deleting it leaves that money paying nothing
+      // (Undo brings it back), which the plain question didn't say.
+      deleteMessage={r => byLines.get(r.id)
+        ? t('invoiceList.deleteConfirmLinePaid', { id: r.id, amount: formatRp(byLines.get(r.id)!) })
+        : t('invoiceList.deleteConfirm', { id: r.id })}
       // Invoices are made and edited from their order; the pencil opens it with the
       // right form.
       onEditClick={row => navigate(`/orders/${encodeURIComponent(row.order_id)}`, {
@@ -179,6 +219,21 @@ export function InvoiceListPage() {
       rowHref={row => `/invoice/${encodeURIComponent(row.id)}`}
       rowActions={row => (
         <>
+          {/* Phones: marking paid named in the ⋯ sheet, first. The status
+              badge there does it too, but didn't look like a button. */}
+          {isMobile && row.status === 'unpaid' && !partPaid(row) && (
+            <button className="btn-ghost btn-sm !px-2" onClick={() => setPayFor(row)} disabled={markPaid.isPending}
+              title={t('invoiceList.markPaid')} aria-label={t('invoiceList.markPaid')}>
+              <CircleCheck className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {/* And back, named too (with Undo), unless a Bukti Kas line paid it. */}
+          {isMobile && row.status === 'paid' && !paidByBuktiKas(row.id) && (
+            <button className="btn-ghost btn-sm !px-2" onClick={() => toggleStatus(row)} disabled={markPaid.isPending}
+              title={t('invoiceList.markUnpaid')} aria-label={t('invoiceList.markUnpaid')}>
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             className="btn-ghost btn-sm !px-2"
             onClick={() => navigate(`/invoice/${encodeURIComponent(row.id)}`)}

@@ -6,8 +6,8 @@
     "openHint": "Open an order to do its next step.",
     "more": "+{{count}} more",
     "groups": {
-      "chase_one": "payment overdue",
-      "chase_other": "payments overdue",
+      "chase_one": "order with a payment overdue",
+      "chase_other": "orders with a payment overdue",
       "makeInvoice_one": "order to invoice",
       "makeInvoice_other": "orders to invoice",
       "makePelunasan_one": "Pelunasan invoice to make",

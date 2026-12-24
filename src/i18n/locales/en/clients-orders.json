@@ -47,7 +47,9 @@
       "summary_one": "{{count}} order · worth {{total}}",
       "summary_other": "{{count}} orders · worth {{total}}",
       "owed": "{{amount}} unpaid"
-    }
+    },
+    "nameTakenShort": "A client with this name already exists.",
+    "openExisting": "Open that client"
   },
   "catalogue": {
     "catalogue": "Catalogue",
@@ -177,7 +179,8 @@
       "alreadyThere": "already there: price updated",
       "leaveOut": "Leave out",
       "alreadyInCatalogue": "This item is already in the catalogue: saving sets its {{year}} price.",
-      "addSizesButton": "Add {{count}} sizes"
+      "addSizesButton": "Add {{count}} sizes",
+      "sizePriceTooBig": "Size {{sizes}}:"
     },
     "copy": {
       "copied_one": "Copied {{count}} item from {{name}}",
@@ -245,7 +248,7 @@
     "dpPercent": "Down Payment (%)",
     "zeroPercentHint": "0% — this covers the full amount in one invoice. No separate Pelunasan invoice will be offered for this order.",
     "amountCod": "Amount (COD)",
-    "codHint": "Full total, collected on delivery — no separate Pelunasan invoice will be offered for this order.",
+    "codHint": "The full total in one invoice, no DP — no separate Pelunasan invoice will be offered for this order.",
     "remainingToCollect": "Remaining to Collect",
     "alreadyCollectedHint": "Total minus the {{amount}} already collected on the D/P invoice — filled in automatically.",
     "noDpHint": "No D/P was collected on this order — this covers the full total.",
@@ -271,12 +274,22 @@
       "willRemove": "This order already has Pelunasan invoice {{id}} (unpaid). Saving at 0% removes it, since this invoice now covers the full amount. It can be undone.",
       "blocked": "This order's Pelunasan invoice {{id}} is already paid, so this one can't become a full invoice. Mark that Pelunasan unpaid or delete it first.",
       "confirmPaid": "Invoice {{id}} is marked paid. It was for {{before}}; after this change it will be for {{after}}, and that is what will count as received. Change it?",
+      "confirmPaidByLines": "Invoice {{id}} is paid by Bukti Kas lines. It was for {{before}}; after this change it will be for {{after}}. If that's more than the lines add up to, it goes back to unpaid and the rest is recorded as another Bukti Kas line. Change it?",
       "confirmPaidLabel": "Change the amount"
     },
     "paidDateHint": "Filling this in marks the invoice paid; clearing it marks it unpaid.",
     "noDueDateHint": "With no due date it's never marked overdue or reminded about.",
     "paidViaBuktiKas": "Paid by Bukti Kas {{id}}: its date is this invoice's paid date. Change it on the Bukti Kas page.",
-    "totalFromItems": "The order's items added up. To change it, change the items."
+    "paidInPartsVia": "Being paid in instalments through Bukti Kas: {{amount}} left. It's marked paid, dated by its last line, once the lines add up; record the rest on the Bukti Kas page.",
+    "totalFromItems": "The order's items added up. To change it, change the items.",
+    "noItems": "This order has no items yet, so the invoice would be Rp 0. Add the items to the order first.",
+    "zeroAmount": "This invoice comes to Rp 0: the discount takes all of it. Lower the discount, or there's nothing to invoice.",
+    "discountTakesRest": "This discount takes everything left after the DP ({{amount}}), so the Pelunasan would be Rp 0. Lower the discount.",
+    "alamat": "Address (Alamat)",
+    "telp": "Phone (Telp)",
+    "startProduksi": "Production starts (Mulai Produksi)",
+    "lamaProduksi": "Production time (Lama Produksi)",
+    "tanggalInvoice": "Invoice date (Tanggal)"
   },
   "invoiceList": {
     "title": "Invoices",
@@ -287,17 +300,24 @@
       "paid": "paid",
       "all": "all"
     },
-    "fullInvoice": "Full Invoice",
+    "fullInvoice": "COD Invoice",
     "ofTotal": "of {{amount}} total",
     "markUnpaid": "Mark as unpaid",
     "markPaid": "Mark as paid",
     "deleteConfirm": "Delete invoice {{id}}?",
+    "deleteConfirmLinePaid": "Delete invoice {{id}}? Bukti Kas lines of {{amount}} pay it; once it's deleted they pay no invoice.",
     "viewInvoice": "View invoice",
     "printKwitansi": "Print kwitansi/receipt",
     "cancelledTitle": "Cancelled with its order. Reactivate the order to bill it again.",
     "markPaidTitle": "Mark {{id}} paid",
     "paidOn": "Paid on",
-    "paidByBuktiKas": "Paid by Bukti Kas {{id}}. To make it unpaid, unlink or delete that line on the Bukti Kas page."
+    "paidByBuktiKas": "Paid by Bukti Kas {{id}}. To make it unpaid, unlink or delete that line on the Bukti Kas page.",
+    "markPaidNoCash": "Its amount counts as cash in on this date, so no Bukti Kas is needed for it. If the money is in a Bukti Kas, pick this invoice on that line instead (not both), or it counts twice.",
+    "hiddenByFilter_one": "1 invoice matches under another filter.",
+    "hiddenByFilter_other": "{{count}} invoices match under another filter.",
+    "showAll": "Show all",
+    "payingInParts": "Being paid in instalments through Bukti Kas: record the rest there.",
+    "leftToPay": "{{amount}} left to pay"
   },
   "orderJourney": {
     "title": "Order journey",
@@ -331,6 +351,7 @@
     "next": {
       "makeDp": "create the DP invoice",
       "waitDp": "wait for the DP",
+      "waitDpMeanwhile": "wait for the DP; production can start meanwhile",
       "chaseDp": "chase the DP",
       "recordProduction": "record production on a Kas Bon",
       "ship": "finish production and deliver",
@@ -340,12 +361,15 @@
       "waitPayment": "wait for payment",
       "chasePayment": "chase the payment",
       "addItems": "add the order's items",
-      "shipRest": "send the remaining {{count}} pcs"
+      "shipRest": "send the remaining {{count}} pcs",
+      "recordOrShip": "record production on a Kas Bon, or deliver",
+      "makeCodInvoice": "create the COD invoice"
     },
     "noItems": "no items yet",
     "cancelled": "cancelled {{date}}, stopped here",
     "invoiceCancelled": "cancelled",
-    "partial": "partly sent · {{shipped}}/{{ordered}}"
+    "partial": "partly sent · {{shipped}}/{{ordered}}",
+    "noKasBonShipped": "no Kas Bon linked"
   },
   "priceListPrint": {
     "title": "Price List {{year}} — {{client}}",

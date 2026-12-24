@@ -70,6 +70,11 @@ export function journeySteps(f: JourneyFacts): { steps: JourneyStep[]; current: 
   // The first step not done yet is the one in hand.
   const current = steps.findIndex(s => s.state !== 'done')
   if (current >= 0 && steps[current].state === 'todo') steps[current].state = 'now'
+  // Waiting on a DP doesn't hold production up (it often starts as soon as
+  // the order is in): it stays in hand beside the DP, rather than going back
+  // to "not started" the moment a DP invoice is made.
+  const production = steps.find(s => s.key === 'production')
+  if (steps[current]?.key === 'dp' && production?.state === 'todo') production.state = 'now'
   return { steps, current }
 }
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, Fragment } from 'react'
-import { itemNumbersProblem } from '@/utils/limits'
+import { itemNumbersProblem, MAX_QTY } from '@/utils/limits'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
@@ -8,14 +8,18 @@ import { format, differenceInCalendarDays } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
+import { groupDigits, onAmountPaste } from '@/utils/NumberFormat'
+import { markSaved } from '@/utils/markSaved'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, deliveryHooks, useOrderRemainingItems, buktiKasHooks } from '@/hooks'
+import { paidByLines, stillOwed } from '@/utils/paidInParts'
 import { itemsApi, invoicesApi, ordersApi } from '@/api'
 import { friendlyError } from '@/utils/friendlyError'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Item, CreateItemRequest, Invoice } from '@/types'
-import { invoiceAmount } from '@/utils/invoiceAmount'
+import { invoiceAmount, isFullInvoice } from '@/utils/invoiceAmount'
 import { orderPaymentStatus, isPastDue } from '@/utils/orderStatus'
 import { GenerateInvoiceForm } from './GenerateInvoiceForm'
 import { MarkPaidDialog } from '@/components/orders/MarkPaid'
@@ -37,6 +41,7 @@ function ItemForm({
   editing,
   prefill,
   orderItems,
+  paidInvoice,
   onClose,
 }: {
   orderId: string
@@ -46,6 +51,8 @@ function ItemForm({
   prefill?: Item
   /** The order's items, to compare a price with the same item's other lines. */
   orderItems: Item[]
+  /** A paid invoice whose amount follows the items (a COD, a Pelunasan). */
+  paidInvoice: Invoice | null
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -93,6 +100,10 @@ function ItemForm({
   // Out of range (a quantity of 0, a price with a few zeros too many): said
   // under the fields, and Save waits.
   const numbersProblem = itemNumbersProblem(form.amount, form.price)
+  // Said under the field it's about (a price over the limit was said under
+  // the Subtotal).
+  const qtyOutOfRange = form.amount > MAX_QTY
+  const priceProblem = numbersProblem && form.amount >= 1 && !qtyOutOfRange ? numbersProblem : null
   const priceField = useGroupedNumberField(form.price, price => setForm(p => ({ ...p, price })))
 
   // A price far from what this item usually costs (a zero too many or too
@@ -116,7 +127,24 @@ function ItemForm({
   const priceFarOff = !!priceReference && form.price > 0 &&
     (form.price >= priceReference.price * 5 || form.price * 5 <= priceReference.price)
 
+  // "Add and add another": the form stays open, empty, for the next item
+  // (adding an order's five items took five trips back to the button).
+  const keepOpen = useRef(false)
+  const formWrap = useRef<HTMLDivElement>(null)
+  const [qtyText, setQtyText] = useState(String(form.amount || ''))
+  const startNext = () => {
+    setForm({ order_id: orderId, item_name: '', size: '', amount: 1, price: 0 })
+    setQtyText('1')
+    setCatalogueItemId('')
+    // The item just added is saved: closing the empty form for the next one
+    // shouldn't ask to discard it.
+    markSaved(formWrap.current)
+    requestAnimationFrame(() => formWrap.current?.querySelector<HTMLElement>('select, input')?.focus())
+  }
+
   const handleSubmit = () => {
+    const again = keepOpen.current
+    keepOpen.current = false
     if (numbersProblem) return
     // A blank size is '' rather than null, so "no size" rows of the same item merge
     // (SQLite's unique index treats NULLs as distinct).
@@ -131,14 +159,22 @@ function ItemForm({
       // If this exact name+size+price already exists on the order, the
       // backend merges it into that row instead of creating a duplicate
       // (see PostItems' upsert) — no need to check for that here.
-      create.mutate(payload, { onSuccess: onClose })
+      create.mutate(payload, { onSuccess: again ? startNext : onClose })
     }
   }
 
   const busy = create.isPending || update.isPending
 
   return (
+    <div ref={formWrap}>
     <Form onSubmit={handleSubmit} className="space-y-4">
+      {/* Its amount follows the items, though it's paid: said before the
+          change, which used to grow a paid invoice without a word. */}
+      {paidInvoice && (
+        <p role="status" className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-300">
+          {t('orders.itemForm.changesPaidInvoice', { id: paidInvoice.id })}
+        </p>
+      )}
       {prefill && !editing && (
         <div className="bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-400">
           {t('orders.itemForm.duplicatedFrom', { name: prefill.item_name, size: prefill.size || t('orders.itemForm.noSize') })}
@@ -169,26 +205,43 @@ function ItemForm({
           <UppercaseField className="field" placeholder={t('orders.itemForm.sizePlaceholder')} value={form.size ?? ''}
             onChange={v => setForm(p => ({ ...p, size: v }))} />
         </FormField>
-        <FormField label={t('orders.itemForm.qty')} required>
-          {/* Whole items only; onChange also filters pasted text. */}
+        <FormField label={t('orders.itemForm.qty')} required invalid={t('formCheck.moreThanZero', { field: t('orders.itemForm.qty') })}>
+          {/* Whole items only; onChange also filters pasted text. A typed 0
+              stays on screen and is told "must be more than 0" (it used to
+              vanish, and the field then said it was required). */}
           <input
             className="field"
             type="text"
             inputMode="numeric"
-            pattern="[0-9]*"
-            value={form.amount || ''}
+            pattern="\d*[1-9]\d*"
+            value={qtyText}
             onChange={e => {
+              // A minus stays, so "-2" is told "must be more than 0" rather
+              // than quietly becoming 2.
+              const minus = e.target.value.trim().startsWith('-') ? '-' : ''
               const digits = e.target.value.replace(/\D/g, '').slice(0, 7)
-              setForm(p => ({ ...p, amount: digits === '' ? 0 : Math.trunc(Number(digits)) }))
+              setQtyText(minus + digits)
+              // A refused "-2" counts as nothing, so the subtotal below
+              // isn't shown for +2 while the field says it's wrong.
+              setForm(p => ({ ...p, amount: digits === '' || minus ? 0 : Math.trunc(Number(digits)) }))
             }}
+            // A pasted "3,5" is 3 items, and "1,000" a thousand: keeping
+            // every digit made the first 35.
+            onPaste={onAmountPaste(digits => {
+              const n = digits.slice(0, 7)
+              setQtyText(n)
+              setForm(p => ({ ...p, amount: n === '' ? 0 : Number(n) }))
+            })}
           />
+          {qtyOutOfRange && <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{numbersProblem}</p>}
         </FormField>
         <FormField label={t('orders.itemForm.unitPrice')} required check={false}>
           <input className="field font-mono" type="text" inputMode="numeric"
             ref={priceField.ref}
             value={priceField.display}
-            onChange={priceField.onChange} />
-          {priceFarOff && (
+            onChange={priceField.onChange} onPaste={priceField.onPaste} onBlur={priceField.onBlur} />
+          {priceProblem && <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{priceProblem}</p>}
+          {!priceProblem && priceFarOff && (
             <p role="status" className="text-xs text-amber-700 mt-1 dark:text-amber-400">
               {t(priceReference!.from === 'catalogue' ? 'orders.itemForm.farFromCatalogue' : 'orders.itemForm.farFromOrder', { price: formatRp(priceReference!.price) })}
             </p>
@@ -199,16 +252,21 @@ function ItemForm({
         <span className="text-sm text-slate-500 dark:text-slate-400">{t('orders.itemForm.subtotal')}</span>
         <span className="font-mono font-semibold">{formatRp(subTotal)}</span>
       </div>
-      {numbersProblem && form.amount > 0 && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{numbersProblem}</p>}
       {/* An empty quantity is said under its field on save (see Form);
           a number out of range is said above, and Save waits. */}
       <div className="form-actions flex gap-2">
         <button type="submit" className="btn-primary" disabled={busy || (!!numbersProblem && form.amount > 0)}>
           {busy ? t('common.saving') : editing ? t('orders.itemForm.updateItem') : t('orders.itemForm.addItem')}
         </button>
+        {!editing && (
+          <button type="submit" className="btn-secondary" disabled={busy || (!!numbersProblem && form.amount > 0)} onClick={() => { keepOpen.current = true }}>
+            {t('orders.itemForm.addAnother')}
+          </button>
+        )}
         <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
     </Form>
+    </div>
   )
 }
 
@@ -259,8 +317,13 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const dateLocale = useDateLocale()
   const fmt = (d: string) => format(new Date(d), 'dd MMM yyyy', { locale: dateLocale })
+  // Instalments paid through Bukti Kas so far, on an invoice not yet paid.
+  const { data: lines = [] } = buktiKasHooks.useList()
+  const left = invoice && invoice.status === 'unpaid' ? stillOwed(invoice, allInvoices, paidByLines(lines)) : null
+  const inParts = invoice != null && left != null && left < invoiceAmount(invoice, allInvoices)
 
   let state: { text: string; className: string } | null = null
   if (invoice) {
@@ -286,7 +349,7 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
           {invoice ? (
             <button
               type="button"
-              onClick={() => navigate(`/invoice/${encodeURIComponent(invoice.id)}`)}
+              onClick={() => navigate(`/invoice/${encodeURIComponent(invoice.id)}`, { state: { backTo: location.pathname } })}
               className="tap font-mono text-sm text-navy-700 hover:underline dark:text-navy-200"
               title={t('orders.detail.payment.open')}
             >
@@ -309,6 +372,7 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
           <div className="min-w-0">
             <p className="currency text-lg font-semibold whitespace-nowrap text-navy-900 dark:text-slate-50">{formatRp(invoiceAmount(invoice, allInvoices))}</p>
             {state && <p className={`text-xs ${state.className}`}>{state.text}</p>}
+            {inParts && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(left!) })}</p>}
           </div>
         )}
         {!locked && (
@@ -321,11 +385,15 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
   )
 }
 
-function OrderPayment({ orderId, cancelled, hasItems, dpInvoice, pelunasanInvoice, allInvoices, onOpenForm }: {
+function OrderPayment({ orderId, cancelled, hasItems, delivered, dpInvoice, pelunasanInvoice, allInvoices, onOpenForm }: {
   orderId: string
   cancelled: boolean
-  /** With no items yet an invoice would be for Rp 0: the buttons step back
-   *  (still there) and the line says to add the items first. */
+  /** Already shipped with no invoice yet: billing in one go (COD) comes
+   *  first, as the order's journey says; before that, a DP. */
+  delivered: boolean
+  /** With no items yet an invoice would be for Rp 0: the line says to add
+   *  the items first, and the buttons wait until there are some (an empty
+   *  invoice could be made, and printed for Rp 0). */
   hasItems: boolean
   dpInvoice: Invoice | null
   pelunasanInvoice: Invoice | null
@@ -360,14 +428,15 @@ function OrderPayment({ orderId, cancelled, hasItems, dpInvoice, pelunasanInvoic
       ) : !dpInvoice ? (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <p className="text-sm text-slate-500 flex-1 dark:text-slate-400">{hasItems ? t('orders.detail.payment.noInvoice') : t('orders.detail.payment.noItemsYet')}</p>
-          <div className="flex flex-wrap gap-2">
-            <button className={hasItems ? 'btn-primary' : 'btn-secondary'} onClick={() => onOpenForm('dp')}>
-              <FileText size={14} aria-hidden /> {t('orders.detail.generateDpInvoice')}
-            </button>
-            <button className="btn-secondary" onClick={() => onOpenForm('cod')}>
-              <FileText size={14} aria-hidden /> {t('orders.detail.generateCodInvoice')}
-            </button>
-          </div>
+          {hasItems && (
+            <div className="flex flex-wrap gap-2">
+              {(delivered ? ['cod', 'dp'] as const : ['dp', 'cod'] as const).map((type, i) => (
+                <button key={type} className={i === 0 ? 'btn-primary' : 'btn-secondary'} onClick={() => onOpenForm(type)}>
+                  <FileText size={14} aria-hidden /> {t(type === 'dp' ? 'orders.detail.generateDpInvoice' : 'orders.detail.generateCodInvoice')}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <div className={`grid divide-y divide-slate-100 sm:divide-y-0 sm:divide-x dark:divide-navy-800 ${full ? '' : 'sm:grid-cols-2'}`}>
@@ -402,10 +471,40 @@ export function OrderDetailPage() {
   const orderId = decodeURIComponent(id ?? '')
   usePresenceHere('order', orderId || undefined)
   const isMobile = useIsMobile()
+  // An upright tablet (under 1024px, beside the sidebar) gets the phone's
+  // item cards too: the table left the name one word wide there, eleven
+  // lines per item, with Hapus scrolled out of reach.
+  const cardItems = useMediaQuery('(max-width: 1023px)') || isMobile
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
 
   const { data: order, isLoading: orderLoading, isError: orderError, error: orderFetchError, refetch: refetchOrder } = orderHooks.useGet(orderId)
+  const { data: deliveries = [] } = deliveryHooks.useList()
+  // Once something has shipped, each line says how much of it has and
+  // what's left (only the order's total "kirim sisa 30 pcs" said so before).
+  const remainingItems = useOrderRemainingItems(orderId || null)
+  const anyShipped = remainingItems.some(r => r.delivered > 0)
+  // Quantities grouped like the amounts beside them ("1.000.000", not 1000000).
+  const qty = (n: number) => groupDigits(String(n))
+  // One line or a group of sizes (a phone's folded row says it for all its
+  // sizes, so what's left shows without unfolding).
+  const shippedNote = (...items: Item[]) => {
+    if (!anyShipped) return null
+    let shipped = 0, left = 0, found = false
+    for (const item of items) {
+      const r = remainingItems.find(x => x.item_name === item.item_name && (x.size ?? '') === (item.size ?? ''))
+      if (!r) continue
+      found = true
+      shipped += Math.min(r.delivered, r.amount)
+      left += r.remaining
+    }
+    if (!found) return null
+    return (
+      <span className={`block text-xs ${left ? 'text-slate-500 dark:text-slate-400' : 'text-green-700 dark:text-green-400'}`}>
+        {left ? t('orders.detail.shippedLeft', { shipped: qty(shipped), left: qty(left) }) : t('orders.detail.allShipped', { shipped: qty(shipped) })}
+      </span>
+    )
+  }
   const {
     data: orderItems = [],
     isLoading: itemsLoading, isError: itemsError, refetch: refetchItems,
@@ -428,6 +527,11 @@ export function OrderDetailPage() {
   const orderInvoices = allInvoices.filter(inv => inv.order_id === orderId)
   const dpInvoice = orderInvoices.find(inv => inv.type === 'dp') ?? null
   const pelunasanInvoice = orderInvoices.find(inv => inv.type === 'pelunasan') ?? null
+  // A paid invoice whose amount follows the items (a paid DP keeps what it
+  // collected): changing an item changes it too, so the item form and the
+  // delete question say so first.
+  const paidItemsInvoice = [pelunasanInvoice, dpInvoice && isFullInvoice(dpInvoice) ? dpInvoice : null]
+    .find(inv => inv?.status === 'paid') ?? null
   // A 0% DP is a full invoice: no DP wording, and no Pelunasan to collect.
   const dpIsFullPayment = !!dpInvoice && (dpInvoice.down_payment ?? 0) === 0
 
@@ -647,6 +751,7 @@ export function OrderDetailPage() {
         cancelled={!!order.cancelled_at}
         orderId={order.id}
         hasItems={orderItems.length > 0}
+        delivered={deliveries.some(d => d.order_id === order.id)}
         dpInvoice={dpInvoice}
         pelunasanInvoice={pelunasanInvoice}
         allInvoices={allInvoices}
@@ -676,6 +781,7 @@ export function OrderDetailPage() {
               editing={editing}
               prefill={duplicating ?? undefined}
               orderItems={orderItems}
+              paidInvoice={paidItemsInvoice}
               onClose={closeForm}
             />
           </Modal>
@@ -689,12 +795,13 @@ export function OrderDetailPage() {
               editing={editing}
               prefill={duplicating ?? undefined}
               orderItems={orderItems}
+              paidInvoice={paidItemsInvoice}
               onClose={closeForm}
             />
           </div>
         )}
         {/* The list scrolls inside a fixed height so Total stays in view. */}
-        {isMobile ? (
+        {cardItems ? (
           <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-50 dark:divide-navy-800/60">
             {orderItems.length === 0 ? (
               <p className="text-center text-slate-500 py-8 dark:text-slate-400">{t('orders.detail.noItemsYetAddOne')}</p>
@@ -713,7 +820,8 @@ export function OrderDetailPage() {
                       <span className="font-mono font-semibold shrink-0">{formatRp(item.sub_total)}</span>
                     </div>
                     <div className={`text-xs text-slate-500 mt-0.5 dark:text-slate-400 ${nameInset ? 'pl-5' : ''}`}>
-                      {item.amount} × {formatRp(item.price)}
+                      {qty(item.amount)} × {formatRp(item.price)}
+                      {shippedNote(item)}
                     </div>
                     <div className={nameInset ? 'pl-5' : ''}>{rowActions(item)}</div>
                   </div>
@@ -740,6 +848,7 @@ export function OrderDetailPage() {
                       <span className="min-w-0">
                         <span className="block font-medium break-words">{group.name}</span>
                         <span className="block text-xs text-slate-500 dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</span>
+                        {shippedNote(...group.items)}
                       </span>
                     </span>
                     <span className="text-right shrink-0">
@@ -756,7 +865,8 @@ export function OrderDetailPage() {
                         <span className="font-mono font-semibold shrink-0">{formatRp(item.sub_total)}</span>
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
-                        {item.amount} × {formatRp(item.price)}
+                        {qty(item.amount)} × {formatRp(item.price)}
+                        {shippedNote(item)}
                       </div>
                       {rowActions(item)}
                     </div>
@@ -791,7 +901,7 @@ export function OrderDetailPage() {
                     <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50 dark:border-navy-800/60 dark:hover:bg-white/5">
                       <td className={`p-4 font-medium ${nameInset ? 'pl-9' : ''}`}>{item.item_name}</td>
                       <td className="p-4">{item.size ?? '—'}</td>
-                      <td className="p-4 text-right">{item.amount}</td>
+                      <td className="p-4 text-right">{qty(item.amount)}{shippedNote(item)}</td>
                       <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
                       <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
                       <td className="p-4 text-right">
@@ -826,7 +936,7 @@ export function OrderDetailPage() {
                         </button>
                       </td>
                       <td className="p-4 text-slate-500 text-xs dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</td>
-                      <td className="p-4 text-right">{groupQty}</td>
+                      <td className="p-4 text-right">{qty(groupQty)}</td>
                       <td className="p-4 text-right font-mono whitespace-nowrap">{uniquePrices.size === 1 ? formatRp(group.items[0].price) : '—'}</td>
                       <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(groupSubtotal)}</td>
                       <td className="p-4" />
@@ -835,7 +945,7 @@ export function OrderDetailPage() {
                       <tr key={item.id} className="border-b border-slate-50 bg-slate-50/60 hover:bg-slate-100 dark:border-navy-800/60 dark:bg-white/5 dark:hover:bg-white/10">
                         <td className="p-4 pl-9 text-slate-400 dark:text-slate-500"><CornerDownRight size={14} aria-hidden /></td>
                         <td className="p-4">{item.size ?? '—'}</td>
-                        <td className="p-4 text-right">{item.amount}</td>
+                        <td className="p-4 text-right">{qty(item.amount)}{shippedNote(item)}</td>
                         <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
                         <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
                         <td className="p-4 text-right">
@@ -865,7 +975,7 @@ export function OrderDetailPage() {
           </table>
         </div>
         )}
-        {orderItems.length > 0 && isMobile && (
+        {orderItems.length > 0 && cardItems && (
           // A quiet footer row, not a solid navy slab: the figure carries it.
           <div className="flex items-center justify-between gap-3 p-4 border-t-2 border-slate-200 bg-slate-50 text-navy-900 dark:border-navy-700 dark:bg-navy-950/40 dark:text-slate-50">
             <span className="font-semibold">{t('orders.detail.total')}</span>
@@ -925,7 +1035,7 @@ export function OrderDetailPage() {
       )}
       {confirmDeleteItem && (
         <ConfirmDialog
-          message={t('orders.detail.deleteConfirm', { name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}` })}
+          message={`${t('orders.detail.deleteConfirm', { name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}` })}${paidItemsInvoice ? ` ${t('orders.itemForm.changesPaidInvoice', { id: paidItemsInvoice.id })}` : ''}`}
           onConfirm={() => { del.mutate(confirmDeleteItem.id); setConfirmDeleteItem(null) }}
           onCancel={() => setConfirmDeleteItem(null)}
         />

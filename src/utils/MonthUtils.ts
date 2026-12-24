@@ -2,6 +2,22 @@ import { format } from 'date-fns'
 import { currentDateLocale } from '@/i18n/dateLocale'
 import i18n from '@/i18n/config'
 
+/** A stored date as the calendar day it is where the app is used, "2026-02-01".
+ *  Older records were saved as Jakarta midnight in
+ *  UTC ("2026-01-31T17:00:00Z"), so their first ten characters read a day
+ *  early: Finance put a payment made on the 1st in the month before, overdue
+ *  counts were a day out, and an edit form showed (and saved back) the day
+ *  before. Newer ones are UTC midnight of the day itself. Both come out right
+ *  read as a local date, as every page that shows a date already does; a
+ *  plain "2026-02-01" is returned as it is. */
+export function localDay(s: string | null | undefined): string {
+  if (!s) return ''
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  const d = new Date(/^\d{4}-\d{2}-\d{2} \d/.test(s) ? s.replace(' ', 'T') : s)
+  if (isNaN(d.getTime())) return s.slice(0, 10)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function isInMonth(dateStr: string | null | undefined, year: number, month: number): boolean {
   if (!dateStr) return false
   const d = new Date(dateStr)
@@ -59,7 +75,7 @@ const MONTH_NAMES_ID = [
  *  format their own dates. */
 export function formatDateShort(dateStr: string | null | undefined): string {
   if (!dateStr) return '—'
-  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  const match = localDay(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/)
   if (!match) return '—'
   const [, year, month, day] = match
   const names = i18n.resolvedLanguage?.startsWith('id') ? MONTH_NAMES_ID : MONTH_NAMES

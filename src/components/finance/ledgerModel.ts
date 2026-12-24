@@ -2,7 +2,7 @@ import i18n from '@/i18n/config'
 import type { FinanceBatch, ProductionRow, OperationRow, Supplier, Order } from '@/types'
 import { CATEGORY_LABELS } from '@/constants/supplierCategories'
 import { lineTotal } from '@/hooks/finance'
-import { isInMonth, isInYear } from '@/utils/MonthUtils'
+import { isInMonth, isInYear, localDay } from '@/utils/MonthUtils'
 
 export type Kind = 'production' | 'operation'
 
@@ -143,7 +143,7 @@ export function inPeriod(date: string, p: Period): boolean {
   switch (p.mode) {
     case 'month': return isInMonth(date, p.year, p.month)
     case 'year': return isInYear(date, p.year)
-    case 'range': return (!p.from || date.slice(0, 10) >= p.from) && (!p.to || date.slice(0, 10) <= p.to)
+    case 'range': return (!p.from || localDay(date) >= p.from) && (!p.to || localDay(date) <= p.to)
     default: return true
   }
 }

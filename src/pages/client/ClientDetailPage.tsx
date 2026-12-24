@@ -151,8 +151,10 @@ export function ClientDetailPage() {
           </div>
         </div>
         {/* Greyed out with nothing to print: the reason shows under it (a
-            tooltip alone never shows on a phone, nor on a disabled button). */}
-        <div className="flex flex-col items-start sm:items-end gap-1">
+            tooltip alone never shows on a phone, nor on a disabled button).
+            Right-aligned, it keeps to the right edge when a long name pushes
+            it onto a line of its own (it floated mid-page on a tablet). */}
+        <div className="flex flex-col items-start sm:items-end sm:ml-auto gap-1">
           <button
             onClick={() => setPrintYear(new Date().getFullYear())}
             disabled={noCatalogue || itemsLoading}

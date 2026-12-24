@@ -2,7 +2,7 @@ import i18n from '@/i18n/config'
 import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { undoToast, undoMessages } from '@/utils/undoToast'
+import { undoToast, undoMessages, dismissUndoToast } from '@/utils/undoToast'
 import { friendlyError } from '@/utils/friendlyError'
 import {
   financeHeaderApi, productionItemApi, operationItemApi, financeBatchApi, budgetApi, recurringCostApi,
@@ -170,6 +170,7 @@ function invalidateFinance(qc: QueryClient) {
 
 /** Reverses the last saved change. */
 export async function undoLast(qc: QueryClient) {
+  dismissUndoToast('kasbon')
   const entry = undoStack.pop()
   if (!entry) {
     undoMessages.nothing()
@@ -211,7 +212,7 @@ export function recordBatches(qc: QueryClient, label: string, results: FinanceBa
   }
   undoStack.push({ label, batch: inverse })
   if (undoStack.length > UNDO_DEPTH) undoStack.shift()
-  undoToast(label, () => undoLast(qc))
+  undoToast(label, () => undoLast(qc), 'kasbon')
 }
 
 /** Saves a batch of Kas Bon changes, with Undo in its toast and on Ctrl+Z. */
@@ -319,6 +320,7 @@ function invalidateBuktiKas(qc: QueryClient) {
 }
 
 async function undoLastBuktiKas(qc: QueryClient) {
+  dismissUndoToast('buktiKas')
   const entry = buktiKasUndoStack.pop()
   if (!entry) {
     undoMessages.nothing()
@@ -345,7 +347,7 @@ function recordBuktiKasBatch(qc: QueryClient, label: string, result: BuktiKasBat
   }
   buktiKasUndoStack.push({ label, batch: inverse })
   if (buktiKasUndoStack.length > UNDO_DEPTH) buktiKasUndoStack.shift()
-  undoToast(label, () => undoLastBuktiKas(qc))
+  undoToast(label, () => undoLastBuktiKas(qc), 'buktiKas')
 }
 
 interface BuktiKasBatchRequest {
@@ -460,7 +462,7 @@ export function usePostRecurringMonth() {
       invalidateFinance(qc)
       qc.invalidateQueries({ queryKey: RECURRING_KEY })
       const n = res.posted?.length ?? 0
-      toast.success(n ? `Added ${n} recurring cost${n === 1 ? '' : 's'}` : 'Already added for this month')
+      toast.success(n ? i18n.t('financeOverview.recurringAdded', { count: n }) : i18n.t('financeOverview.recurringAlreadyAdded'))
     },
     onError: (e: Error) => toast.error(friendlyError(e)),
   })

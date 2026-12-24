@@ -85,7 +85,9 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, menu, pinn
         <button onClick={onBack} className="btn-ghost !px-0" aria-label={t('printToolbar.back')} title={t('printToolbar.back')}>
           <ArrowLeft size={20} />
         </button>
-        <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5">{title}</span>
+        {/* The text in a span of its own: a flex box's bare text can't end in
+            "…", so a long title was cut off mid-number behind the buttons. */}
+        <span className="flex-1 min-w-0 text-sm font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><span className="truncate">{title}</span></span>
         {/* Every button here says what it is. With tools, Layout is the
             first of them; without, it has the bar to itself. */}
         {hasTools ? (
@@ -180,14 +182,20 @@ function ToolsSheet({ children, onClose }: { children: React.ReactNode; onClose:
 export function ZoomButton({ zoom, hidden }: { zoom: PreviewZoom; hidden?: boolean }) {
   const { t } = useTranslation()
   if (!zoom.isMobile || hidden) return null
-  return (
+  // Room under the last page, so its bottom (a DO's GRAND TOTAL) can scroll
+  // up clear of the button instead of sitting under it.
+  return (<>
+    <div aria-hidden className="h-20 print:hidden" />
     <button
       type="button"
       onClick={zoom.toggle}
-      className="print:hidden fixed z-20 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] inline-flex items-center gap-1.5 h-12 px-4 rounded-full bg-navy-900 dark:bg-navy-600 text-white text-sm font-medium shadow-[0_8px_24px_-6px_rgba(15,23,42,0.45)] active:scale-95 transition-transform"
+      // A round magnifier alone, named for screen readers: the labelled pill
+      // ("Ukuran asli") sat on the page's QTY column and box footers while
+      // scrolling, upright as well as sideways.
+      aria-label={zoom.actual ? t('printToolbar.zoomFit') : t('printToolbar.zoomActual')}
+      className="print:hidden fixed z-20 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] inline-flex items-center justify-center w-12 h-12 rounded-full bg-navy-900 dark:bg-navy-600 text-white shadow-[0_8px_24px_-6px_rgba(15,23,42,0.45)] active:scale-95 transition-transform"
     >
-      {zoom.actual ? <ZoomOut size={18} aria-hidden /> : <ZoomIn size={18} aria-hidden />}
-      {zoom.actual ? t('printToolbar.zoomFit') : t('printToolbar.zoomActual')}
+      {zoom.actual ? <ZoomOut size={20} aria-hidden /> : <ZoomIn size={20} aria-hidden />}
     </button>
-  )
+  </>)
 }

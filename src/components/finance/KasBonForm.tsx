@@ -8,7 +8,7 @@ import { useIsDirty, useUnsavedChanges, useAutosaveDraft, loadDraft, clearDraft 
 import { useAuth } from '@/contexts/auth'
 import { ApiError } from '@/api'
 import { SI_UNITS } from '@/utils/Units'
-import { todayISODate } from '@/utils/MonthUtils'
+import { todayISODate, localDay } from '@/utils/MonthUtils'
 import { suggestNextKasBonId } from '@/utils/KasBonId'
 import { parseDelimited } from '@/utils/tableText'
 import { catalogueForSupplier, materialFromText, materialLabel, colorCodeFromText } from '@/data/materialCatalogue'
@@ -19,6 +19,8 @@ import { MaterialColorPicker } from './MaterialColorPicker'
 import { DesignPickerModal, DesignThumb } from './DesignPicker'
 import { designFromText, designLabel, designsFor } from '@/data/designs'
 import type { SupplierDesign } from '@/types'
+import { onAmountPaste } from '@/utils/NumberFormat'
+import { fullOrderId } from '@/utils/orderId'
 
 interface KasBonFormProps {
   kind: Kind
@@ -38,11 +40,16 @@ interface KasBonFormProps {
 const isBlank = (d: DraftLine) => !d.name.trim() && !d.category.trim() && !d.price.trim()
 
 /** A Kas Bon with all its lines, entered in one go. */
+// A phone shows each line's fields under small captions (Jml, Satuan,
+// Harga, Pesanan): a filled-in field didn't say what it was. A computer
+// has the column headings instead (`dock:contents` drops the wrapper).
+const CAPTION = 'dock:hidden block mb-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400'
+
 export function KasBonForm({ kind, headers, suppliers, orders, categories, headerId: existingId, lines: initialLines, defaultSupplierId, orderId, onClose }: KasBonFormProps) {
   const { t } = useTranslation()
   const existing = existingId ? headers.find(h => h.id === existingId) : undefined
   const defaults = (k: Kind): Partial<DraftLine> => (k === 'production' ? { supplier_id: defaultSupplierId ?? suppliers[0]?.id ?? 0 } : {})
-  const [date, setDate] = useState(existing?.date?.slice(0, 10) ?? todayISODate())
+  const [date, setDate] = useState((existing?.date ? localDay(existing.date) : todayISODate()))
   const [id, setId] = useState(existing?.id ?? suggestNextKasBonId(headers))
   const [idTouched, setIdTouched] = useState(!!existing)
   const [description, setDescription] = useState(existing?.description ?? '')
@@ -157,10 +164,10 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
       // Only a Kas Bon opened for editing has its date and description changed;
       // typing an existing ID just adds lines to it.
       // Only the one that changed, so someone else's edit to the other stands.
-      if (existing && (target.date.slice(0, 10) !== date || target.description !== desc)) {
+      if (existing && (localDay(target.date) !== date || target.description !== desc)) {
         batch.header_update = [{
           id: target.id,
-          ...(target.date.slice(0, 10) !== date ? { date } : {}),
+          ...(localDay(target.date) !== date ? { date } : {}),
           ...(target.description !== desc ? { description: desc } : {}),
         }]
       }
@@ -168,7 +175,9 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
       batch = { new_headers: [{ id: headerId, date, description: desc }] }
     }
     save.mutate({
-      batch: draftsToBatch(filled, target?.id ?? headerId, batch),
+      // "012" is 012/KMA/26 (see fullOrderId); it was refused as an order
+      // that doesn't exist.
+      batch: draftsToBatch(filled.map(l => ({ ...l, order_id: fullOrderId(l.order_id, orders) })), target?.id ?? headerId, batch),
       label: t('kasBon.savedLinesOn', { count: filled.length, id: target?.id ?? headerId }),
     }, {
       onSuccess: () => { clearDraft(draftKey); onClose() },
@@ -280,11 +289,18 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                     <span className="hidden dock:flex text-slate-400 dark:text-slate-500" title={prod ? t('kasBon.productionLine') : t('kasBon.operationCost')}>
                       {prod ? <Factory size={14} /> : <Wrench size={14} />}
                     </span>
+                    {/* Phones: every field captioned, as Jml, Harga and the rest
+                        are (Pemasok / Kategori and the name were placeholders only). */}
+                    <label className="block col-span-2 dock:contents">
+                    <span className={CAPTION}>{prod ? t('ledger.columns.supplier') : t('ledger.columns.category')}</span>
                     {prod ? (
                       <select
                         data-line-first
-                        className="field col-span-2 dock:col-span-1 !py-1.5"
+                        className="field w-full dock:col-span-1 !py-1.5"
                         aria-label={t('ledger.columns.supplier')}
+                        // The column cuts a long name ("PT. TEKSTIL NUS"): the
+                        // whole of it shows on hover, as on the other fields here.
+                        title={supplierName}
                         value={l.supplier_id || ''}
                         onChange={e => setLine(l.key, { supplier_id: Number(e.target.value) })}
                         {...keys}
@@ -295,20 +311,25 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                     ) : (
                       <input
                         data-line-first
-                        className="field col-span-2 dock:col-span-1 !py-1.5"
+                        className="field w-full dock:col-span-1 !py-1.5"
                         aria-label={t('ledger.columns.category')}
                         placeholder={t('kasBon.categoryPlaceholder')}
                         list={categoryListId}
+                        title={l.category || undefined}
                         value={l.category}
                         onChange={e => setLine(l.key, { category: e.target.value.toUpperCase() })}
                         {...keys}
                       />
                     )}
+                    </label>
+                    <label className="block col-span-2 dock:contents">
+                    <span className={CAPTION}>{prod ? t('ledger.columns.bahan') : t('ledger.columns.item')}</span>
                     <input
-                      className="field col-span-2 dock:col-span-1 !py-1.5"
+                      className="field w-full dock:col-span-1 !py-1.5"
                       aria-label={prod ? t('ledger.columns.bahan') : t('ledger.columns.item')}
                       placeholder={catalogue ? t('kasBon.namePlaceholderCatalogue') : prod ? t('kasBon.namePlaceholderProduction') : t('kasBon.namePlaceholderOperation')}
                       value={l.name}
+                      title={l.name || undefined}
                       list={catalogue ? `material-catalogue-${catalogue.id}` : lineDesigns.length ? `designs-${l.supplier_id}` : undefined}
                       onChange={e => {
                         const name = e.target.value.toUpperCase()
@@ -326,8 +347,11 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                       }}
                       {...keys}
                     />
+                    </label>
                     {prod ? (
                       <>
+                        <label className="block dock:contents">
+                        <span className={CAPTION}>{t('ledger.columns.qty')}</span>
                         <input
                           className="field !py-1.5 text-right"
                           inputMode="decimal"
@@ -338,13 +362,19 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                           onChange={e => setLine(l.key, { qty: e.target.value.replace(/[^\d.,]/g, '') })}
                           {...keys}
                         />
+                        </label>
+                        <label className="block dock:contents">
+                        <span className={CAPTION}>{t('ledger.columns.unit')}</span>
                         <select className="field !py-1.5" aria-label={t('ledger.columns.unit')} value={l.unit} onChange={e => setLine(l.key, { unit: e.target.value })} {...keys}>
                           {[...new Set([...SI_UNITS, l.unit])].map(u => <option key={u} value={u}>{u}</option>)}
                         </select>
+                        </label>
                       </>
                     ) : (
                       <span className="hidden dock:block dock:col-span-2" />
                     )}
+                    <label className="block dock:contents">
+                    <span className={CAPTION}>{t('ledger.columns.price')}</span>
                     <input
                       className="field !py-1.5 text-right font-mono"
                       inputMode="numeric"
@@ -353,17 +383,32 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                       value={l.price ? Number(l.price).toLocaleString('id-ID') : ''}
                       onChange={e => setLine(l.key, { price: e.target.value.replace(/\D/g, '').slice(0, 12) })}
                       {...keys}
+                      // Rows pasted from Excel fill several lines; a single
+                      // amount like "1.500.000,50" keeps its rupiah only.
+                      onPaste={e => {
+                        keys.onPaste(e)
+                        if (!e.defaultPrevented) onAmountPaste(d => setLine(l.key, { price: d.slice(0, 12) }))(e)
+                      }}
                     />
-                    <span className="text-right font-mono text-sm text-slate-700 tabular-nums dark:text-slate-300" aria-label={t('ledger.columns.total')}>{formatRp(draftTotal(l))}</span>
+                    </label>
+                    <div className="text-right dock:contents">
+                    <span className={`${CAPTION} text-right`} aria-hidden>{t('ledger.columns.total')}</span>
+                    <span className="block text-right font-mono text-sm text-slate-700 tabular-nums dark:text-slate-300" aria-label={t('ledger.columns.total')}>{formatRp(draftTotal(l))}</span>
+                    </div>
+                    <label className="block col-span-2 dock:contents">
+                    <span className={CAPTION}>{t('ledger.columns.order')}</span>
                     <input
                       className="field col-span-2 dock:col-span-1 !py-1.5 min-h-[2.125rem] font-mono text-xs"
                       placeholder={t('ledger.columns.order')}
                       aria-label={t('ledger.orderOptional')}
                       list={orderListId}
+                      title={l.order_id ? [l.order_id, orders.find(o => o.id === l.order_id)?.company].filter(Boolean).join(' · ') : undefined}
                       value={l.order_id}
                       onChange={e => setLine(l.key, { order_id: e.target.value.toUpperCase() })}
+                      onBlur={() => { const full = fullOrderId(l.order_id, orders); if (full !== l.order_id) setLine(l.key, { order_id: full }) }}
                       {...keys}
                     />
+                    </label>
                     <button type="button" onClick={() => removeLine(l.key)} className="hidden dock:block justify-self-end p-2 -m-1 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 dark:text-slate-500" title={t('kasBon.removeLine')} aria-label={t('kasBon.removeLine')}>
                       <Trash2 size={14} />
                     </button>

@@ -20,7 +20,7 @@ import {
 } from '@/hooks'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { SI_UNITS } from '@/utils/Units'
-import { formatDateShort, shortMonthLabel as monthShort, monthLabel } from '@/utils/MonthUtils'
+import { formatDateShort, shortMonthLabel as monthShort, monthLabel, localDay } from '@/utils/MonthUtils'
 import { parseDelimited } from '@/utils/tableText'
 import { CATEGORY_COLORS } from '@/constants/supplierCategories'
 import { colorFromText, catalogueForSupplier, materialFromText, materialLabel, colorCodeFromText } from '@/data/materialCatalogue'
@@ -340,7 +340,10 @@ export function Ledger({ kind, initial, title }: {
   const sortValue = useCallback((r: LedgerRow): string | number => {
     switch (sort.key) {
       case 'header_id': return kasBonOrder(r.header_id)
-      case 'date': return `${r.date.slice(0, 10)}|${String(kasBonOrder(r.header_id)).padStart(9, '0')}|${String(r.id).padStart(9, '0')}`
+      // Newest Kas Bon first, but its own lines in the order typed (the tie
+      // below): with each line's id in this key, newest-first turned a Kas
+      // Bon's lines upside down (TOYOBO, OXFORD, NUSANTARA came out reversed).
+      case 'date': return `${localDay(r.date)}|${String(kasBonOrder(r.header_id)).padStart(9, '0')}`
       case 'group': return groupName(r).toLowerCase()
       case 'order_id': return r.order_id ?? ''
       case 'name': return r.name.toLowerCase()
@@ -352,7 +355,9 @@ export function Ledger({ kind, initial, title }: {
     const dir = sort.dir === 'asc' ? 1 : -1
     return [...visible].sort((a, b) => {
       const x = sortValue(a), y = sortValue(b)
-      return (x < y ? -1 : x > y ? 1 : 0) * dir
+      // Lines of one Kas Bon that tie (same date) stay in the order typed,
+      // as on its print; they came out newest first.
+      return (x < y ? -1 : x > y ? 1 : 0) * dir || (a.header_id === b.header_id ? a.id - b.id : 0)
     })
   }, [visible, sortValue, sort.dir])
 
@@ -617,7 +622,7 @@ export function Ledger({ kind, initial, title }: {
   const columns = useMemo<LedgerCol[]>(() => [
     ...(!byKasBon ? [
       { key: 'header_id', header: t('ledger.columns.kasBon'), width: '6.5rem', sortKey: 'header_id' as SortKey, field: 'header_id' as EditField, type: 'text' as const, suggestions: headerSuggestions, value: (r: LedgerRow) => r.header_id, render: (r: LedgerRow) => <span className="font-mono text-xs">{r.header_id}</span> },
-      { key: 'date', header: t('common.date'), width: '6.5rem', sortKey: 'date' as SortKey, field: 'date' as EditField, type: 'date' as const, value: (r: LedgerRow) => r.date.slice(0, 10), render: (r: LedgerRow) => <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{formatDateShort(r.date)}</span> },
+      { key: 'date', header: t('common.date'), width: '6.5rem', sortKey: 'date' as SortKey, field: 'date' as EditField, type: 'date' as const, value: (r: LedgerRow) => localDay(r.date), render: (r: LedgerRow) => <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{formatDateShort(r.date)}</span> },
       { key: 'description', header: t('ledger.columns.description'), width: '11rem', field: 'description' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.description, render: (r: LedgerRow) => <span className="block truncate text-slate-600 dark:text-slate-300" title={(r.description ?? '').length > 24 ? r.description ?? undefined : undefined}>{r.description}</span> },
     ] : []),
     ...(kind === 'production' ? [
@@ -802,7 +807,7 @@ export function Ledger({ kind, initial, title }: {
           {editable ? (
             <EditableCell
               type="date"
-              value={first.date.slice(0, 10)}
+              value={localDay(first.date)}
               format={v => <span className="text-slate-600 text-xs whitespace-nowrap dark:text-slate-400">{formatDateShort(v)}</span>}
               onSave={v => editHeader(key, first, { date: String(v) })}
             />
@@ -902,7 +907,8 @@ export function Ledger({ kind, initial, title }: {
               data-kbd="search"
               aria-keyshortcuts="/"
               className="field !pl-8 !py-1.5"
-              placeholder={t('ledger.searchPlaceholder')}
+              // The "/" shortcut is for a keyboard; a phone's box just says Search.
+              placeholder={isMobile ? t('ledger.searchPlaceholder').replace(/\s*\/\s*$/, '') : t('ledger.searchPlaceholder')}
               value={filters.q}
               onChange={e => setFilter('q', e.target.value)}
             />
@@ -915,6 +921,13 @@ export function Ledger({ kind, initial, title }: {
             </button>
           )}
           <PeriodPicker value={filters.period} onChange={p => setFilter('period', p)} />
+          {/* A search looks through every month: said under the filters
+              (the header said "all months" while the picker still read
+              December). Its own line at the end: in the row, it pushed the
+              selects onto a second line at 1440px. */}
+          {searching && (
+            <span role="status" className="order-last basis-full -mt-1 text-xs text-slate-500 dark:text-slate-400">{t('ledger.searchAllMonths', { period: periodLabel(filters.period) })}</span>
+          )}
           {/* A deliberate 2-up grid below `sm:`, Group-by spanning the full
              second row — the three selects used to each land alone on their
              own full-width-looking line (auto-width inside a wrapped flex

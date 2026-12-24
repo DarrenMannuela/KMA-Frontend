@@ -13,9 +13,10 @@ import type { Order, CreateOrderRequest } from '@/types'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { todayISODate } from '@/utils/MonthUtils'
+import { todayISODate, localDay } from '@/utils/MonthUtils'
 import { PresenceDots } from '@/components/presence/Presence'
 import { CompanyCell } from '@/components/ui/CompanyCell'
+import { DOC_ID_PATTERN } from '@/utils/limits'
 
 // ─── ID auto-numbering ────────────────────────────────────────────────────
 // Order IDs are "NNN/KMA/YY", numbered from 001 each year.
@@ -50,7 +51,7 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
     po_number:  editing?.po_number ?? '',
     // Default new orders to today (local date: the UTC one is yesterday
     // before 07:00 in Jakarta), still editable.
-    date:       editing?.date ? editing.date.split('T')[0] : todayISODate(),
+    date:       editing?.date ? localDay(editing.date) : todayISODate(),
   })
 
   // Picking a client fills Company, unless it was typed by hand.
@@ -131,12 +132,13 @@ function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () =>
 
   return (
     <Form onSubmit={handleSubmit} className="space-y-4">
-      <FormField label={t('orders.id')} required>
+      <FormField label={t('orders.id')} required invalid={t('serverErrors.badDocId')}>
         <div className="flex items-center gap-2">
           <UppercaseField
             className="field font-mono"
             placeholder={t('orders.idPlaceholder')}
             maxLength={40}
+            pattern={DOC_ID_PATTERN}
             value={form.id ?? ''}
             onChange={setId}
           />
@@ -214,6 +216,15 @@ export function OrdersPage() {
     for (const it of items) m.set(it.order_id, (m.get(it.order_id) ?? 0) + it.sub_total)
     return m
   }, [items])
+  // The discount its invoices give (the largest, as a DP and its Pelunasan
+  // can both carry it): the value shown is what the client is billed, so it
+  // matches "Lunas" beside it (Rp 3.400.000 showed for Rp 3.315.000 paid).
+  const discount = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const inv of invoices) if (inv.status !== 'cancelled' && (inv.discount ?? 0) > 0) m.set(inv.order_id, Math.max(m.get(inv.order_id) ?? 0, inv.discount ?? 0))
+    return m
+  }, [invoices])
+  const billed = (id: string) => Math.max(0, (value.get(id) ?? 0) - (discount.get(id) ?? 0))
 
   const paymentBadge = (r: Order) => {
     const st = orderPaymentStatus(r.id, invoices, !!r.cancelled_at)
@@ -260,9 +271,10 @@ export function OrdersPage() {
           ) : <span className="text-slate-500 dark:text-slate-400" title={t('orders.notLinked')}>—</span> },
         { header: t('orders.columns.poNumber'), key: 'po_number',   secondary: true, wideOnly: 'xl', edit: { type: 'text', uppercase: true, value: r => r.po_number ?? '' }, // A long PO is cut short (whole on hover), so it doesn't squeeze the company to four lines.
           render: r => <span className="block max-w-[11rem] truncate font-mono text-xs" title={r.po_number ?? undefined}>{r.po_number ?? '—'}</span> },
-        { header: t('orders.columns.date'),      key: 'date', card: 'meta',        wideOnly: 'lg', edit: { type: 'date', value: r => r.date ? r.date.slice(0, 10) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
-        { header: t('orders.columns.value'),     key: 'value', card: 'amount', align: 'right', sortValue: r => value.get(r.id) ?? 0, render: r => <span className="block text-right">
-            {value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(value.get(r.id)!)}</span> : <span className="font-sans font-normal text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span>}
+        { header: t('orders.columns.date'),      key: 'date', card: 'meta',        wideOnly: 'lg', edit: { type: 'date', value: r => r.date ? localDay(r.date) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
+        { header: t('orders.columns.value'),     key: 'value', card: 'amount', align: 'right', sortValue: r => billed(r.id), render: r => <span className="block text-right">
+            {value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(billed(r.id))}</span> : <span className="font-sans font-normal text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span>}
+            {!!discount.get(r.id) && !!value.get(r.id) && <span className="block text-[10px] text-slate-500 whitespace-nowrap dark:text-slate-400">{t('orders.afterDiscount', { amount: formatRp(discount.get(r.id)!) })}</span>}
             {/* Upright tablet: the payment badge under the value, its column left out. */}
             <span className="tablet-only mt-1">{paymentBadge(r)}</span>
           </span> },

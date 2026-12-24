@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { undoToast, undoMessages } from '@/utils/undoToast'
+import { undoToast, undoMessages, dismissUndoToast } from '@/utils/undoToast'
 import { friendlyError } from '@/utils/friendlyError'
 import { catalogueApi } from '@/api'
 import type { CatalogueBatch, CatalogueBatchResult, Client, Item, Order } from '@/types'
@@ -46,6 +46,7 @@ function invalidateCatalogue(qc: QueryClient) {
 
 /** Reverses the last catalogue change. */
 export async function undoCatalogue(qc: QueryClient) {
+  dismissUndoToast('catalogue')
   const entry = undoStack.pop()
   if (!entry) {
     undoMessages.nothing()
@@ -78,7 +79,7 @@ export function recordCatalogue(qc: QueryClient, clientId: number, label: string
   }
   undoStack.push({ label, batch: inverse })
   if (undoStack.length > UNDO_DEPTH) undoStack.shift()
-  undoToast(label, () => undoCatalogue(qc))
+  undoToast(label, () => undoCatalogue(qc), 'catalogue')
 }
 
 export interface CatalogueRequest {

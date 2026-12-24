@@ -2,12 +2,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { useDateLocale } from '@/i18n/dateLocale'
-import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, productionHooks, operationHooks, useBudgets, useRecurringCosts } from '@/hooks'
+import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, productionHooks, operationHooks, useBudgets, useRecurringCosts, buktiKasHooks } from '@/hooks'
 import { receivables, budgetUsage, monthKey, dueOn } from '@/components/finance/financeStats'
 import { fromProduction, fromOperation } from '@/components/finance/ledgerModel'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { formatRp } from '@/utils/money'
 import type { Invoice } from '@/types'
+import { localDay } from '@/utils/MonthUtils'
 
 /** What needs attention, worked out from data the app already has — no
  *  server of its own. Each has an id for the situation it's about (an
@@ -19,6 +20,9 @@ export interface AppNotification {
   tone: 'danger' | 'warning' | 'info'
   title: string
   detail: string
+  /** Kept apart from `detail` so a long client name is the part cut short,
+   *  never the amount ("PT SINAR JAYA ABADI … · R…"). */
+  amount?: string
   href: string
 }
 
@@ -49,6 +53,7 @@ export function useNotifications() {
   const { data: operations = [] } = operationHooks.useList()
   const { data: budgets = [] } = useBudgets()
   const { data: recurring = [] } = useRecurringCosts()
+  const { data: buktiKas = [] } = buktiKasHooks.useList()
   const [read, setRead] = useState<Set<string>>(loadRead)
 
   const list = useMemo<AppNotification[]>(() => {
@@ -60,12 +65,13 @@ export function useNotifications() {
     const out: AppNotification[] = []
 
     // Overdue invoices, most overdue first.
-    for (const r of receivables(invoices, orders, clients, now)) {
+    // What's still owed, less instalments paid through Bukti Kas.
+    for (const r of receivables(invoices, orders, clients, now, buktiKas)) {
       if (r.daysLate <= 0) continue
       out.push({
         id: `inv-overdue:${r.invoice.id}`, kind: 'overdue', tone: 'danger',
         title: t('notifications.overdue', { id: r.invoice.id, count: r.daysLate }),
-        detail: `${r.client} · ${formatRp(r.amount)}`,
+        detail: r.client, amount: formatRp(r.amount),
         href: `/invoice/${encodeURIComponent(r.invoice.id)}`,
       })
     }
@@ -79,7 +85,7 @@ export function useNotifications() {
       out.push({
         id: `inv-due:${inv.id}`, kind: 'dueSoon', tone: 'warning',
         title: days === 0 ? t('notifications.dueToday', { id: inv.id }) : t('notifications.dueSoon', { id: inv.id, count: days }),
-        detail: `${inv.kepada_yth} · ${formatRp(invoiceAmount(inv, invoices))}`,
+        detail: inv.kepada_yth, amount: formatRp(invoiceAmount(inv, invoices)),
         href: `/invoice/${encodeURIComponent(inv.id)}`,
       })
     }
@@ -88,7 +94,7 @@ export function useNotifications() {
     for (const o of orders) {
       // A cancelled order isn't waiting to be invoiced.
       if (!withItems.has(o.id) || !o.date || o.cancelled_at) continue
-      const age = daysBetween(o.date.slice(0, 10), today)
+      const age = daysBetween(localDay(o.date), today)
       if (age < NOT_INVOICED_AFTER_DAYS) continue
       if (invoices.some(i => i.order_id === o.id)) continue
       out.push({
@@ -122,7 +128,7 @@ export function useNotifications() {
       })
     }
     return out
-  }, [invoicesRaw, orders, clients, items, production, operations, budgets, recurring, t, dateLocale])
+  }, [invoicesRaw, orders, clients, items, production, operations, budgets, recurring, buktiKas, t, dateLocale])
 
   const unread = list.filter(n => !read.has(n.id))
   const markRead = useCallback((ids: string[]) => {

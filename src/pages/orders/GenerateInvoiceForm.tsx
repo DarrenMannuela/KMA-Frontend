@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
@@ -7,13 +7,15 @@ import { RotateCcw, Building2 } from 'lucide-react'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { invoiceAmount } from '@/utils/invoiceAmount'
+import { paidByLines, stillOwed } from '@/utils/paidInParts'
 import { invoicesApi, ApiError } from '@/api'
 import { invoiceHooks, clientHooks, clientContactHooks, buktiKasHooks } from '@/hooks'
 import { useIsDirty, useUnsavedChanges } from '@/hooks/useUnsavedChanges'
 import type { Order, Item, Invoice, CreateInvoiceRequest, UpdateInvoiceRequest } from '@/types'
 import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { friendlyError } from '@/utils/friendlyError'
-import { todayISODate } from '@/utils/MonthUtils'
+import { todayISODate, localDay } from '@/utils/MonthUtils'
+import { DOC_ID_PATTERN } from '@/utils/limits'
 
 // "NNN/KMA/YY" for this year. Older invoices may carry a ".N" suffix
 // ("076.1/KMA/26"); the scan allows it, new suggestions never use it.
@@ -42,9 +44,15 @@ interface Props {
   onClose: () => void
 }
 
+// MULAI PRODUKSI's default: after the D/P for a DP invoice, after the PO
+// for one paid in one go (COD).
+const START_AFTER_DP = 'Setelah D/P sudah di terima'
+const START_AFTER_PO = 'Setelah PO di terima'
+
 export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType, prefillFrom, clientId, onClose }: Props) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const qc = useQueryClient()
   // If this list failed to load, the duplicate-ID check and the suggested number
   // can't be trusted; the form says so (the backend still rejects duplicates).
@@ -58,6 +66,8 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
   // Paid by a Bukti Kas line: its paid date follows that Bukti Kas.
   const { data: buktiKas = [] } = buktiKasHooks.useList()
   const paidVia = existingInvoice ? buktiKas.find(b => b.invoice_id === existingInvoice.id)?.header_id ?? null : null
+  // Lines paying it but not all of it yet: an instalment, not "paid by".
+  const leftAfterLines = paidVia && existingInvoice?.status === 'unpaid' ? stillOwed(existingInvoice, invoices, paidByLines(buktiKas)) : null
 
   // A string while editing, so the field can be emptied. COD starts at 0%,
   // a DP at 50%.
@@ -79,18 +89,21 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
     alamat:         existingInvoice?.alamat         ?? prefillFrom?.alamat         ?? '',
     email:          existingInvoice?.email          ?? prefillFrom?.email          ?? '',
     telp:           existingInvoice?.telp           ?? prefillFrom?.telp           ?? '',
-    start_produksi: existingInvoice?.start_produksi ?? prefillFrom?.start_produksi ?? 'Setelah D/P sudah di terima',
+    // A COD invoice has no D/P to wait for: production starts on the PO.
+    start_produksi: existingInvoice?.start_produksi ?? prefillFrom?.start_produksi ?? (forcedType === 'cod' ? START_AFTER_PO : START_AFTER_DP),
     lama_produksi:  existingInvoice?.lama_produksi  ?? prefillFrom?.lama_produksi  ?? '2 - 3 Minggu Hari Kerja (Senin - Jumat)',
     total:          total,
-    discount:       existingInvoice?.discount       ?? 0,
+    // A new Pelunasan takes its DP invoice's discount: the DP's paper
+    // already printed PELUNASAN less it, and the Pelunasan billed it all.
+    discount:       existingInvoice?.discount       ?? prefillFrom?.discount       ?? 0,
     tanggal:        existingInvoice?.tanggal
-                      ? new Date(existingInvoice.tanggal).toISOString().split('T')[0]
+                      ? localDay(existingInvoice.tanggal)
                       : todayISODate(),
     due_date:       existingInvoice?.due_date
-                      ? new Date(existingInvoice.due_date).toISOString().split('T')[0]
+                      ? localDay(existingInvoice.due_date)
                       : '',
     paid_date:      existingInvoice?.paid_date
-                      ? new Date(existingInvoice.paid_date).toISOString().split('T')[0]
+                      ? localDay(existingInvoice.paid_date)
                       : '',
     status:         existingInvoice?.status         ?? 'unpaid',
   })
@@ -122,6 +135,18 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       alamat: contact.address ? contact.address.toUpperCase() : p.alamat,
     }))
   }
+
+  // A new invoice starts with the client's primary contact picked (Untuk,
+  // Telp, Email), as a new delivery does; Untuk was required yet empty.
+  const primaryPicked = useRef(false)
+  useEffect(() => {
+    if (existingInvoice || prefillFrom || primaryPicked.current || form.untuk.trim() || contactId) return
+    const primary = contacts.find(c => c.is_primary)
+    if (!primary) return
+    primaryPicked.current = true
+    handleContactChange(String(primary.id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contacts, existingInvoice, prefillFrom])
 
   // A Pelunasan takes what the DP invoice collected — prefillFrom is always
   // the current DP invoice (see OrderDetailPage), so this stays live even when
@@ -231,7 +256,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       toast.success(t('invoiceForm.created'))
       dropLeftover()
       onClose()
-      navigate(`/invoice/${encodeURIComponent(inv.id)}`)
+      navigate(`/invoice/${encodeURIComponent(inv.id)}`, { state: { backTo: location.pathname } })
     },
     onError: (e: Error) => {
       // Someone else took this number first: say so and offer the next free one.
@@ -258,7 +283,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       toast.success(t('invoiceForm.updated'))
       dropLeftover()
       onClose()
-      navigate(`/invoice/${encodeURIComponent(inv.id)}`)
+      navigate(`/invoice/${encodeURIComponent(inv.id)}`, { state: { backTo: location.pathname } })
     },
     onError: (e: Error) => {
       if (e instanceof ApiError && e.status === 409) {
@@ -289,7 +314,23 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
   // The form as it opened: an edit sends only what differs from it.
   const [openedWith] = useState(buildPayload)
 
+  // An order with no items yet: the invoice would be for Rp 0 (one could be
+  // made and printed that way).
+  const noItems = !existingInvoice && total <= 0
+  // Or one a discount takes down to Rp 0 (a DP asks its down payment; a COD
+  // or Pelunasan what's left after the discount): it saved, and printed
+  // PELUNASAN 0, with a warning only once the discount was bigger still.
+  const asks = downPayment > 0 && forcedType !== 'pelunasan' ? downPayment : ar
+  // Editing one too, when it's the discount that does it (a Pelunasan left
+  // at 0 by a 100% DP, with no discount, can still be saved as it is).
+  // On a DP invoice it's the Pelunasan the discount empties: the DP was still
+  // asked for, on an order that came to nothing after it.
+  const discountTakesAll = form.discount > 0 && ar <= 0
+  const zeroInvoice = !noItems && (asks <= 0 || discountTakesAll) && (!existingInvoice || form.discount > 0)
+
   const handleSubmit = (confirmed = false) => {
+    if (noItems) { toast.error(t('invoiceForm.noItems')); return }
+    if (zeroInvoice) { toast.error(asks > 0 ? t('invoiceForm.discountTakesRest', { amount: formatRp(remaining) }) : t('invoiceForm.zeroAmount')); return }
     if (blockedByPaidPelunasan) { toast.error(t('invoiceForm.switch.blocked', { id: leftoverPelunasan!.id })); return }
     if (changesPaidAmount && !confirmed) { setConfirmPaidChange(true); return }
     if (!form.id) { toast.error(t('invoiceForm.idRequired')); return }
@@ -319,6 +360,12 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
     // the Save row can stay pinned to its bottom edge (see Modal).
     <Form onSubmit={() => handleSubmit()} className="space-y-5">
 
+      {noItems && (
+        <p role="alert" className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 text-sm text-amber-700 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400">
+          {t('invoiceForm.noItems')}
+        </p>
+      )}
+
       {existingInvoice && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 text-sm text-amber-700 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400">
           <Trans i18nKey="invoiceForm.updatingExisting" values={{ id: existingInvoice.id }} components={{ mono: <span className="font-mono font-semibold" /> }} />
@@ -332,9 +379,9 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
 
       {/* One column on phones: fixed columns left fields too narrow. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <FormField label={t('common.invoiceNo')} required>
+        <FormField label={t('common.invoiceNo')} required invalid={t('serverErrors.badDocId')}>
           <div className="flex items-center gap-2">
-            <UppercaseField className="field font-mono" placeholder={t('common.example', { example: '076/KMA/26' })} maxLength={40}
+            <UppercaseField className="field font-mono" placeholder={t('common.example', { example: '076/KMA/26' })} maxLength={40} pattern={DOC_ID_PATTERN}
               value={form.id} onChange={setId} />
             {!existingInvoice && (
               <button
@@ -374,7 +421,13 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
                 inputMode="numeric"
                 placeholder="0"
                 value={dpPercent}
-                onChange={e => setDpPercent(e.target.value.replace(/[^\d]/g, ''))}
+                onChange={e => {
+                  const v = e.target.value.replace(/[^\d]/g, '')
+                  setDpPercent(v)
+                  // Going to 0% (paid in one go) or back: the untouched default start follows.
+                  setForm(p => p.start_produksi === START_AFTER_DP && !Number(v) ? { ...p, start_produksi: START_AFTER_PO }
+                    : p.start_produksi === START_AFTER_PO && Number(v) ? { ...p, start_produksi: START_AFTER_DP } : p)
+                }}
                 onBlur={() => setDpPercent(String(dpPercentNum))}
               />
               <span className="text-slate-500 text-sm shrink-0 dark:text-slate-400">%</span>
@@ -451,7 +504,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             <UppercaseField className="field" placeholder={t('delivery.form.contactPersonPlaceholder')}
               value={form.untuk} onChange={v => setForm(p => ({ ...p, untuk: v }))} />
           </FormField>
-          <FormField label="Alamat" required>
+          <FormField label={t('invoiceForm.alamat')} required>
             <UppercaseField as="textarea" className="field" rows={2} placeholder={t('delivery.form.addressPlaceholder')}
               value={form.alamat}
               onChange={v => setForm(p => ({ ...p, alamat: v }))} />
@@ -470,7 +523,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             <FormField label="Email">
               <input className="field" type="email" value={form.email ?? ''} onChange={set('email')} />
             </FormField>
-            <FormField label="Telp">
+            <FormField label={t('invoiceForm.telp')}>
               <UppercaseField className="field" value={form.telp ?? ''}
                 onChange={v => setForm(p => ({ ...p, telp: v }))} />
             </FormField>
@@ -481,11 +534,11 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
         <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.productionInfo')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FormField label="Start Produksi">
+          <FormField label={t('invoiceForm.startProduksi')}>
             <UppercaseField className="field" value={form.start_produksi ?? ''}
               onChange={v => setForm(p => ({ ...p, start_produksi: v }))} />
           </FormField>
-          <FormField label="Lama Produksi">
+          <FormField label={t('invoiceForm.lamaProduksi')}>
             <UppercaseField className="field" value={form.lama_produksi ?? ''}
               onChange={v => setForm(p => ({ ...p, lama_produksi: v }))} />
           </FormField>
@@ -502,8 +555,12 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
           </FormField>
           <FormField label={t('invoiceForm.discount')}>
             <input className="field font-mono" type="text" inputMode="numeric"
-              ref={discountField.ref} value={discountField.display} onChange={discountField.onChange} />
-            {discountExceedsRemaining && (
+              ref={discountField.ref} value={discountField.display} onChange={discountField.onChange} onPaste={discountField.onPaste} onBlur={discountField.onBlur} />
+            {zeroInvoice ? (
+              <p role="alert" className="text-xs font-medium text-red-600 mt-1 dark:text-red-400">
+                {asks > 0 ? t('invoiceForm.discountTakesRest', { amount: formatRp(remaining) }) : t('invoiceForm.zeroAmount')}
+              </p>
+            ) : discountExceedsRemaining && (
               <p className="text-xs text-red-500 mt-1">
                 {t('invoiceForm.discountExceeds', { amount: formatRp(remaining) })}
               </p>
@@ -515,19 +572,32 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             <span className="text-slate-500 dark:text-slate-400">{t('orders.detail.total')}</span>
             <span className="font-mono">{formatRp(form.total)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500 dark:text-slate-400">
-              {forcedType === 'dp' ? `D/P (${dpPercentNum}%)` : forcedType === 'cod' ? t('common.downPayment') : t('invoiceForm.alreadyPaidDp')}
-            </span>
-            <span className="font-mono text-green-700 dark:text-green-400">{formatRp(downPayment)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-500 dark:text-slate-400">{t('invoiceForm.remaining')}</span>
-            <span className="font-mono">{formatRp(remaining)}</span>
-          </div>
+          {/* Only the lines that say something: no "DP Rp 0" on a COD, and
+              no Sisa repeating the last line when there's no discount. */}
+          {downPayment > 0 && (
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">
+                {forcedType === 'dp' ? `D/P (${dpPercentNum}%)` : t('invoiceForm.alreadyPaidDp')}
+              </span>
+              <span className="font-mono text-green-700 dark:text-green-400">{formatRp(downPayment)}</span>
+            </div>
+          )}
+          {form.discount > 0 && (
+            <>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">{t('invoiceForm.remaining')}</span>
+                <span className="font-mono">{formatRp(remaining)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400">{t('invoiceForm.discount')}</span>
+                <span className="font-mono">({formatRp(form.discount)})</span>
+              </div>
+            </>
+          )}
           <div className="flex justify-between font-semibold border-t border-slate-200 pt-1.5 dark:border-navy-700">
-            <span>Pelunasan (AR)</span>
-            <span className="font-mono text-red-600 dark:text-red-400">{formatRp(ar)}</span>
+            {/* A DP form shows the balance to come; the others what this bills. */}
+            <span>{forcedType === 'dp' ? 'Pelunasan' : t('invoiceForm.remainingToCollect')}</span>
+            <span className="font-mono text-navy-900 dark:text-slate-100">{formatRp(ar)}</span>
           </div>
         </div>
       </div>
@@ -535,7 +605,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
         <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.dates')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <FormField label="Tanggal Invoice" required>
+          <FormField label={t('invoiceForm.tanggalInvoice')} required>
             <input className="field" type="date" value={form.tanggal} onChange={set('tanggal')} />
           </FormField>
           <FormField label={t('invoiceForm.dueDate')}>
@@ -550,7 +620,8 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             <input className="field" type="date" value={form.paid_date ?? ''} onChange={set('paid_date')} max={todayISODate()}
               disabled={!!paidVia || form.status === 'cancelled'} />
             <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
-              {paidVia ? t('invoiceForm.paidViaBuktiKas', { id: paidVia }) : t('invoiceForm.paidDateHint')}
+              {leftAfterLines != null ? t('invoiceForm.paidInPartsVia', { amount: formatRp(leftAfterLines) })
+                : paidVia ? t('invoiceForm.paidViaBuktiKas', { id: paidVia }) : t('invoiceForm.paidDateHint')}
             </p>
           </FormField>
         </div>
@@ -590,14 +661,19 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
       {/* Empty required fields are said under each field on save (see Form);
           a taken number and a paid Pelunasan are said above already. */}
       <div className="form-actions flex gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
-        <button type="submit" className="btn-primary" disabled={busy || idAlreadyExists || blockedByPaidPelunasan}>
+        <button type="submit" className="btn-primary" disabled={busy || idAlreadyExists || blockedByPaidPelunasan || noItems || zeroInvoice}>
           {busy ? t('common.saving') : existingInvoice ? t('orders.detail.updateInvoice') : t('invoiceForm.generateInvoice')}
         </button>
         <button type="button" className="btn-secondary" onClick={() => guardClose(onClose)}>{t('common.cancel')}</button>
       </div>
       {confirmPaidChange && existingInvoice && paidBefore != null && (
         <ConfirmDialog
-          message={t('invoiceForm.switch.confirmPaid', { id: existingInvoice.id, before: formatRp(paidBefore), after: formatRp(paidAfter) })}
+          // Paid by Bukti Kas lines: what they add up to is what was
+          // received, so a bigger amount makes it unpaid again (the server
+          // re-checks it), rather than counting the new amount as received.
+          message={paidVia
+            ? t('invoiceForm.switch.confirmPaidByLines', { id: existingInvoice.id, before: formatRp(paidBefore), after: formatRp(paidAfter) })
+            : t('invoiceForm.switch.confirmPaid', { id: existingInvoice.id, before: formatRp(paidBefore), after: formatRp(paidAfter) })}
           confirmLabel={t('invoiceForm.switch.confirmPaidLabel')}
           onConfirm={() => { setConfirmPaidChange(false); handleSubmit(true) }}
           onCancel={() => setConfirmPaidChange(false)}

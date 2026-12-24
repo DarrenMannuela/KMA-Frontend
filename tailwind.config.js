@@ -15,6 +15,9 @@ export default {
         // gets the mobile drawer. Used wherever the sidebar's docked state
         // is decided — keep every one of those spots on `dock:`, not `md:`.
         dock: { raw: '(min-width: 768px) and (min-height: 500px)' },
+        // A phone on its side: under 500px of height, where every pinned
+        // row (a sheet's title, its Save row) costs a field.
+        short: { raw: '(max-height: 499px)' },
       },
       fontFamily: {
         display: ['"Sora"', 'sans-serif'],

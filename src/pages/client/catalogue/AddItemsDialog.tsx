@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
 import { Form, FormField, UppercaseField, YearInput } from '@/components/ui'
 import { useCatalogueBatch } from '@/hooks/catalogue'
-import { groupDigits, stripCommas } from '@/utils/NumberFormat'
+import { groupDigits, onAmountPaste, stripCommas } from '@/utils/NumberFormat'
+import { MAX_UNIT_PRICE } from '@/utils/limits'
 import type { ClientItem } from '@/types'
 import { compareSizes, PRESET_SIZES, yearStart } from './catalogueModel'
 
@@ -42,8 +43,14 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
   // No size picked: one item without a size.
   const rows = sizes.length ? sizes : ['']
   const priceOf = (s: string) => own[s] ?? allPrice
+  // Said under the price before saving: the server refused it only after.
+  // Each said under its own field: the one for all sizes, or the size list.
+  const tooBig = (v: string | undefined) => Number(v || 0) > MAX_UNIT_PRICE
+  const allTooBig = tooBig(allPrice)
+  const sizeTooBig = sizes.length > 1 && sizes.some(s => tooBig(own[s]))
+  const priceTooBig = allTooBig || sizeTooBig
 
-  const submit = () => save.mutate({
+  const submit = () => !priceTooBig && save.mutate({
     label: sizes.length ? t('catalogue.add.addedSizes', { name: name.trim(), count: sizes.length }) : t('catalogue.add.added', { name: name.trim() }),
     batch: {
       client_id: clientId,
@@ -75,7 +82,7 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
                 {s}
               </button>
             ))}
-            <input className="field !w-32 !py-1 text-sm" placeholder={t('catalogue.add.otherSizes')} aria-label={t('catalogue.add.otherSizes')} value={custom}
+            <input className="field !w-40 !py-1 text-sm" placeholder={t('catalogue.add.otherSizes')} aria-label={t('catalogue.add.otherSizes')} value={custom}
               onChange={e => setCustom(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustom() } }}
               onBlur={addCustom} />
@@ -86,7 +93,11 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
         <div className="grid grid-cols-2 gap-3">
           <FormField label={sizes.length > 1 ? t('catalogue.add.priceEverySize') : t('orders.detail.price')}>
             <input className="field font-mono" inputMode="numeric" placeholder={t('catalogue.add.optional')}
-              value={groupDigits(allPrice)} onChange={e => setAllPrice(stripCommas(e.target.value).slice(0, 10))} />
+              value={groupDigits(allPrice)} onChange={e => setAllPrice(stripCommas(e.target.value).slice(0, 10))}
+              // "1.500.000,50" or "1,500,000" pasted: the rupiah, not 150.000.050.
+              onPaste={onAmountPaste(d => setAllPrice(d.slice(0, 10)))}
+              aria-invalid={allTooBig || undefined} />
+            {allTooBig && <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{t('serverErrors.badPrice')}</p>}
           </FormField>
           <FormField label={t('catalogue.add.forYear')} invalid={t('formCheck.year')}>
             <YearInput value={priceYear} onChange={setPriceYear} />
@@ -102,6 +113,8 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
                 <input className="field !py-1 font-mono flex-1 min-w-0" inputMode="numeric" aria-label={t('qOrders.priceForSize', { size: s })} placeholder={allPrice ? groupDigits(allPrice) : t('catalogue.item.pricePlaceholder')}
                   value={own[s] != null ? groupDigits(own[s]) : ''}
                   onChange={e => { const v = stripCommas(e.target.value).slice(0, 10); setOwn(p => ({ ...p, [s]: v })) }}
+                  onPaste={onAmountPaste(d => setOwn(p => ({ ...p, [s]: d.slice(0, 10) })))}
+                  aria-invalid={tooBig(own[s]) || undefined}
                   onBlur={() => setOwn(p => { const n = { ...p }; if (!n[s]) delete n[s]; return n })} />
                 {existing.has(exact(name, s)) && <span className="badge-amber text-[10px]">{t('catalogue.add.alreadyThere')}</span>}
                 <button type="button" className="btn-ghost !p-1" title={t('catalogue.add.leaveOut')} aria-label={`${t('catalogue.add.leaveOut')}: ${s}`} onClick={() => toggle(s)}><X size={13} aria-hidden /></button>
@@ -109,13 +122,18 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
             ))}
           </div>
         )}
+        {sizeTooBig && (
+          <p role="alert" className="-mt-2 text-xs font-medium text-red-600 dark:text-red-400">
+            {t('catalogue.add.sizePriceTooBig', { sizes: sizes.filter(s => tooBig(own[s])).join(', ') })} {t('serverErrors.badPrice')}
+          </p>
+        )}
         {sizes.length <= 1 && name && existing.has(exact(name, sizes[0] ?? '')) && (
           <p className="text-xs text-amber-700 dark:text-amber-400">{t('catalogue.add.alreadyInCatalogue', { year: priceYear })}</p>
         )}
 
         {/* An empty name is said under the field on save (see Form). */}
         <div className="form-actions flex gap-2 pt-1">
-          <button type="submit" className="btn-primary" disabled={save.isPending}>
+          <button type="submit" className="btn-primary" disabled={save.isPending || priceTooBig}>
             {save.isPending ? t('common.saving') : sizes.length > 1 ? t('catalogue.add.addSizesButton', { count: sizes.length }) : t('catalogue.addItem')}
           </button>
           <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>

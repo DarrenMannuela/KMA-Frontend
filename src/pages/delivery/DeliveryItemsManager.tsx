@@ -5,6 +5,8 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
+import { markSaved } from '@/utils/markSaved'
+import { groupDigits } from '@/utils/NumberFormat'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { deliveryHooks, deliveryItemHooks, useOrderRemainingItems } from '@/hooks'
 import { refreshIfStale } from '@/hooks/crud'
@@ -23,6 +25,9 @@ import { changedFields } from '@/utils/changedFields'
 // numbers only, as typed or pasted; the cap on a quantity still applies.
 const wholeNumber = (raw: string) => Number(raw.replace(/\D/g, '').slice(0, 7))
 
+// One message at a time about the line being added (it stayed beside the
+// "added" toast once fixed).
+const ADD_PROBLEM = 'delivery-add-problem'
 const emptyQuickAddItem = () => ({ item_name: '', size: '', amount: 1, box_number: null as number | null })
 
 // Alternating badge colors just to make adjacent boxes visually distinct at
@@ -64,6 +69,11 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
   const [quickAdd, setQuickAdd] = useState(emptyQuickAddItem())
   const [missing, setMissing] = useState(false)
   const [duplicatingFrom, setDuplicatingFrom] = useState<DeliveryItem | null>(null)
+  // Salin on a line with nothing of it left to send splits it instead: the
+  // amount typed moves from that line into the new one (another box). It
+  // said "Maks 0 tersedia", and splitting 30 into 15 + 15 took five steps.
+  const [splitFrom, setSplitFrom] = useState<DeliveryItem | null>(null)
+  const update = deliveryItemHooks.useUpdate()
   const [editingItem, setEditingItem] = useState<DeliveryItem | null>(null)
   // Confirm-before-delete for every item row — see DeliveryItemRow's own
   // onRequestDelete comment for why this lives here instead of per-row.
@@ -73,7 +83,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
   const isDO = (selectedDelivery?.type ?? 'DO') === 'DO'
   const orderId = selectedDelivery?.order_id ?? null
   const remainingItems = useOrderRemainingItems(orderId, editingItem?.id)
-  const maxAmount = orderId
+  const maxAmount = splitFrom ? splitFrom.amount - 1 : orderId
     ? (remainingItems.find(r => r.item_name === quickAdd.item_name && (r.size ?? '') === (quickAdd.size ?? ''))?.remaining ?? null)
     : null
 
@@ -164,10 +174,17 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
   const focusPanel = () => panelRef.current?.querySelector<HTMLElement>('select, input:not([type=hidden]), textarea')?.focus()
   useEffect(() => { if (open && !isMobile) focusPanel() }, [open, isMobile, duplicatingFrom])
 
-  const openAdd = () => { setDuplicatingFrom(null); setQuickAdd(emptyQuickAddItem()); setMissing(false); setOpen(true) }
+  const openAdd = () => { setDuplicatingFrom(null); setSplitFrom(null); setQuickAdd(emptyQuickAddItem()); setMissing(false); setOpen(true) }
   const openDuplicate = (item: DeliveryItem) => {
     setDuplicatingFrom(item)
-    setQuickAdd({ item_name: item.item_name, size: item.size ?? '', amount: item.amount, box_number: item.box_number })
+    // No more than is left of it to send: copying a full box offered its
+    // whole amount again, more than the order has.
+    const left = orderId ? remainingItems.find(r => r.item_name === item.item_name && (r.size ?? '') === (item.size ?? ''))?.remaining : undefined
+    const split = isDO && left === 0 && item.amount > 1
+    setSplitFrom(split ? item : null)
+    setQuickAdd(split
+      ? { item_name: item.item_name, size: item.size ?? '', amount: Math.floor(item.amount / 2), box_number: (item.box_number ?? 0) + 1 }
+      : { item_name: item.item_name, size: item.size ?? '', amount: left != null ? Math.max(0, Math.min(item.amount, left)) : item.amount, box_number: item.box_number })
     setMissing(false)
     setOpen(true)
   }
@@ -175,11 +192,11 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
   const handleAdd = () => {
     if (!quickAdd.item_name) {
       setMissing(true)
-      toast.error(t('delivery.items.itemNameRequired'))
+      toast.error(t('delivery.items.itemNameRequired'), { id: ADD_PROBLEM })
       return
     }
     if (maxAmount != null && quickAdd.amount > maxAmount) {
-      toast.error(t('delivery.items.onlyMaxLeft', { max: maxAmount }))
+      toast.error(splitFrom ? t('delivery.items.splitMax', { max: maxAmount }) : t('delivery.items.onlyMaxLeft', { max: maxAmount }), { id: ADD_PROBLEM })
       return
     }
     setMissing(false)
@@ -190,8 +207,12 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
       amount:      quickAdd.amount || 1,
       box_number:   quickAdd.box_number,
     }
-    create.mutate(payload, {
+    const add = () => create.mutate(payload, {
       onSuccess: () => {
+        // The problem it had before is fixed: its message goes.
+        toast.dismiss(ADD_PROBLEM)
+        setSplitFrom(null)
+        markSaved(panelRef.current ?? document.activeElement)
         // Only the item-level fields reset — the delivery itself is fixed
         // by the page, so the next box/item can be typed straight away
         // without reopening the panel.
@@ -200,6 +221,10 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
         if (!isMobile) requestAnimationFrame(focusPanel)
       },
     })
+    // A split takes the amount off its line first, so the order's count
+    // has room for the new one.
+    if (splitFrom) update.mutate({ id: splitFrom.id, body: { amount: splitFrom.amount - payload.amount } }, { onSuccess: add })
+    else add()
   }
 
   if (!deliveryId) {
@@ -225,7 +250,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
               <PackagePlus size={14} aria-hidden /> {t('delivery.items.addAllLeft')}
             </button>
           )}
-          <button className={`${open && !isMobile ? 'btn-secondary' : 'btn-primary'} flex items-center gap-1 !py-1.5 text-sm`} onClick={open ? () => setOpen(false) : openAdd} aria-expanded={open}>
+          <button className={`${open && !isMobile ? 'btn-secondary' : 'btn-primary'} flex items-center gap-1 !py-1.5 text-sm`} onClick={open ? () => { setOpen(false); setSplitFrom(null) } : openAdd} aria-expanded={open}>
             {open && !isMobile
               ? <><X size={14} /> {t('common.close')}</>
               : <><Plus size={14} /> {isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}</>}
@@ -252,7 +277,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             </div>
             <FormField label={t('delivery.items.boxNumber')}>
               <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={addAllBox ?? ''}
-                placeholder={t('delivery.items.boxNumberPlaceholder')}
+                placeholder={t('delivery.items.boxNumberExample')}
                 onChange={e => setAddAllBox(wholeNumber(e.target.value) || null)} />
               <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('delivery.items.addAllBoxHint')}</p>
             </FormField>
@@ -269,8 +294,8 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
       {/* On phones the form opens as a popup instead of pushing the lists down. */}
       {open && isMobile && (
         <Modal
-          title={isDO ? (duplicatingFrom ? t('delivery.items.duplicateItem') : t('delivery.items.addItem')) : (duplicatingFrom ? t('delivery.items.duplicateDocument') : t('delivery.items.addDocument'))}
-          onClose={() => setOpen(false)}
+          title={splitFrom ? t('delivery.items.splitTitle') : isDO ? (duplicatingFrom ? t('delivery.items.duplicateItem') : t('delivery.items.addItem')) : (duplicatingFrom ? t('delivery.items.duplicateDocument') : t('delivery.items.addDocument'))}
+          onClose={() => { setOpen(false); setSplitFrom(null) }}
         >
           <Form onSubmit={handleAdd} className="space-y-4">
             <div className="space-y-2">
@@ -282,7 +307,9 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
               </span>
               {duplicatingFrom && (
                 <div className="bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-400">
-                  {t('delivery.items.duplicatedFrom', { name: duplicatingFrom.item_name })}
+                  {splitFrom
+                    ? t('delivery.items.splitFrom', { name: `${splitFrom.item_name}${splitFrom.size ? ` · ${splitFrom.size}` : ''}`, amount: splitFrom.amount, box: splitFrom.box_number ?? '—' })
+                    : t('delivery.items.duplicatedFrom', { name: duplicatingFrom.item_name })}
                 </div>
               )}
             </div>
@@ -329,7 +356,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
 
             <FormField label={isDO ? t('delivery.items.boxNumber') : t('delivery.items.packageCode')}>
               <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={quickAdd.box_number ?? ''}
-                placeholder={t('delivery.items.boxNumberPlaceholder')}
+                placeholder={t('delivery.items.boxNumberExample')}
                 onChange={e => setQuickAdd(p => ({ ...p, box_number: wholeNumber(e.target.value) || null }))} />
             </FormField>
 
@@ -360,7 +387,9 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             </span>
             {duplicatingFrom && (
               <div className="bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-400">
-                {t('delivery.items.duplicatedFrom', { name: duplicatingFrom.item_name })}
+                {splitFrom
+                    ? t('delivery.items.splitFrom', { name: `${splitFrom.item_name}${splitFrom.size ? ` · ${splitFrom.size}` : ''}`, amount: splitFrom.amount, box: splitFrom.box_number ?? '—' })
+                    : t('delivery.items.duplicatedFrom', { name: duplicatingFrom.item_name })}
               </div>
             )}
           </div>
@@ -412,7 +441,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
 
           <FormField label={isDO ? t('delivery.items.boxNumber') : t('delivery.items.packageCode')}>
             <input className="field" type="text" inputMode="numeric" pattern="[0-9]*" value={quickAdd.box_number ?? ''}
-              placeholder={t('delivery.items.boxNumberPlaceholder')}
+              placeholder={t('delivery.items.boxNumberExample')}
               onChange={e => setQuickAdd(p => ({ ...p, box_number: wholeNumber(e.target.value) || null }))} />
             <FieldHint />
           </FormField>
@@ -615,10 +644,18 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
 
       {confirmDeleteItem && (
         <ConfirmDialog
-          message={t('delivery.items.deleteConfirm', {
-            name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}`,
-            context: isDO ? t('delivery.items.deliveryContext') : t('delivery.items.documentListContext'),
-          })}
+          // Which of the item's lines: the same item sits in several boxes,
+          // and the name alone didn't say which one was going.
+          message={confirmDeleteItem.box_number
+            ? t('delivery.items.deleteLineConfirm', {
+              name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}`,
+              qty: groupDigits(String(confirmDeleteItem.amount)), box: confirmDeleteItem.box_number,
+              context: isDO ? t('delivery.items.deliveryContext') : t('delivery.items.documentListContext'),
+            })
+            : t('delivery.items.deleteConfirm', {
+              name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''} × ${groupDigits(String(confirmDeleteItem.amount))}`,
+              context: isDO ? t('delivery.items.deliveryContext') : t('delivery.items.documentListContext'),
+            })}
           onConfirm={() => { del.mutate(confirmDeleteItem.id); setConfirmDeleteItem(null) }}
           onCancel={() => setConfirmDeleteItem(null)}
         />
@@ -660,20 +697,22 @@ function DeliveryItemRow({
     : null
 
   const startEdit = () => { setAmount(item.amount); setBoxnumber(item.box_number); setEditing(true) }
-  const cancelEdit = () => setEditing(false)
+  // A refused save's notice goes once the line is saved or left (it stayed
+  // under the "updated" one, over the page's buttons).
+  const cancelEdit = () => { toast.dismiss(ADD_PROBLEM); setEditing(false) }
   const save = () => {
     if (!(amount >= 1)) {
-      toast.error(t('serverErrors.badQty'))
+      toast.error(t('serverErrors.badQty'), { id: ADD_PROBLEM })
       return
     }
     if (maxAmount != null && amount > maxAmount) {
-      toast.error(t('delivery.items.onlyMaxLeft', { max: maxAmount }))
+      toast.error(t('delivery.items.onlyMaxLeft', { max: maxAmount }), { id: ADD_PROBLEM })
       return
     }
     // Only what changed, so someone else's edit to the other field stands.
     const body = changedFields({ amount, box_number }, { amount: item.amount, box_number: item.box_number ?? null })
-    if (!Object.keys(body).length) { setEditing(false); return }
-    update.mutate({ id: item.id, body }, { onSuccess: () => setEditing(false) })
+    if (!Object.keys(body).length) { cancelEdit(); return }
+    update.mutate({ id: item.id, body }, { onSuccess: cancelEdit })
   }
 
   if (editing) {
@@ -688,11 +727,14 @@ function DeliveryItemRow({
                 type="text" inputMode="numeric" pattern="[1-9][0-9]*" autoFocus
                 className="field"
                 value={amount}
-                onChange={e => {
-                  const val = wholeNumber(e.target.value)
-                  setAmount(maxAmount != null ? Math.min(val, maxAmount) : val)
-                }}
+                onChange={e => setAmount(wholeNumber(e.target.value))}
               />
+              {/* Says what's left instead of quietly turning 40 into 35. */}
+              {maxAmount != null && (
+                <p className={`text-xs mt-1 ${amount > maxAmount ? 'font-medium text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                  {t('delivery.items.maxAvailable', { max: maxAmount })}
+                </p>
+              )}
             </FormField>
             <FormField label={isDO ? t('delivery.items.boxLabel') : t('delivery.items.packageLabel')}>
               <input
@@ -729,17 +771,21 @@ function DeliveryItemRow({
             type="text" inputMode="numeric" pattern="[0-9]*" autoFocus
             className="field text-right w-20 ml-auto"
             value={amount}
-            onChange={e => {
-              const val = wholeNumber(e.target.value)
-              setAmount(maxAmount != null ? Math.min(val, maxAmount) : val)
-            }}
+            aria-label={`${t('delivery.items.amount')} · ${item.item_name}${item.size ? ` ${item.size}` : ''}`}
+            aria-invalid={maxAmount != null && amount > maxAmount ? true : undefined}
+            title={maxAmount != null ? t('delivery.items.maxAvailable', { max: maxAmount }) : undefined}
+            onChange={e => setAmount(wholeNumber(e.target.value))}
           />
+          {maxAmount != null && amount > maxAmount && (
+            <p className="text-xs mt-1 font-medium text-red-600 dark:text-red-400">{t('delivery.items.maxAvailable', { max: maxAmount })}</p>
+          )}
         </td>
         <td className="p-2 text-right">
           <input
             type="text" inputMode="numeric" pattern="[0-9]*"
             className="field text-right w-20 ml-auto"
             placeholder="—"
+            aria-label={`${isDO ? t('delivery.items.boxLabel') : t('delivery.items.packageLabel')} · ${item.item_name}${item.size ? ` ${item.size}` : ''}`}
             value={box_number ?? ''}
             onChange={e => setBoxnumber(wholeNumber(e.target.value) || null)}
           />
@@ -758,6 +804,9 @@ function DeliveryItemRow({
     )
   }
 
+  // Each button names its line for a screen reader ("Ubah APRON · L"), the
+  // visible word first; a list of bare "Ubah" didn't say which.
+  const named = (verb: string) => `${verb} ${item.item_name}${isDO && item.size ? ` · ${item.size}` : ''}`
   // Text buttons with an icon, quiet until pointed at (red for Delete).
   const ACTION = 'inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-slate-500 transition-colors dark:text-slate-400'
   if (isMobile) {
@@ -780,19 +829,19 @@ function DeliveryItemRow({
             (Hapus used to drop onto a line of its own). */}
         <div className="flex items-center -ml-2 mt-1 flex-wrap">
           <button className={`${ACTION} tap px-1.5 !gap-1 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
-            onClick={() => onDuplicate(item)}>
+            aria-label={named(t('delivery.items.copy'))} onClick={() => onDuplicate(item)}>
             <Copy size={14} aria-hidden /> {t('delivery.items.copy')}
           </button>
           <button className={`${ACTION} tap px-1.5 !gap-1 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.editTooltip')}
-            onClick={startEdit}>
+            aria-label={named(t('delivery.items.edit'))} onClick={startEdit}>
             <Pencil size={14} aria-hidden /> {t('delivery.items.edit')}
           </button>
           <button className={`${ACTION} tap px-1.5 !gap-1 active:bg-slate-100 dark:active:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
-            onClick={() => onFullEdit(item)}>
+            aria-label={named(t('delivery.items.changeItem'))} onClick={() => onFullEdit(item)}>
             <Replace size={14} aria-hidden /> {t('delivery.items.changeItem')}
           </button>
           <button className={`${ACTION} tap px-1.5 !gap-1 ml-auto text-red-600 active:bg-red-50 dark:text-red-400 dark:active:bg-red-500/10`}
-            onClick={() => onRequestDelete(item)}>
+            aria-label={named(t('delivery.items.delete'))} onClick={() => onRequestDelete(item)}>
             <Trash2 size={14} aria-hidden /> {t('delivery.items.delete')}
           </button>
         </div>
@@ -809,19 +858,19 @@ function DeliveryItemRow({
       <td className="p-3 text-right">
         <div className="flex items-center justify-end gap-0.5">
           <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
-            onClick={() => onDuplicate(item)}>
+            aria-label={named(t('delivery.items.copy'))} onClick={() => onDuplicate(item)}>
             <Copy size={12} aria-hidden /> {t('delivery.items.copy')}
           </button>
           <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.editTooltip')}
-            onClick={startEdit}>
+            aria-label={named(t('delivery.items.edit'))} onClick={startEdit}>
             <Pencil size={12} aria-hidden /> {t('delivery.items.edit')}
           </button>
           <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
-            onClick={() => onFullEdit(item)}>
+            aria-label={named(t('delivery.items.changeItem'))} onClick={() => onFullEdit(item)}>
             <Replace size={12} aria-hidden /> {t('delivery.items.changeItem')}
           </button>
           <button className={`${ACTION} px-1.5 py-1 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10`}
-            onClick={() => onRequestDelete(item)}>
+            aria-label={named(t('delivery.items.delete'))} onClick={() => onRequestDelete(item)}>
             <Trash2 size={12} aria-hidden /> {t('delivery.items.delete')}
           </button>
         </div>
@@ -859,11 +908,11 @@ function DeliveryOrderForm({ editing, onClose }: { editing: DeliveryItem; onClos
 
   const handleSubmit = () => {
     if (maxAmount != null && form.amount > maxAmount) {
-      toast.error(t('delivery.items.onlyMaxLeft', { max: maxAmount }))
+      toast.error(t('delivery.items.onlyMaxLeft', { max: maxAmount }), { id: ADD_PROBLEM })
       return
     }
     const payload = { ...form, size: form.size || null }
-    update.mutate({ id: editing.id, body: payload }, { onSuccess: onClose })
+    update.mutate({ id: editing.id, body: payload }, { onSuccess: () => { toast.dismiss(ADD_PROBLEM); onClose() } })
   }
 
   return (

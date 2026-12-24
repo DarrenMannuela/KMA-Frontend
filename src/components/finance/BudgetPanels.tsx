@@ -14,6 +14,7 @@ import type { RecurringCost } from '@/types'
 import { Meter } from './FinanceCharts'
 import { budgetLabel, budgetUsage, monthKey } from './financeStats'
 import type { LedgerRow } from './ledgerModel'
+import { onAmountPaste } from '@/utils/NumberFormat'
 
 /** "2026-11" (a recurring cost's last month added) as "November 2026". */
 function postedLabel(key: string): string {
@@ -96,18 +97,21 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
 
   const save = async () => {
     const failed: string[] = []
+    let saved = 0
     for (const r of rows) {
       const amount = Number(values[`${r.scope}|${r.category}`] || 0)
       if (amount !== current(r.scope, r.category)) {
-        try { await setBudget.mutateAsync({ scope: r.scope, category: r.category, amount }) }
+        try { await setBudget.mutateAsync({ scope: r.scope, category: r.category, amount }); saved++ }
         catch { failed.push(r.label) }
       }
     }
     if (newCategory.trim() && Number(values.__new || 0) > 0) {
-      try { await setBudget.mutateAsync({ scope: 'operation', category: newCategory.trim().toUpperCase(), amount: Number(values.__new) }) }
+      try { await setBudget.mutateAsync({ scope: 'operation', category: newCategory.trim().toUpperCase(), amount: Number(values.__new) }); saved++ }
       catch { failed.push(newCategory.trim()) }
     }
     if (failed.length) { toast.error(t('finance.budgets.saveFailed', { items: failed.join(', ') })); return }
+    // Says it's done (the dialog just closed before).
+    if (saved) toast.success(t('finance.budgets.saved', { count: saved }))
     onClose()
   }
 
@@ -122,7 +126,8 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
               <span className={`flex-1 text-sm ${r.category ? 'text-slate-600 pl-3 dark:text-slate-300' : 'font-medium text-navy-900 dark:text-slate-50'}`}>{r.label}</span>
               <input className="field !w-40 text-right font-mono" inputMode="numeric" placeholder="—"
                 value={values[k] ? Number(values[k]).toLocaleString('id-ID') : ''}
-                onChange={e => setValues(v => ({ ...v, [k]: e.target.value.replace(/\D/g, '').slice(0, 12) }))} />
+                onChange={e => setValues(v => ({ ...v, [k]: e.target.value.replace(/\D/g, '').slice(0, 12) }))}
+                onPaste={onAmountPaste(d => setValues(v => ({ ...v, [k]: d.slice(0, 12) })))} />
             </label>
           )
         })}
@@ -131,7 +136,8 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
           <input className="field !w-40 text-right font-mono" inputMode="numeric" placeholder="—"
             value={values.__new ? Number(values.__new).toLocaleString('id-ID') : ''}
             aria-label={t('finance.budgets.amountEachMonth')}
-            onChange={e => setValues(v => ({ ...v, __new: e.target.value.replace(/\D/g, '').slice(0, 12) }))} />
+            onChange={e => setValues(v => ({ ...v, __new: e.target.value.replace(/\D/g, '').slice(0, 12) }))}
+            onPaste={onAmountPaste(d => setValues(v => ({ ...v, __new: d.slice(0, 12) })))} />
         </div>
         <div className="form-actions flex gap-2 pt-2">
           <button type="submit" className="btn-primary" disabled={setBudget.isPending}>{t('finance.budgets.saveBudgets')}</button>
@@ -162,6 +168,9 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
     month: key,
     header_id: suggestNextKasBonId(headers, now.getFullYear()),
     date: `${key}-${String(now.getDate()).padStart(2, '0')}`,
+    // Named in the app's language on the sheet and the printed Kas Bon
+    // ("BIAYA RUTIN DESEMBER 2026"; the server wrote "RECURRING COSTS 2026-12").
+    description: t('finance.budgets.recurringKasBon', { month: monthLabel(now.getFullYear(), now.getMonth()) }).toUpperCase(),
   })
 
   const startNew = () => setEditing({ active: true, category: '', description: '', price: 0, last_posted: '' })
@@ -236,7 +245,7 @@ function RecurringEditor({ value, categories, onSave, onDelete, onClose }: {
           <input className="field" value={v.description ?? ''} onChange={e => setV({ ...v, description: e.target.value.toUpperCase() })} placeholder={t('finance.budgets.descriptionPlaceholder')} />
         </FormField>
         <FormField label={t('finance.budgets.amountEachMonth')} required invalid={t('formCheck.moreThanZero', { field: t('finance.budgets.amountEachMonth') })}>
-          <input className="field font-mono" inputMode="numeric" pattern=".*[1-9].*" value={v.price ? v.price.toLocaleString('id-ID') : ''} onChange={e => setV({ ...v, price: Number(e.target.value.replace(/\D/g, '').slice(0, 12)) })} />
+          <input className="field font-mono" inputMode="numeric" pattern=".*[1-9].*" value={v.price ? v.price.toLocaleString('id-ID') : ''} onChange={e => setV({ ...v, price: Number(e.target.value.replace(/\D/g, '').slice(0, 12)) })} onPaste={onAmountPaste(d => setV({ ...v, price: Number(d.slice(0, 12)) }))} />
         </FormField>
         <div className="form-actions flex items-center gap-2 pt-1">
           <button type="submit" className="btn-primary">{t('common.save')}</button>

@@ -1,8 +1,9 @@
 import { invoiceAmount, liveDownPayment, balanceDue } from '@/utils/invoiceAmount'
 import { CancelledStamp } from '@/components/print/CancelledStamp'
-import { useState, useEffect, useLayoutEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { useBack } from '@/hooks/useBack'
 import { useTranslation } from 'react-i18next'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useQuery } from '@tanstack/react-query'
@@ -43,6 +44,10 @@ function useAutoWidthInput(text: string, font: string, minWidthPx = 60) {
   return width
 }
 
+// The purpose line's room: the page's 170mm between its margins, less the
+// box's own 16px padding each side.
+const PURPOSE_LINE_PX = (170 * 96) / 25.4 - 32
+
 // ── Print-critical layout: the company's paper kwitansi (A4, exact mm) ──
 const PAGE_STYLE: CSSProperties = {
   width: '210mm', minHeight: '148mm', padding: '18mm 20mm',
@@ -58,8 +63,48 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
   return (
     <div className="flex mb-2.5 last:mb-0">
       <span className={`${LABEL_COL_W} shrink-0`}>{label}</span>
-      <span>: {children}</span>
+      <span className="shrink-0 whitespace-pre">: </span>
+      <span className="flex-1 min-w-0">{children}</span>
     </div>
+  )
+}
+
+/** A one-line field that wraps onto more lines instead of running past the
+ *  box (a long client name, the amount in words), on screen and on paper. */
+function WrapField({ value, onChange, caret }: {
+  value: string; onChange: (v: string) => void
+  /** Where the caret is while typing here (null when elsewhere); given a
+   *  place on mount, typing carries on there (this took the place of a
+   *  one-line field mid-word). */
+  caret?: React.MutableRefObject<number | null>
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const at = caret?.current
+    if (el && at != null) { el.focus(); el.setSelectionRange(at, at); if (caret) caret.current = at }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const track = caret && ((e: React.SyntheticEvent<HTMLTextAreaElement>) => { caret.current = e.currentTarget.selectionStart })
+  // Every render: the text, the font size or the width may have changed.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  })
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={e => { track?.(e); onChange(e.target.value.replace(/\s*\n\s*/g, ' ')) }}
+      onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
+      onFocus={track} onSelect={track}
+      onBlur={caret && (() => { caret.current = null })}
+      style={{ font: 'inherit' }}
+      className="block w-full resize-none overflow-hidden border-none bg-transparent p-0"
+    />
   )
 }
 
@@ -158,7 +203,7 @@ export function KwitansiPrintPage() {
   usePrintLightBody()
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const back = useBack(`/invoice/${encodeURIComponent(id ?? '')}`)
   const invoiceId = decodeURIComponent(id ?? '')
   const { rekening, setRekening } = useRekening()
   const [method, setMethod] = useState<PaymentMethod>('transfer')
@@ -196,6 +241,12 @@ export function KwitansiPrintPage() {
   const pelunasanInvoice = invoice?.type === 'pelunasan'
     ? invoice
     : allInvoices.find(i => i.order_id === invoice?.order_id && i.type === 'pelunasan')
+  // The order's discount, on the invoice that bills the balance (the
+  // Pelunasan, or a full invoice itself): the receipt's figure is the total
+  // after it. It used to be the total before, Rp 100.000 more than the
+  // invoice asked for on a COD invoice with that discount.
+  const fullInvoice = invoice?.type === 'dp' && (invoice.down_payment ?? 0) === 0
+  const orderDiscount = (pelunasanInvoice ?? (fullInvoice ? invoice : undefined))?.discount ?? 0
 
   // ── Typed by hand for each print: receipt number, purpose and signer ──
   const [kwitansiNo, setKwitansiNo] = useState('')
@@ -210,6 +261,10 @@ export function KwitansiPrintPage() {
   const signerTitleWidth = useAutoWidthInput(signerTitle || 'JABATAN', fontAt('400', L.footerSize))
   const [purposeText, setPurposeText] = useState('')
   const [purposeTouched, setPurposeTouched] = useState(false)
+  // Where the purpose is being typed (null when it isn't): it moves between
+  // a one-line field and a wrapping one as it grows past the line, and the
+  // typing carries on at the same place.
+  const purposeCaret = useRef<number | null>(null)
   useEffect(() => {
     if (!purposeTouched && order && invoice) {
       setPurposeText(`PEMESANAN ${(order.company ?? invoice.kepada_yth).toUpperCase()}`)
@@ -225,7 +280,6 @@ export function KwitansiPrintPage() {
   useEffect(() => {
     if (!receivedFromTouched && invoice) setReceivedFrom(invoice.kepada_yth)
   }, [invoice, receivedFromTouched])
-  const receivedFromWidth = useAutoWidthInput(receivedFrom, fontAt('400', L.detailsSize), 120)
 
   // The auto-generated terbilang (amount in words) is editable too, for the
   // rare case it needs a human correction — same "trust it until touched"
@@ -234,14 +288,9 @@ export function KwitansiPrintPage() {
   const [amountWordsTouched, setAmountWordsTouched] = useState(false)
   useEffect(() => {
     if (amountWordsTouched || !invoice) return
-    const amt = invoice.total || invoiceAmount(invoice, allInvoices)
+    const amt = invoice.total ? Math.max(0, invoice.total - orderDiscount) : invoiceAmount(invoice, allInvoices)
     setAmountWords(numberToWordsID(amt).toUpperCase())
-  }, [invoice, allInvoices, amountWordsTouched])
-  // A plain CSS width:100% doesn't resolve sensibly on a child of the
-  // InfoRow's inline <span> (no block-level containing block to measure
-  // against), so — same as every other field on this page — this is sized
-  // by measuring the actual text instead.
-  const amountWordsWidth = useAutoWidthInput(amountWords, fontAt('400', L.detailsSize), 300)
+  }, [invoice, allInvoices, amountWordsTouched, orderDiscount])
 
   // Extra TERLAMPIR (attachment) lines, on top of the fixed ones below —
   // for anything attached to this particular receipt that isn't already
@@ -272,8 +321,9 @@ export function KwitansiPrintPage() {
   const amount = invoiceAmount(invoice, allInvoices)
   const purposeLabel = invoice.type === 'dp' && !isFullInvoice ? 'DOWN PAYMENT (D/P)' : 'PELUNASAN'
 
-  // The big figure is the order's full total, with the DP/Pelunasan split below.
-  const printAmount = invoice.total || amount
+  // The big figure is the order's full total after its discount, with the
+  // DP/Pelunasan split below.
+  const printAmount = invoice.total ? Math.max(0, invoice.total - orderDiscount) : amount
 
   // ── D/P line — live, not dpInvoice's own field read directly, so this
   //    still works out even if dpInvoice itself couldn't be resolved above. ──
@@ -290,9 +340,10 @@ export function KwitansiPrintPage() {
   //    trusting the Pelunasan's own stored remaining/ar_receivable — that's a
   //    snapshot from when it was created (or last saved), which goes stale if
   //    the DP invoice is corrected afterwards. ──
+  // A full invoice is its own balance, discount and all.
   const sisaAmount = pelunasanInvoice
     ? balanceDue(pelunasanInvoice, allInvoices)
-    : (invoice.total ?? 0) - dpAmount
+    : isFullInvoice ? balanceDue(invoice, allInvoices) : (invoice.total ?? 0) - dpAmount
   // A full invoice's own status and dates, there being no Pelunasan.
   const sisaDueLabel = isFullInvoice
     ? (invoice.status === 'paid' && invoice.paid_date
@@ -311,7 +362,7 @@ export function KwitansiPrintPage() {
       {/* Toolbar — hidden when printing */}
       <PrintToolbar
         title={`Kwitansi — ${invoice.id}`}
-        onBack={() => navigate(-1)}
+        onBack={back}
         onPrint={() => window.print()}
         layout={{ state: printLayout, open: layoutOpen, onToggle: () => setLayoutOpen(o => !o) }}
       />
@@ -384,35 +435,41 @@ export function KwitansiPrintPage() {
           <div className="border-2 border-black">
             <div className="px-4 border-b border-black" style={{ paddingTop: `${gap(14)}px`, paddingBottom: `${gap(14)}px`, fontSize: `${L.detailsSize}px`, ['--kw-label' as string]: `${Math.round(150 * L.detailsSize / 13)}px` }}>
               <InfoRow label="Sudah terima dari">
-                <input
-                  value={receivedFrom}
-                  onChange={e => { setReceivedFromTouched(true); setReceivedFrom(e.target.value.toUpperCase()) }}
-                  style={{ font: 'inherit', width: receivedFromWidth }}
-                  className="border-none bg-transparent p-0"
-                />
+                <WrapField value={receivedFrom} onChange={v => { setReceivedFromTouched(true); setReceivedFrom(v.toUpperCase()) }} />
               </InfoRow>
               <InfoRow label="Banyaknya Uang">
-                <input
-                  value={amountWords}
-                  onChange={e => { setAmountWordsTouched(true); setAmountWords(e.target.value.toUpperCase()) }}
-                  style={{ font: 'inherit', width: amountWordsWidth }}
-                  className="border-none bg-transparent p-0"
-                />
+                <WrapField value={amountWords} onChange={v => { setAmountWordsTouched(true); setAmountWords(v.toUpperCase()) }} />
               </InfoRow>
             </div>
 
             <div className="px-4 border-b border-black min-h-[70px]" style={{ paddingTop: `${gap(14)}px`, paddingBottom: `${gap(14)}px` }}>
+              {/* A name too long for the line wraps inside the box (on one
+                  line it ran past the border, and a longer one was cut off
+                  on paper). */}
+              {measureTextWidth(`${purposeLabel} UNTUK ${purposeText}, TERLAMPIR:`, fontAt('400', L.bodySize)) > PURPOSE_LINE_PX ? (
+                <div className="mb-1.5">
+                  {purposeLabel} UNTUK
+                  <WrapField value={purposeText} onChange={v => { setPurposeTouched(true); setPurposeText(v.toUpperCase()) }} caret={purposeCaret} />
+                  TERLAMPIR:
+                </div>
+              ) : (
               <div className="mb-1.5">
                 {purposeLabel} UNTUK{' '}
                 <input
                   value={purposeText}
-                  onChange={e => { setPurposeTouched(true); setPurposeText(e.target.value.toUpperCase()) }}
+                  // Read before focusing: focus's own handler moves it to the end.
+                  ref={el => { const at = purposeCaret.current; if (el && at != null && document.activeElement !== el) { el.focus(); el.setSelectionRange(at, at); purposeCaret.current = at } }}
+                  onChange={e => { purposeCaret.current = e.target.selectionStart; setPurposeTouched(true); setPurposeText(e.target.value.toUpperCase()) }}
+                  onFocus={e => { purposeCaret.current = e.target.selectionStart }}
+                  onSelect={e => { purposeCaret.current = e.currentTarget.selectionStart }}
+                  onBlur={() => { purposeCaret.current = null }}
                   placeholder="PEMESANAN SERAGAM …"
                   style={{ font: 'inherit', width: purposeWidth }}
                   className="border-none bg-transparent p-0 placeholder:font-normal placeholder:text-slate-300"
                 />
                 , TERLAMPIR:
               </div>
+              )}
               <ul className="list-disc m-0 pl-5 space-y-0.5">
                 <li>ASLI SURAT JALAN</li>
                 {isFullInvoice ? (

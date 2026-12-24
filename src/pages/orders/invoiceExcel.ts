@@ -287,8 +287,26 @@ export function buildInvoiceXlsx(x: InvoiceExcelInput): Blob {
     merge(dpRow, 0, 2)
   }
 
+  // A discount gets its own DISKON line, in brackets, so the gap between
+  // TOTAL and PELUNASAN is explained (as on the printed invoice).
   const discount = x.invoice.discount ?? 0
-  const balanceFormula = discount ? undefined : dpRow ? `F${totalRow}-F${dpRow}` : `F${totalRow}`
+  let discountRow = 0
+  if (discount > 0) {
+    discountRow = next()
+    add([
+      { v: txt('diskon', 'ket', ''), s: fmt('diskon', 'ket', open(0)) }, { s: fmt('diskon', 'ket', open(1)) }, { s: fmt('diskon', 'ket', open(2)) },
+      { v: txt('diskon', 'qty', ''), s: fmt('diskon', 'qty', sum(3, { h: 'right', bold: false })) },
+      { v: txt('diskon', 'hargaNet', 'DISKON'), s: fmt('diskon', 'hargaNet', sum(4, { h: 'center', bold: false })) },
+      { v: discount, s: fmt('diskon', 'jumlah', sum(5, { h: 'right', numFmt: '(#,##0)' })) },
+    ], setHeight('diskon', sumRow))
+    merge(discountRow, 0, 2)
+  }
+  // A formula only while the rows above add up to the balance (they always
+  // should; a plain number otherwise).
+  const fromRows = x.invoice.total - (dpRow ? x.dp.amount : 0) - discount
+  const balanceFormula = Math.abs(fromRows - x.balance) < 1
+    ? `F${totalRow}${dpRow ? `-F${dpRow}` : ''}${discountRow ? `-F${discountRow}` : ''}`
+    : undefined
   const lastRow = next()
   add([
     { v: x.jatuhTempo, s: fmt('pelunasan', 'ket', open(0, { h: 'right', bold: true }, { bottom: FOOT })) },

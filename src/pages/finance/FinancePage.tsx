@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
@@ -14,7 +15,7 @@ import {
   billable,
 } from '@/hooks'
 import { waLink, overdueReminderMessage, primaryContactPhone } from '@/utils/whatsapp'
-import { monthLabel, shortMonthLabel } from '@/utils/MonthUtils'
+import { monthLabel, shortMonthLabel, localDay } from '@/utils/MonthUtils'
 import { changeLabel } from '@/utils/changeLabel'
 import { CATEGORY_COLORS } from '@/constants/supplierCategories'
 import type { Invoice } from '@/types'
@@ -29,11 +30,15 @@ import { TrendChart, CashFlowChart, Legend, RankBars, SplitBar } from '@/compone
 import { trendLegend, cashLegend, shortRp } from '@/components/finance/chartParts'
 import { ledgerSheet, exportLedger } from '@/components/finance/ledgerExport'
 import type { SheetSpec } from '@/utils/xlsx'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 type Breakdown = 'supplier' | 'material' | 'category'
 
-function Kpi({ label, value, sub, icon: Icon, tone = 'default', className = '' }: {
-  label: string; value: string; sub?: React.ReactNode; icon: React.ElementType; tone?: 'default' | 'good' | 'bad'; className?: string
+// `exact`: the figure to the rupiah, shown on hover over the rounded one
+// ("2,4 M"), so a total can be checked without printing the report;
+// `subExact`: the line under it with its figures to the rupiah, the same way.
+function Kpi({ label, value, exact, sub, subExact, icon: Icon, tone = 'default', className = '' }: {
+  label: string; value: string; exact?: number; sub?: React.ReactNode; subExact?: string; icon: React.ElementType; tone?: 'default' | 'good' | 'bad'; className?: string
 }) {
   const color = tone === 'good' ? 'text-green-700 dark:text-green-400' : tone === 'bad' ? 'text-red-600 dark:text-red-400' : 'text-navy-900 dark:text-slate-50'
   return (
@@ -41,10 +46,10 @@ function Kpi({ label, value, sub, icon: Icon, tone = 'default', className = '' }
       <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
         <Icon size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />{label}
       </div>
-      <div className={`mt-1.5 text-xl font-semibold font-mono tabular-nums truncate ${color}`}>{value}</div>
+      <div className={`mt-1.5 text-xl font-semibold font-mono tabular-nums truncate ${color}`} title={exact != null ? formatRp(exact) : undefined}>{value}</div>
       {/* Wraps rather than cutting off: "146 jt diterima · 46% dari tagihan"
           lost its point at the ellipsis on a phone and in a laptop's fifth column. */}
-      {sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
+      {sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400" title={subExact}>{sub}</div>}
     </div>
   )
 }
@@ -124,6 +129,9 @@ export function FinancePage() {
   // Phones get the three tables below as rows that fit the screen: as
   // tables, everything past the name (the amounts) was off to the right.
   const isMobile = useIsMobile()
+  // An upright tablet gets the phone's rows too: the tables were 966px wide
+  // in a 658px card there, and scrolled sideways.
+  const rowCards = useMediaQuery('(max-width: 1023px)') || isMobile
   const dateLocale = useDateLocale()
   // "06 Mei 2026", as every other list shows a date (the export keeps the
   // sortable 2026-05-06).
@@ -157,8 +165,8 @@ export function FinancePage() {
   const lastYear = useMemo(() => monthly(year - 1, invoices, costs, buktiKas), [year, invoices, costs, buktiKas])
   const tot = useMemo(() => totals(period, invoices, costs, buktiKas), [period, invoices, costs, buktiKas])
   const prevT = useMemo(() => (period.mode === 'year' || period.mode === 'month' ? totals({ ...period, year: period.year - 1 }, invoices, costs, buktiKas) : null), [period, invoices, costs, buktiKas])
-  const flow = useMemo(() => cashFlow(period, invoices, costs, [...costs.map(c => c.date.slice(0, 10)), ...invoices.map(i => i.tanggal.slice(0, 10)), ...buktiKas.map(b => b.date.slice(0, 10))], buktiKas), [period, invoices, costs, buktiKas])
-  const open = useMemo(() => receivables(invoices, orders, clients), [invoices, orders, clients])
+  const flow = useMemo(() => cashFlow(period, invoices, costs, [...costs.map(c => localDay(c.date)), ...invoices.map(i => localDay(i.tanggal)), ...buktiKas.map(b => localDay(b.date))], buktiKas), [period, invoices, costs, buktiKas])
+  const open = useMemo(() => receivables(invoices, orders, clients, undefined, buktiKas), [invoices, orders, clients, buktiKas])
   // A WhatsApp reminder for a late invoice, to its client's main contact.
   const reminderLink = (r: (typeof open)[number]) => {
     if (r.daysLate <= 0) return null
@@ -170,7 +178,7 @@ export function FinancePage() {
   }
   const lateClass = (days: number) => days > 30 ? 'text-red-600 font-semibold dark:text-red-400' : days > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
   const inPeriodOrders = useMemo(() => orders.filter(o => inPeriod(o.date, period)), [orders, period])
-  const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients), [orders, items, invoices, costs, clients])
+  const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients, buktiKas), [orders, items, invoices, costs, clients, buktiKas])
   const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(Boolean).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
   const byClient = useMemo(() => clientStats(periodStats, open, orders), [periodStats, open, orders])
   const periodCosts = useMemo(() => costs.filter(c => inPeriod(c.date, period)), [costs, period])
@@ -207,7 +215,7 @@ export function FinancePage() {
   const late = open.filter(r => r.daysLate > 0)
   const tight = budgetUsage(budgets, costs, thisMonth).filter(u => u.share >= 0.8)
   const recurringDue = recurring.filter(c => c.active && (!c.last_posted || c.last_posted < thisMonth))
-  const unlinkedNow = costs.filter(c => c.kind === 'production' && !c.order_id && c.date.slice(0, 7) === thisMonth).reduce((n, c) => n + c.total, 0)
+  const unlinkedNow = costs.filter(c => c.kind === 'production' && !c.order_id && localDay(c.date).slice(0, 7) === thisMonth).reduce((n, c) => n + c.total, 0)
   const selectedMonth = period.mode === 'month' && period.year === year ? period.month : null
 
   const openSheet = (kind: 'production' | 'operations', f: { group?: string; q?: string }) => {
@@ -218,35 +226,41 @@ export function FinancePage() {
   const download = () => {
     const sheets: SheetSpec[] = [
       {
-        name: `Summary ${year}`,
-        columns: [{ header: 'Month' }, { header: 'Invoiced', kind: 'money' }, { header: 'Production', kind: 'money' }, { header: 'Operations', kind: 'money' }, { header: 'Spent', kind: 'money' }, { header: 'Profit', kind: 'money' }, { header: 'Paid in', kind: 'money' }],
+        // Sheet and column names follow the app's language (always English before).
+        name: t('reports.summarySheet', { year }),
+        columns: [{ header: t('reports.month') }, { header: t('reports.invoiced'), kind: 'money' }, { header: t('reports.production'), kind: 'money' }, { header: t('reports.operations'), kind: 'money' }, { header: t('reports.spent'), kind: 'money' }, { header: t('reports.profit'), kind: 'money' }, { header: t('reports.paidIn'), kind: 'money' }],
         rows: months.map(m => [`${shortMonthLabel(m.month)} ${year}`, m.invoiced, m.production, m.operation, m.cost, m.profit, m.cashIn]),
-        totals: { 0: 'Total', 1: months.reduce((n, m) => n + m.invoiced, 0), 2: months.reduce((n, m) => n + m.production, 0), 3: months.reduce((n, m) => n + m.operation, 0), 4: months.reduce((n, m) => n + m.cost, 0), 5: months.reduce((n, m) => n + m.profit, 0), 6: months.reduce((n, m) => n + m.cashIn, 0) },
+        totals: { 0: t('reports.total'), 1: months.reduce((n, m) => n + m.invoiced, 0), 2: months.reduce((n, m) => n + m.production, 0), 3: months.reduce((n, m) => n + m.operation, 0), 4: months.reduce((n, m) => n + m.cost, 0), 5: months.reduce((n, m) => n + m.profit, 0), 6: months.reduce((n, m) => n + m.cashIn, 0) },
       },
-      ledgerSheet('Production', periodCosts.filter(c => c.kind === 'production'), suppliers, orders),
-      ledgerSheet('Operations', periodCosts.filter(c => c.kind === 'operation'), suppliers, orders),
+      ledgerSheet(t('reports.production'), periodCosts.filter(c => c.kind === 'production'), suppliers, orders),
+      ledgerSheet(t('reports.operations'), periodCosts.filter(c => c.kind === 'operation'), suppliers, orders),
       {
         name: 'Bukti Kas',
         columns: [
-          { header: 'Bukti Kas' }, { header: 'Date', kind: 'date', width: 12 }, { header: 'Description' },
-          { header: 'Received for' }, { header: 'Amount', kind: 'money', width: 15 }, { header: 'Order' },
+          { header: 'Bukti Kas' }, { header: t('reports.date'), kind: 'date', width: 12 }, { header: t('reports.description') },
+          { header: t('reports.receivedFor') }, { header: t('reports.amount'), kind: 'money', width: 15 }, { header: t('reports.order') },
+          // Which lines pay an invoice: those count as that invoice's cash
+          // in the summary, not again on their own (the totals couldn't be
+          // matched without it).
+          { header: t('reports.paysInvoice') },
         ],
-        rows: periodBuktiKas.map(b => [b.header_id, b.date.slice(0, 10), b.description, b.item_description, b.price, orderLabel(orders, b.order_id)]),
-        totals: { 0: 'Total', 4: periodBuktiKas.reduce((n, b) => n + b.price, 0) },
+        rows: periodBuktiKas.map(b => [b.header_id, localDay(b.date), b.description, b.item_description, b.price, orderLabel(orders, b.order_id), b.invoice_id ?? '']),
+        totals: { 0: t('reports.total'), 4: periodBuktiKas.reduce((n, b) => n + b.price, 0) },
       },
       {
-        name: 'Clients',
-        columns: [{ header: 'Client' }, { header: 'Orders', kind: 'number' }, { header: 'Order value', kind: 'money' }, { header: 'Invoiced', kind: 'money' }, { header: 'Linked costs', kind: 'money' }, { header: 'Profit', kind: 'money' }, { header: 'Owed now', kind: 'money' }],
+        name: t('reports.clientsSheet'),
+        columns: [{ header: t('reports.client') }, { header: t('reports.orders'), kind: 'number' }, { header: t('reports.orderValue'), kind: 'money' }, { header: t('reports.invoiced'), kind: 'money' }, { header: t('reports.linkedCosts'), kind: 'money' }, { header: t('reports.profit'), kind: 'money' }, { header: t('reports.owedNow'), kind: 'money' }],
         rows: byClient.map(c => [c.name, c.orders, c.value, c.invoiced, c.costs, c.profit, c.outstanding]),
       },
       {
-        name: 'Receivables',
-        columns: [{ header: 'Invoice' }, { header: 'Order' }, { header: 'Client' }, { header: 'Type' }, { header: 'Due', kind: 'date' }, { header: 'Days late', kind: 'number' }, { header: 'Amount', kind: 'money' }],
-        rows: open.map(r => [r.invoice.id, r.invoice.order_id, r.client, r.invoice.type, dueOn(r.invoice), r.daysLate, r.amount]),
-        totals: { 0: 'Total', 6: owed },
+        name: t('reports.receivables'),
+        columns: [{ header: t('reports.invoice') }, { header: t('reports.order') }, { header: t('reports.client') }, { header: t('reports.type') }, { header: t('reports.due'), kind: 'date' }, { header: t('reports.daysLate'), kind: 'number' }, { header: t('reports.amount'), kind: 'money' }],
+        // The type as the invoice list names it, not the raw "dp" / "pelunasan".
+        rows: open.map(r => [r.invoice.id, r.invoice.order_id, r.client, r.invoice.type === 'dp' ? ((r.invoice.down_payment ?? 0) === 0 ? t('invoiceList.fullInvoice') : 'DP') : 'Pelunasan', dueOn(r.invoice), r.daysLate, r.amount]),
+        totals: { 0: t('reports.total'), 6: owed },
       },
     ]
-    exportLedger(`Finance ${periodSlug(period)}`, sheets)
+    exportLedger(t('reports.financeFile', { period: periodSlug(period) }), sheets)
   }
 
   if (queries.some(q => q.isLoading)) return <LoadingState label={t('financeOverview.loading')} />
@@ -264,15 +278,24 @@ export function FinancePage() {
         actions={
           <>
             <PeriodPicker value={period} onChange={setPeriod} />
-            {(period.mode === 'month' || period.mode === 'year') && (
-              <button
-                className="btn-secondary btn-sm"
-                onClick={() => navigate(`/finance/report?mode=${period.mode}&year=${period.year}&month=${period.month}`)}
-                title={t('financeOverview.printReportTitle')}
-              >
-                <Printer size={14} /> {t('financeOverview.printReport')}
-              </button>
-            )}
+            {/* The printed report is laid out for a month or a year. Under All
+                or Dates the button stays (it used to vanish without a word)
+                and says to pick one. */}
+            {(() => {
+              const printable = period.mode === 'month' || period.mode === 'year'
+              return (
+                <button
+                  className={`btn-secondary btn-sm ${printable ? '' : 'opacity-60'}`}
+                  aria-disabled={!printable || undefined}
+                  onClick={() => printable
+                    ? navigate(`/finance/report?mode=${period.mode}&year=${period.year}&month=${period.month}`)
+                    : toast(t('financeOverview.printReportPickPeriod'), { id: 'print-report-period' })}
+                  title={printable ? t('financeOverview.printReportTitle') : t('financeOverview.printReportPickPeriod')}
+                >
+                  <Printer size={14} /> {t('financeOverview.printReport')}
+                </button>
+              )
+            })()}
             <button className="btn-secondary btn-sm" onClick={download} title={t('financeOverview.excelTitle')}><Download size={14} /> Excel</button>
           </>
         }
@@ -308,12 +331,19 @@ export function FinancePage() {
       </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Kpi label={t('financeCharts.invoiced')} icon={Receipt} value={shortRp(tot.invoiced)} sub={prevT ? delta(tot.invoiced, prevT.invoiced, t) ?? formatRp(tot.invoiced) : formatRp(tot.invoiced)} />
-        <Kpi label={t('financeCharts.spent')} icon={Wallet} value={shortRp(tot.cost)} sub={t('financeOverview.spentSub', { production: shortRp(tot.production), operation: shortRp(tot.operation) })} />
-        <Kpi label={t('common.profit')} icon={TrendingUp} value={shortRp(tot.profit)} tone={tot.profit < 0 ? 'bad' : 'good'} sub={tot.invoiced ? t('financeOverview.marginSub', { percent: Math.round(margin * 100) }) : undefined} />
-        <Kpi label={t('financeOverview.cashInMinusOut')} icon={PiggyBank} value={shortRp(tot.cashIn - tot.cost)} tone={tot.cashIn - tot.cost < 0 ? 'bad' : 'good'} sub={t('financeOverview.cashSub', { paidIn: shortRp(tot.cashIn), share: pct(tot.cashIn, tot.invoiced) })} />
+        <Kpi label={t('financeCharts.invoiced')} icon={Receipt} value={shortRp(tot.invoiced)} exact={tot.invoiced} sub={prevT ? delta(tot.invoiced, prevT.invoiced, t) ?? formatRp(tot.invoiced) : formatRp(tot.invoiced)} />
+        <Kpi label={t('financeCharts.spent')} icon={Wallet} value={shortRp(tot.cost)} exact={tot.cost} sub={t('financeOverview.spentSub', { production: shortRp(tot.production), operation: shortRp(tot.operation) })}
+          subExact={t('financeOverview.spentSub', { production: formatRp(tot.production), operation: formatRp(tot.operation) })} />
+        <Kpi label={t('common.profit')} icon={TrendingUp} value={shortRp(tot.profit)} exact={tot.profit} tone={tot.profit < 0 ? 'bad' : 'good'} sub={tot.invoiced ? t('financeOverview.marginSub', { percent: Math.round(margin * 100) }) : undefined} />
+        <Kpi label={t('financeOverview.cashInMinusOut')} icon={PiggyBank} value={shortRp(tot.cashIn - tot.cost)} tone={tot.cashIn - tot.cost < 0 ? 'bad' : 'good'} sub={tot.otherCash > 0
+          ? t('financeOverview.cashSubOther', { paidIn: shortRp(tot.cashIn), invoices: shortRp(tot.cashIn - tot.otherCash) })
+          : t('financeOverview.cashSub', { paidIn: shortRp(tot.cashIn), share: pct(tot.cashIn, tot.invoiced) })} exact={tot.cashIn - tot.cost}
+          subExact={tot.otherCash > 0
+            ? t('financeOverview.cashSubOther', { paidIn: formatRp(tot.cashIn), invoices: formatRp(tot.cashIn - tot.otherCash) })
+            : t('financeOverview.cashSub', { paidIn: formatRp(tot.cashIn), share: pct(tot.cashIn, tot.invoiced) })} />
         {/* Five cards in two columns left this one alone on a half-empty row. */}
-        <Kpi className="col-span-2 lg:col-span-1" label={t('financeOverview.owedToYou')} icon={Hourglass} value={shortRp(owed)} tone={overdue > 0 ? 'bad' : 'default'} sub={overdue > 0 ? t('financeOverview.overdueAmount', { amount: shortRp(overdue) }) : t('financeOverview.nothingOverdue')} />
+        <Kpi className="col-span-2 lg:col-span-1" label={t('financeOverview.owedToYou')} icon={Hourglass} value={shortRp(owed)} exact={owed} tone={overdue > 0 ? 'bad' : 'default'} sub={overdue > 0 ? t('financeOverview.overdueAmount', { amount: shortRp(overdue) }) : t('financeOverview.nothingOverdue')}
+          subExact={overdue > 0 ? t('financeOverview.overdueAmount', { amount: formatRp(overdue) }) : undefined} />
       </div>
 
       <Card title={t('financeOverview.monthByMonth', { year })} actions={<><Legend items={trendLegend(t)} /><span className="text-xs text-slate-500 hidden md:inline md:border-l md:border-slate-200 md:pl-3 dark:text-slate-400 dark:md:border-navy-700">{t('financeOverview.clickMonth')}</span></>}>
@@ -361,7 +391,7 @@ export function FinancePage() {
         <SplitBar parts={aging} />
         {open.length > 0 && (
           <div className="mt-4">
-            {isMobile ? (
+            {rowCards ? (
               <ul className="-mx-5 divide-y divide-slate-100 dark:divide-navy-800">
                 {(showAllOwed ? open : open.slice(0, ROW_PREVIEW)).map((r, _i, shown) => {
                   const wa = reminderLink(r)
@@ -376,7 +406,7 @@ export function FinancePage() {
                       sub={<>
                         <span className="font-mono">{r.invoice.id}</span>
                         <span>{r.invoice.type === 'dp' ? 'DP' : 'pelunasan'}</span>
-                        <span className={`ml-auto ${lateClass(r.daysLate)}`}>{r.daysLate > 0 ? `${t('financeOverview.columns.late')} ${t('financeOverview.daysLate', { days: r.daysLate })}` : t('financeOverview.notDue')}</span>
+                        <span className={`ml-auto ${lateClass(r.daysLate)}`}>{r.daysLate > 0 ? `${t('financeOverview.columns.late')} ${t('financeOverview.daysLate', { days: r.daysLate })}` : r.invoice.due_date ? t('financeOverview.notDue') : t('financeOverview.noDueDate')}</span>
                       </>}
                       aside={wa ? (
                         <a href={wa} target="_blank" rel="noopener noreferrer" title={t('financeOverview.remindOnWhatsapp')} aria-label={t('financeOverview.remindOnWhatsapp')}
@@ -401,7 +431,7 @@ export function FinancePage() {
                     <td><span className="font-mono text-xs">{r.invoice.id}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{r.invoice.type === 'dp' ? 'DP' : 'pelunasan'}</span></td>
                     <td className="font-mono text-xs">{r.invoice.order_id}</td>
                     <td className="text-xs">{dueLabel(r.invoice)}</td>
-                    <td className={`!text-right text-xs ${lateClass(r.daysLate)}`}>{r.daysLate > 0 ? t('financeOverview.daysLate', { days: r.daysLate }) : t('financeOverview.notDue')}</td>
+                    <td className={`!text-right text-xs ${lateClass(r.daysLate)}`}>{r.daysLate > 0 ? t('financeOverview.daysLate', { days: r.daysLate }) : r.invoice.due_date ? t('financeOverview.notDue') : t('financeOverview.noDueDate')}</td>
                     <td className="!text-right font-mono tabular-nums">{formatRp(r.amount)}</td>
                     <td className="!text-right">
                       {wa && (
@@ -439,7 +469,7 @@ export function FinancePage() {
         <Card title={t('financeOverview.clientsInPeriod', { period: periodLabel(period) })} bodyClassName="p-5">
           {!byClient.length ? <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('financeOverview.noOrdersInPeriod')}</p> : (
             <>
-              {isMobile ? (
+              {rowCards ? (
                 <ul className="-mx-5 divide-y divide-slate-100 dark:divide-navy-800">
                   {(showAllClients ? byClient : byClient.slice(0, ROW_PREVIEW)).map(c => (
                     <PhoneRow
@@ -465,10 +495,10 @@ export function FinancePage() {
                     <tr key={c.key} className={c.clientId != null ? 'cursor-pointer' : ''} onClick={() => c.clientId != null && navigate(`/clients/${c.clientId}`)}>
                       <td className="font-medium truncate max-w-[20rem]">{c.name}</td>
                       <td className="!text-right">{c.orders}</td>
-                      <td className="!text-right font-mono tabular-nums">{shortRp(c.value)}</td>
-                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{c.costs ? shortRp(c.costs) : <span className="text-amber-700 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
-                      <td className={`!text-right font-mono tabular-nums ${profitTone(c.profit, c.costs)}`}>{shortRp(c.profit)} {c.costs > 0 && <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(c.profit, c.value)}</span>}</td>
-                      <td className={`!text-right font-mono tabular-nums ${c.outstanding ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{c.outstanding ? shortRp(c.outstanding) : '—'}</td>
+                      <td className="!text-right font-mono tabular-nums" title={formatRp(c.value)}>{shortRp(c.value)}</td>
+                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400" title={c.costs ? formatRp(c.costs) : undefined}>{c.costs ? shortRp(c.costs) : <span className="text-amber-700 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
+                      <td className={`!text-right font-mono tabular-nums ${profitTone(c.profit, c.costs)}`} title={formatRp(c.profit)}>{shortRp(c.profit)} {c.costs > 0 && <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(c.profit, c.value)}</span>}</td>
+                      <td className={`!text-right font-mono tabular-nums ${c.outstanding ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`} title={c.outstanding ? formatRp(c.outstanding) : undefined}>{c.outstanding ? shortRp(c.outstanding) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -486,7 +516,7 @@ export function FinancePage() {
         <Card title={t('financeOverview.ordersProfit')} bodyClassName="p-5">
           {!periodStats.length ? <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('financeOverview.noOrdersInPeriod')}</p> : (
             <>
-              {isMobile ? (
+              {rowCards ? (
                 <ul className="-mx-5 divide-y divide-slate-100 dark:divide-navy-800">
                   {(showAllOrders ? periodStats : periodStats.slice(0, ROW_PREVIEW)).map(s => (
                     <PhoneRow
@@ -510,9 +540,9 @@ export function FinancePage() {
                   {(showAllOrders ? periodStats : periodStats.slice(0, ROW_PREVIEW)).map(s => (
                     <tr key={s.order.id} className="cursor-pointer" onClick={() => navigate(`/orders/${encodeURIComponent(s.order.id)}`)}>
                       <td><span className="font-mono text-xs">{s.order.id}</span> <span className="text-xs text-slate-500 truncate dark:text-slate-400">{s.client}</span></td>
-                      <td className="!text-right font-mono tabular-nums">{shortRp(s.value)}</td>
-                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400">{s.costs ? shortRp(s.costs) : <span className="text-amber-700 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
-                      <td className={`!text-right font-mono tabular-nums ${profitTone(s.profit, s.costs)}`}>{shortRp(s.profit)} {s.costs > 0 && <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(s.profit, s.value)}</span>}</td>
+                      <td className="!text-right font-mono tabular-nums" title={formatRp(s.value)}>{shortRp(s.value)}</td>
+                      <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400" title={s.costs ? formatRp(s.costs) : undefined}>{s.costs ? shortRp(s.costs) : <span className="text-amber-700 text-[11px] dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
+                      <td className={`!text-right font-mono tabular-nums ${profitTone(s.profit, s.costs)}`} title={formatRp(s.profit)}>{shortRp(s.profit)} {s.costs > 0 && <span className="text-[10px] text-slate-500 dark:text-slate-400">{pct(s.profit, s.value)}</span>}</td>
                       <td className="!text-right text-xs text-slate-500 dark:text-slate-400">{pct(s.paid, s.value)}</td>
                     </tr>
                   ))}

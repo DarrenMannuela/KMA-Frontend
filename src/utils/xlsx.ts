@@ -4,6 +4,7 @@
 // inflates with the browser's DecompressionStream.
 
 import type { Cell, Grid } from './tableText'
+import { localDay } from './MonthUtils'
 
 // ── Zip ──────────────────────────────────────────────────────────────────────
 
@@ -156,7 +157,8 @@ export function colName(i: number): string {
 }
 
 function excelDate(iso: string): number | null {
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  // The local day (see localDay), not the first ten characters.
+  const m = localDay(iso).match(/^(\d{4})-(\d{2})-(\d{2})/)
   if (!m) return null
   return (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000
 }

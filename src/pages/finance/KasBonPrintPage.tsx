@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { useBack } from '@/hooks/useBack'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { productionHooks, operationHooks, supplierHooks } from '@/hooks'
@@ -11,6 +12,7 @@ import { useScaleToFit } from '@/hooks/useScaleToFit'
 import { usePreviewZoom } from '@/hooks/usePreviewZoom'
 import { PrintToolbar, ZoomButton } from '@/components/print/PrintToolbar'
 import { usePrintLightBody } from '@/hooks/usePrintLightBody'
+import { useDateLocale } from '@/i18n/dateLocale'
 
 /** "05/KB/26" sorts after "04/KB/26" and after "99/KB/25" — same ordering
  *  Ledger.tsx uses on screen, so the printed sequence matches what the
@@ -32,7 +34,9 @@ function kasBonOrder(id: string): number {
 export function KasBonPrintPage() {
   usePrintLightBody()
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  // The sheet follows the app's language too (it was always English).
+  const dateLocale = useDateLocale()
+  const back = useBack('/production')
   const [params] = useSearchParams()
   const singleId = params.get('id')
   const modeParam = params.get('mode')
@@ -93,7 +97,7 @@ export function KasBonPrintPage() {
     return <div className="p-4 md:p-6"><div className="card"><ErrorState what={t('printPages.kasBonLines')} onRetry={() => queries.forEach(q => q.refetch())} /></div></div>
   }
 
-  const rangeText = `${from ? format(new Date(from), 'd MMM yyyy') : 'the start'} – ${to ? format(new Date(to), 'd MMM yyyy') : 'now'}`
+  const rangeText = `${from ? format(new Date(from), 'd MMM yyyy', { locale: dateLocale }) : t('reports.rangeStart')} – ${to ? format(new Date(to), 'd MMM yyyy', { locale: dateLocale }) : t('reports.rangeNow')}`
   // The bar's title, in the app's language (screen only).
   const title = singleId
     ? t('printPages.kasBonOne', { id: singleId })
@@ -102,12 +106,12 @@ export function KasBonPrintPage() {
     : mode === 'all' ? t('printPages.kasBonAll')
     : t('printPages.kasBonMonth', { month: monthLabel(year, month) })
   const periodText = singleId
-    ? (groups[0] ? format(new Date(groups[0].rows[0].date), 'd MMMM yyyy') : '')
+    ? (groups[0] ? format(new Date(groups[0].rows[0].date), 'd MMMM yyyy', { locale: dateLocale }) : '')
     : mode === 'year' ? String(year)
     : mode === 'range' ? rangeText
-    : mode === 'all' ? 'All time'
+    : mode === 'all' ? t('finance.periodPicker.allTime')
     : monthLabel(year, month)
-  const kindLabel = singleId ? 'KAS BON' : mode === 'year' ? 'ANNUAL KAS BON' : mode === 'month' ? 'MONTHLY KAS BON' : 'KAS BON'
+  const kindLabel = singleId ? 'KAS BON' : mode === 'year' ? t('reports.kasBonAnnual') : mode === 'month' ? t('reports.kasBonMonthly') : 'KAS BON'
 
   // Spans multiple months outside a single-month view, so a plain divider
   // row marks each month's first Kas Bon the same way the on-screen yearly
@@ -118,7 +122,7 @@ export function KasBonPrintPage() {
 
   return (
     <div className="print-shell">
-      <PrintToolbar title={title} onBack={() => navigate(-1)} onPrint={() => window.print()} />
+      <PrintToolbar title={title} onBack={back} onPrint={() => window.print()} />
 
       {/* The page is a fixed physical width (A4); on a phone or tablet it's
          scaled down to fit here instead of forcing horizontal scroll —
@@ -136,13 +140,13 @@ export function KasBonPrintPage() {
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{kindLabel}</div>
               <div style={{ fontSize: '12px', color: '#333' }}>{periodText}</div>
-              <div style={{ fontSize: '9px', color: '#666', marginTop: '2px' }}>Generated {format(new Date(), 'd MMMM yyyy, HH:mm')}</div>
+              <div style={{ fontSize: '9px', color: '#666', marginTop: '2px' }}>{t('reports.generated', { date: format(new Date(), 'd MMMM yyyy, HH:mm', { locale: dateLocale }) })}</div>
             </div>
           </div>
           <div style={{ borderTop: '2px solid #000', marginBottom: '16px' }} />
 
           {groups.length === 0 ? (
-            <p style={{ fontSize: '11px', color: '#666', fontStyle: 'italic' }}>No Kas Bon lines in this period.</p>
+            <p style={{ fontSize: '11px', color: '#666', fontStyle: 'italic' }}>{t('reports.noKasBonLines')}</p>
           ) : groups.map(({ headerId, rows }) => {
             const first = rows[0]
             const total = rows.reduce((n, r) => n + r.total, 0)
@@ -158,24 +162,24 @@ export function KasBonPrintPage() {
                       {monthLabel(d.getFullYear(), d.getMonth())}
                     </div>
                     <div style={{ fontSize: '11px', color: '#333', marginTop: '2px' }}>
-                      Subtotal&nbsp;&nbsp;<span style={{ fontFamily: 'monospace', fontWeight: 'bold' }}>{formatRp(monthTotals.get(monthKey!) ?? 0)}</span>
+                      {t('reports.subtotal')}&nbsp;&nbsp;<span style={{ fontFamily: 'monospace', fontWeight: 'bold' }}>{formatRp(monthTotals.get(monthKey!) ?? 0)}</span>
                     </div>
                   </div>
                 )}
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '4px' }}>
                   <span style={{ fontWeight: 'bold', fontFamily: 'monospace', fontSize: '14px' }}>{headerId}</span>
-                  <span style={{ fontSize: '10px', color: '#555' }}>{format(new Date(first.date), 'd MMM yyyy')}</span>
+                  <span style={{ fontSize: '10px', color: '#555' }}>{format(new Date(first.date), 'd MMM yyyy', { locale: dateLocale })}</span>
                   {first.description && <span style={{ fontSize: '10px', color: '#555' }}>· {first.description}</span>}
                 </div>
                 <table style={tableStyle}>
                   <thead>
                     <tr style={theadRowStyle}>
-                      <th style={thStyle}>Item</th>
-                      <th style={thStyle}>Supplier / Category</th>
-                      <th style={thStyleRight}>Qty</th>
-                      <th style={thStyle}>Unit</th>
-                      <th style={thStyleRight}>Price</th>
-                      <th style={thStyleRight}>Total</th>
+                      <th style={thStyle}>{t('reports.item')}</th>
+                      <th style={thStyle}>{t('reports.supplierOrCategory')}</th>
+                      <th style={thStyleRight}>{t('reports.qty')}</th>
+                      <th style={thStyle}>{t('reports.unit')}</th>
+                      <th style={thStyleRight}>{t('reports.price')}</th>
+                      <th style={thStyleRight}>{t('reports.total')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -192,7 +196,7 @@ export function KasBonPrintPage() {
                   </tbody>
                   <tfoot>
                     <tr style={{ borderTop: '1.5px solid #000', fontWeight: 'bold' }}>
-                      <td style={tdStyle} colSpan={5}>Total {headerId}</td>
+                      <td style={tdStyle} colSpan={5}>{t('reports.totalOf', { what: headerId })}</td>
                       <td style={tdStyleRight}>{formatRp(total)}</td>
                     </tr>
                   </tfoot>
@@ -204,7 +208,7 @@ export function KasBonPrintPage() {
           {groups.length > 0 && (
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '18px', paddingTop: '8px', borderTop: '2px solid #000', breakInside: 'avoid' }}>
               <span style={{ fontSize: '13px', fontWeight: 'bold' }}>
-                Grand Total&nbsp;&nbsp;<span style={{ fontFamily: 'monospace' }}>{formatRp(grandTotal)}</span>
+                {t('reports.grandTotal')}&nbsp;&nbsp;<span style={{ fontFamily: 'monospace' }}>{formatRp(grandTotal)}</span>
               </span>
             </div>
           )}
@@ -244,4 +248,4 @@ const theadRowStyle: React.CSSProperties = { borderTop: '1px solid #999', border
 const thStyle: React.CSSProperties = { padding: '3px 6px', textAlign: 'left' }
 const thStyleRight: React.CSSProperties = { padding: '3px 6px', textAlign: 'right' }
 const tdStyle: React.CSSProperties = { padding: '2px 6px', borderBottom: '1px solid #eee' }
-const tdStyleRight: React.CSSProperties = { padding: '2px 6px', textAlign: 'right', borderBottom: '1px solid #eee' }
+const tdStyleRight: React.CSSProperties = { padding: '2px 6px', textAlign: 'right', borderBottom: '1px solid #eee', whiteSpace: 'nowrap' }

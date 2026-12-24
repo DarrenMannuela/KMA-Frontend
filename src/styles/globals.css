@@ -32,6 +32,9 @@
   --chart-surface: #131a32;
   --chart-balance: #e2e8f0;
 }
+/* A field's native parts (a date's calendar icon and picker, a select's
+   arrow and list) follow dark mode too: the calendar icon was black on navy. */
+.dark .field { color-scheme: dark; }
 
 @layer base {
   *, *::before, *::after { box-sizing: border-box; }
@@ -338,8 +341,22 @@ table[data-density='compact'] tr.group\/gh > td { padding-top: 0.375rem; padding
    side instead, which never scrolls. */
 table.sr-only { right: 0; }
 
+/* Above the Kas Bon sheet's selection bar, not over its Ekspor / Hapus. */
+body:has([data-bulk-bar]) .kma-toaster { bottom: 5.5rem !important; }
+
+/* Keyboard hints (⌘K, Esc) only where there's a keyboard; a touchscreen
+   gets the plain control instead (.touch-only). */
+.touch-only { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .keys-hint { display: none !important; }
+  .touch-only { display: inline-flex; }
+}
+
 @media print {
   .kma-toaster { display: none !important; }
   /* Paper is white whatever the screen's theme. */
   html.dark, html.dark body { background: #fff !important; color-scheme: light; }
+  /* A field left blank prints blank: its grey example (a kwitansi's
+     052/KMA/08/26, NAMA PENERIMA, JABATAN) is only a hint on screen. */
+  input::placeholder, textarea::placeholder { color: transparent !important; }
 }

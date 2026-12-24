@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Form, FormField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { SI_UNITS } from '@/utils/Units'
-import { todayISODate } from '@/utils/MonthUtils'
+import { todayISODate, localDay } from '@/utils/MonthUtils'
 import { suggestNextKasBonId } from '@/utils/KasBonId'
 import { catalogueForSupplier, materialFromText, materialLabel, colorCodeFromText } from '@/data/materialCatalogue'
 import { useSupplierCatalogues, supplierDesignHooks } from '@/hooks'
@@ -14,6 +14,7 @@ import { editBatch, supplierLabel, supplierWithCategory, type EditField, type Le
 import { MaterialColorPicker, CatalogueMaterialPickerModal } from './MaterialColorPicker'
 import { DesignPickerModal, DesignThumb } from './DesignPicker'
 import { designFromText, designLabel, designsFor } from '@/data/designs'
+import { onAmountPaste } from '@/utils/NumberFormat'
 
 /** Moves lines to another Kas Bon, or to a new one. */
 export function MoveDialog({ rows, headers, saving, onApply, onClose }: {
@@ -25,7 +26,7 @@ export function MoveDialog({ rows, headers, saving, onApply, onClose }: {
 }) {
   const { t } = useTranslation()
   const [id, setId] = useState('')
-  const [date, setDate] = useState(rows[0]?.date.slice(0, 10) || todayISODate())
+  const [date, setDate] = useState(localDay(rows[0]?.date) || todayISODate())
   const [description, setDescription] = useState(rows[0]?.description ?? '')
   const target = headers.find(h => h.id === id.trim())
   const apply = () => {
@@ -134,7 +135,7 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
 }) {
   const { t } = useTranslation()
   const [v, setV] = useState({
-    date: row.date.slice(0, 10), description: row.description, name: row.name, supplier_id: row.supplier_id,
+    date: localDay(row.date), description: row.description, name: row.name, supplier_id: row.supplier_id,
     category: row.category, qty: String(row.qty), unit: row.unit, price: String(row.price), order_id: row.order_id ?? '',
   })
   const [error, setError] = useState('')
@@ -182,10 +183,10 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
       if (list.length) Object.assign(list[0].fields, fields)
       else list.push({ id: row.id, fields })
     }
-    if (v.date !== row.date.slice(0, 10) || v.description !== row.description) {
+    if (v.date !== localDay(row.date) || v.description !== row.description) {
       batch.header_update = [{
         id: row.header_id,
-        ...(v.date !== row.date.slice(0, 10) ? { date: v.date } : {}),
+        ...(v.date !== localDay(row.date) ? { date: v.date } : {}),
         ...(v.description !== row.description ? { description: v.description.toUpperCase() } : {}),
       }]
     }
@@ -277,7 +278,7 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
                 </select>
               </FormField>
               <FormField label={t('ledger.columns.price')} required>
-                <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} />
+                <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} onPaste={onAmountPaste(d => set({ price: d.slice(0, 12) }))} />
               </FormField>
             </div>
           </>
@@ -289,7 +290,7 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
             </FormField>
             <FormField label={t('ledger.columns.item')}><input className="field" value={v.name} onChange={e => set({ name: e.target.value.toUpperCase() })} /></FormField>
             <FormField label={t('ledger.columns.price')} required>
-              <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} />
+              <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} onPaste={onAmountPaste(d => set({ price: d.slice(0, 12) }))} />
             </FormField>
           </>
         )}

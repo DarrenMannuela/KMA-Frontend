@@ -47,7 +47,9 @@
       "summary_one": "{{count}} pesanan · nilai {{total}}",
       "summary_other": "{{count}} pesanan · nilai {{total}}",
       "owed": "{{amount}} belum dibayar"
-    }
+    },
+    "nameTakenShort": "Klien dengan nama ini sudah ada.",
+    "openExisting": "Buka klien itu"
   },
   "catalogue": {
     "catalogue": "Katalog",
@@ -172,7 +174,8 @@
       "alreadyThere": "sudah ada: harga diperbarui",
       "leaveOut": "Jangan sertakan",
       "alreadyInCatalogue": "Barang ini sudah ada di katalog: menyimpan akan mengatur harga {{year}}-nya.",
-      "addSizesButton": "Tambah {{count}} ukuran"
+      "addSizesButton": "Tambah {{count}} ukuran",
+      "sizePriceTooBig": "Ukuran {{sizes}}:"
     },
     "copy": {
       "copied_other": "{{count}} barang disalin dari {{name}}",
@@ -233,7 +236,7 @@
     "dpPercent": "Uang Muka (%)",
     "zeroPercentHint": "0% — invoice ini mencakup seluruh jumlah sekaligus. Tidak akan ada invoice Pelunasan terpisah untuk pesanan ini.",
     "amountCod": "Jumlah (COD)",
-    "codHint": "Seluruh total, dibayar saat barang diterima — tidak akan ada invoice Pelunasan terpisah untuk pesanan ini.",
+    "codHint": "Seluruh total dalam satu invoice, tanpa DP — tidak akan ada invoice Pelunasan terpisah untuk pesanan ini.",
     "remainingToCollect": "Sisa yang Ditagih",
     "alreadyCollectedHint": "Total dikurangi {{amount}} yang sudah dibayar lewat invoice D/P — terisi otomatis.",
     "noDpHint": "Tidak ada D/P untuk pesanan ini — invoice ini mencakup seluruh total.",
@@ -259,12 +262,22 @@
       "willRemove": "Pesanan ini sudah punya invoice Pelunasan {{id}} (belum dibayar). Menyimpan dengan 0% akan menghapusnya, karena invoice ini sekarang mencakup seluruh jumlah. Bisa diurungkan.",
       "blocked": "Invoice Pelunasan {{id}} pesanan ini sudah dibayar, jadi invoice ini tidak bisa dijadikan invoice penuh. Tandai Pelunasan itu belum dibayar atau hapus dulu.",
       "confirmPaid": "Invoice {{id}} sudah ditandai lunas. Sebelumnya senilai {{before}}; setelah perubahan ini menjadi {{after}}, dan jumlah itulah yang dihitung sebagai uang diterima. Ubah?",
+      "confirmPaidByLines": "Invoice {{id}} dilunasi lewat baris Bukti Kas. Sebelumnya senilai {{before}}; setelah perubahan ini menjadi {{after}}. Jika lebih dari jumlah baris-barisnya, invoice kembali belum lunas dan sisanya dicatat sebagai baris Bukti Kas berikutnya. Ubah?",
       "confirmPaidLabel": "Ubah jumlahnya"
     },
     "paidDateHint": "Mengisi tanggal ini menandai invoice lunas; mengosongkannya menandai belum dibayar.",
     "noDueDateHint": "Tanpa jatuh tempo, invoice ini tak pernah ditandai terlambat atau diingatkan.",
     "paidViaBuktiKas": "Dilunasi lewat Bukti Kas {{id}}: tanggalnya menjadi tanggal lunas invoice ini. Ubah di halaman Bukti Kas.",
-    "totalFromItems": "Jumlah semua barang pesanan. Untuk mengubahnya, ubah barangnya."
+    "paidInPartsVia": "Sedang dicicil lewat Bukti Kas: sisa {{amount}}. Invoice ini lunas, dengan tanggal baris terakhirnya, setelah baris-barisnya genap; catat sisanya di halaman Bukti Kas.",
+    "totalFromItems": "Jumlah semua barang pesanan. Untuk mengubahnya, ubah barangnya.",
+    "noItems": "Pesanan ini belum ada barangnya, jadi invoicenya Rp 0. Tambahkan barang ke pesanan dulu.",
+    "zeroAmount": "Invoice ini jadi Rp 0: diskonnya menghabiskan semuanya. Kurangi diskonnya, atau tidak ada yang perlu ditagih.",
+    "discountTakesRest": "Diskon ini menghabiskan seluruh sisa setelah DP ({{amount}}), jadi Pelunasan jadi Rp 0. Kurangi diskonnya.",
+    "alamat": "Alamat",
+    "telp": "Telp",
+    "startProduksi": "Start Produksi",
+    "lamaProduksi": "Lama Produksi",
+    "tanggalInvoice": "Tanggal Invoice"
   },
   "invoiceList": {
     "title": "Invoice",
@@ -275,17 +288,23 @@
       "paid": "lunas",
       "all": "semua"
     },
-    "fullInvoice": "Invoice Penuh",
+    "fullInvoice": "Invoice COD",
     "ofTotal": "dari total {{amount}}",
     "markUnpaid": "Tandai belum lunas",
     "markPaid": "Tandai lunas",
     "deleteConfirm": "Hapus invoice {{id}}?",
+    "deleteConfirmLinePaid": "Hapus invoice {{id}}? Baris Bukti Kas senilai {{amount}} membayarnya; setelah dihapus, baris itu tidak membayar invoice apa pun.",
     "viewInvoice": "Lihat invoice",
     "printKwitansi": "Cetak kwitansi",
     "cancelledTitle": "Dibatalkan bersama pesanannya. Aktifkan lagi pesanannya untuk menagih kembali.",
     "markPaidTitle": "Tandai {{id}} lunas",
     "paidOn": "Dibayar pada",
-    "paidByBuktiKas": "Dilunasi lewat Bukti Kas {{id}}. Untuk membatalkan, lepas atau hapus baris itu di halaman Bukti Kas."
+    "paidByBuktiKas": "Dilunasi lewat Bukti Kas {{id}}. Untuk membatalkan, lepas atau hapus baris itu di halaman Bukti Kas.",
+    "markPaidNoCash": "Jumlahnya dihitung sebagai kas masuk di tanggal ini, jadi tidak perlu Bukti Kas lagi. Kalau uangnya dicatat di Bukti Kas, pilih invoice ini di baris itu saja (jangan keduanya), supaya tidak terhitung dua kali.",
+    "hiddenByFilter_other": "{{count}} invoice cocok di filter lain.",
+    "showAll": "Tampilkan semua",
+    "payingInParts": "Sedang dibayar bertahap lewat Bukti Kas: catat sisanya di sana.",
+    "leftToPay": "sisa {{amount}}"
   },
   "orderJourney": {
     "title": "Perjalanan pesanan",
@@ -319,6 +338,7 @@
     "next": {
       "makeDp": "buat invoice DP",
       "waitDp": "tunggu DP masuk",
+      "waitDpMeanwhile": "tunggu DP masuk; produksi boleh mulai sambil menunggu",
       "chaseDp": "tagih DP",
       "recordProduction": "catat produksi di Kas Bon",
       "ship": "selesaikan produksi lalu kirim",
@@ -328,12 +348,15 @@
       "waitPayment": "tunggu pembayaran",
       "chasePayment": "tagih pembayaran",
       "addItems": "tambahkan barang pesanan",
-      "shipRest": "kirim sisa {{count}} pcs"
+      "shipRest": "kirim sisa {{count}} pcs",
+      "recordOrShip": "catat produksi di Kas Bon, atau langsung kirim",
+      "makeCodInvoice": "buat invoice COD"
     },
     "noItems": "belum ada barang",
     "cancelled": "dibatalkan {{date}}, berhenti di sini",
     "invoiceCancelled": "dibatalkan",
-    "partial": "sebagian · {{shipped}}/{{ordered}}"
+    "partial": "sebagian · {{shipped}}/{{ordered}}",
+    "noKasBonShipped": "tanpa Kas Bon terhubung"
   },
   "priceListPrint": {
     "title": "Daftar Harga {{year}} — {{client}}",

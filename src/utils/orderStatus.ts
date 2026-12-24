@@ -1,6 +1,6 @@
 import i18n from '@/i18n/config'
 import type { Invoice } from '@/types'
-import { todayISODate } from '@/utils/MonthUtils'
+import { todayISODate, localDay } from '@/utils/MonthUtils'
 
 export interface OrderStatus { label: string; className: string }
 
@@ -18,7 +18,7 @@ const TONE = {
 
 /** An unpaid invoice whose due date has gone by (from the day after it). */
 export const isPastDue = (inv: Pick<Invoice, 'status' | 'due_date'>) =>
-  inv.status === 'unpaid' && !!inv.due_date && inv.due_date.slice(0, 10) < todayISODate()
+  inv.status === 'unpaid' && !!inv.due_date && localDay(inv.due_date) < todayISODate()
 
 const status = (key: string, tone: keyof typeof TONE): OrderStatus =>
   ({ label: i18n.t(`dashboardKpi.paymentStatus.${key}`), className: TONE[tone] })
@@ -40,8 +40,11 @@ export function orderPaymentStatus(orderId: string, invoices: Invoice[], cancell
     if (pelunasan?.status === 'paid') return isPastDue(dp) ? status('dpOverdue', 'problem') : status('dpStillUnpaid', 'inProgress')
     return isPastDue(dp) ? status('dpOverdue', 'problem') : status('awaitingDp', 'inProgress')
   }
-  if (!pelunasan || pelunasan.status !== 'paid') {
-    return pelunasan && isPastDue(pelunasan) ? status('pelunasanOverdue', 'problem') : status('awaitingPelunasan', 'inProgress')
+  // DP in, no Pelunasan invoice yet: "awaiting pelunasan" beside a
+  // Pelunasan "not made yet" read as waiting on a bill nobody had sent.
+  if (!pelunasan) return status('dpPaid', 'inProgress')
+  if (pelunasan.status !== 'paid') {
+    return isPastDue(pelunasan) ? status('pelunasanOverdue', 'problem') : status('awaitingPelunasan', 'inProgress')
   }
   return status('fullyPaid', 'done')
 }

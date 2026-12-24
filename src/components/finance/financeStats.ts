@@ -1,22 +1,30 @@
 import type { Budget, BuktiKasRow, Client, Invoice, Item, Order } from '@/types'
 import { invoiceAmount } from '@/utils/invoiceAmount'
-import { shortMonthLabel } from '@/utils/MonthUtils'
+import { paidByLines, stillOwed } from '@/utils/paidInParts'
+import { shortMonthLabel, localDay } from '@/utils/MonthUtils'
 import { inPeriod, type LedgerRow, type Period } from './ledgerModel'
 
 // The numbers on the Finance page. Money earned is what's invoiced (see
 // invoiceAmount), counted in the
 // month it's dated; money spent is every Kas Bon line, on its Kas Bon's date.
-// Cash in is an invoice once paid (on the day it was paid), plus every
-// Bukti Kas line (on its Bukti Kas's date) — cash can come in either as a
-// reconciled invoice payment or as its own voucher, and both count the
-// same way here. `buktiKas` defaults to [] rather than being required:
+// Cash in is every Bukti Kas line (on its Bukti Kas's date), whether it pays
+// an invoice or not, plus an invoice marked paid by hand (on the day it was
+// paid): what's received counts once, as received. An invoice paid in
+// instalments counts each instalment on its own day; a line paying more than
+// its invoice counts all of it (it used to count the invoice's amount
+// instead, on the first line's date, and lose the rest). `buktiKas` defaults to [] rather than being required:
 // every caller below already passes it, but keeping it optional means a
 // future caller that doesn't have Bukti Kas data to hand yet degrades to
 // "just invoices" instead of a hard type error.
 
-const day = (s: string | null | undefined) => (s ?? '').slice(0, 10)
+// The local calendar day (see localDay): older records' first ten characters
+// read a day early, and the 1st of a month fell in the month before.
+const day = (s: string | null | undefined) => localDay(s)
 const paidOn = (inv: Invoice) => day(inv.paid_date) || day(inv.tanggal)
-export const dueOn = (inv: Invoice) => day(inv.due_date) || day(inv.tanggal)
+// An invoice with no due date is never overdue (as the invoice form says,
+// and as the invoice list, dashboard and order page always had it): the bell
+// and Finance used to count it late from its invoice date.
+export const dueOn = (inv: Invoice) => day(inv.due_date)
 const isPaid = (inv: Invoice) => inv.status === 'paid'
 
 export interface MonthStat {
@@ -29,21 +37,23 @@ export interface MonthStat {
   cashIn: number
 }
 
-/** Bukti Kas lines whose cash isn't already counted as an invoice's payment:
- *  a line that pays an invoice marks it paid, and that invoice's amount is
- *  what counts as received (so the money counts once). */
-const ownCash = (buktiKas: BuktiKasRow[]) => buktiKas.filter(b => !b.invoice_id)
+/** What a paid invoice adds to cash in on its paid day, beyond the Bukti Kas
+ *  lines that paid it (those count themselves): all of it when it was marked
+ *  paid by hand, nothing when its lines covered it. */
+const handPaid = (inv: Invoice, invoices: Invoice[], byLines: Map<string, number>) =>
+  isPaid(inv) ? Math.max(0, invoiceAmount(inv, invoices) - (byLines.get(inv.id) ?? 0)) : 0
 
 export function monthly(year: number, invoices: Invoice[], costs: LedgerRow[], buktiKas: BuktiKasRow[] = []): MonthStat[] {
   const rows: MonthStat[] = Array.from({ length: 12 }, (_, month) => ({ month, invoiced: 0, production: 0, operation: 0, cost: 0, profit: 0, cashIn: 0 }))
   const monthOf = (d: string) => (d.slice(0, 4) === String(year) ? Number(d.slice(5, 7)) - 1 : -1)
+  const byLines = paidByLines(buktiKas)
   for (const inv of invoices) {
     const m = monthOf(day(inv.tanggal))
     if (m >= 0) rows[m].invoiced += invoiceAmount(inv, invoices)
     const p = isPaid(inv) ? monthOf(paidOn(inv)) : -1
-    if (p >= 0) rows[p].cashIn += invoiceAmount(inv, invoices)
+    if (p >= 0) rows[p].cashIn += handPaid(inv, invoices, byLines)
   }
-  for (const b of ownCash(buktiKas)) {
+  for (const b of buktiKas) {
     const m = monthOf(day(b.date))
     if (m >= 0) rows[m].cashIn += b.price
   }
@@ -59,15 +69,23 @@ export function monthly(year: number, invoices: Invoice[], costs: LedgerRow[], b
   return rows
 }
 
-export interface Totals { invoiced: number; cost: number; production: number; operation: number; cashIn: number; profit: number }
+/** `otherCash` is the part of `cashIn` from Bukti Kas lines that pay no
+ *  invoice: said apart, so "98% of invoiced" isn't read as invoices 98%
+ *  collected when most of it was other cash. */
+export interface Totals { invoiced: number; cost: number; production: number; operation: number; cashIn: number; otherCash: number; profit: number }
 
 export function totals(period: Period, invoices: Invoice[], costs: LedgerRow[], buktiKas: BuktiKasRow[] = []): Totals {
-  const t: Totals = { invoiced: 0, cost: 0, production: 0, operation: 0, cashIn: 0, profit: 0 }
+  const t: Totals = { invoiced: 0, cost: 0, production: 0, operation: 0, cashIn: 0, otherCash: 0, profit: 0 }
+  const byLines = paidByLines(buktiKas)
   for (const inv of invoices) {
     if (inPeriod(day(inv.tanggal), period)) t.invoiced += invoiceAmount(inv, invoices)
-    if (isPaid(inv) && inPeriod(paidOn(inv), period)) t.cashIn += invoiceAmount(inv, invoices)
+    if (isPaid(inv) && inPeriod(paidOn(inv), period)) t.cashIn += handPaid(inv, invoices, byLines)
   }
-  for (const b of ownCash(buktiKas)) if (inPeriod(day(b.date), period)) t.cashIn += b.price
+  for (const b of buktiKas) {
+    if (!inPeriod(day(b.date), period)) continue
+    t.cashIn += b.price
+    if (!b.invoice_id) t.otherCash += b.price
+  }
   for (const c of costs) if (inPeriod(c.date, period)) t[c.kind] += c.total
   t.cost = t.production + t.operation
   t.profit = t.invoiced - t.cost
@@ -113,8 +131,9 @@ export function cashFlow(period: Period, invoices: Invoice[], costs: LedgerRow[]
     for (const b of buckets) if (b.start <= date) hit = b
     return hit
   }
-  for (const inv of invoices) if (isPaid(inv)) { const b = find(paidOn(inv)); if (b) b.cashIn += invoiceAmount(inv, invoices) }
-  for (const bk of ownCash(buktiKas)) { const b = find(day(bk.date)); if (b) b.cashIn += bk.price }
+  const byLines = paidByLines(buktiKas)
+  for (const inv of invoices) if (isPaid(inv)) { const b = find(paidOn(inv)); if (b) b.cashIn += handPaid(inv, invoices, byLines) }
+  for (const bk of buktiKas) { const b = find(day(bk.date)); if (b) b.cashIn += bk.price }
   for (const c of costs) { const b = find(day(c.date)); if (b) b.cashOut += c.total }
   return buckets
 }
@@ -131,13 +150,16 @@ export const AGING = [
 
 export interface Receivable { invoice: Invoice; amount: number; daysLate: number; bucket: typeof AGING[number]['key']; client: string }
 
-export function receivables(invoices: Invoice[], orders: Order[], clients: Client[], today = new Date()): Receivable[] {
+/** Unpaid invoices and what's still owed on each: less any instalments its
+ *  Bukti Kas lines have paid (`buktiKas`). */
+export function receivables(invoices: Invoice[], orders: Order[], clients: Client[], today = new Date(), buktiKas: BuktiKasRow[] = []): Receivable[] {
   const now = iso(today)
-  return invoices.filter(i => !isPaid(i) && invoiceAmount(i, invoices) > 0).map(invoice => {
+  const byLines = paidByLines(buktiKas)
+  return invoices.filter(i => !isPaid(i) && stillOwed(i, invoices, byLines) > 0).map(invoice => {
     const due = dueOn(invoice)
     const daysLate = due && due < now ? Math.round((new Date(now).getTime() - new Date(due).getTime()) / 86400000) : 0
     const bucket = AGING.find(b => daysLate <= b.max)!.key
-    return { invoice, amount: invoiceAmount(invoice, invoices), daysLate, bucket, client: clientOfInvoice(invoice, orders, clients) }
+    return { invoice, amount: stillOwed(invoice, invoices, byLines), daysLate, bucket, client: clientOfInvoice(invoice, orders, clients) }
   }).sort((a, b) => b.daysLate - a.daysLate || b.amount - a.amount)
 }
 
@@ -160,7 +182,8 @@ export interface OrderStat {
   profit: number     // value - costs
 }
 
-export function orderStats(orders: Order[], items: Item[], invoices: Invoice[], costs: LedgerRow[], clients: Client[]): Map<string, OrderStat> {
+export function orderStats(orders: Order[], items: Item[], invoices: Invoice[], costs: LedgerRow[], clients: Client[], buktiKas: BuktiKasRow[] = []): Map<string, OrderStat> {
+  const byLines = paidByLines(buktiKas)
   const out = new Map<string, OrderStat>()
   for (const o of orders) {
     const client = o.client_id != null ? clients.find(c => c.id === o.client_id) : undefined
@@ -171,7 +194,8 @@ export function orderStats(orders: Order[], items: Item[], invoices: Invoice[], 
     const s = out.get(inv.order_id)
     if (!s) continue
     s.invoiced += invoiceAmount(inv, invoices)
-    if (isPaid(inv)) s.paid += invoiceAmount(inv, invoices)
+    // Paid, or the instalments paid on it so far.
+    s.paid += isPaid(inv) ? invoiceAmount(inv, invoices) : Math.min(invoiceAmount(inv, invoices), byLines.get(inv.id) ?? 0)
   }
   for (const c of costs) { if (c.order_id) { const s = out.get(c.order_id); if (s) s.costs += c.total } }
   for (const s of out.values()) s.profit = s.value - s.costs
@@ -210,7 +234,7 @@ export interface BudgetUse { budget: Budget; label: string; spent: number; share
 export function budgetUsage(budgets: Budget[], costs: LedgerRow[], key: string): BudgetUse[] {
   const spent = { production: 0, operation: 0, byCategory: new Map<string, number>() }
   for (const c of costs) {
-    if (c.date.slice(0, 7) !== key) continue
+    if (localDay(c.date).slice(0, 7) !== key) continue
     spent[c.kind] += c.total
     if (c.kind === 'operation') spent.byCategory.set(c.category, (spent.byCategory.get(c.category) ?? 0) + c.total)
   }

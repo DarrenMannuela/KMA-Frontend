@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Banknote, Plus, Pencil, Trash2 } from 'lucide-react'
 import { ConfirmDialog, Form, FormField } from '@/components/ui'
@@ -12,6 +12,9 @@ import { suggestNextBuktiKasId } from '@/utils/BuktiKasId'
 import { todayISODate, formatDateShort } from '@/utils/MonthUtils'
 import { orderLabel } from '@/components/finance/ledgerModel'
 import type { BuktiKasRow, Invoice } from '@/types'
+import { onAmountPaste } from '@/utils/NumberFormat'
+import { DOC_ID_PATTERN } from '@/utils/limits'
+import { fullOrderId } from '@/utils/orderId'
 
 // Cash RECEIVED, grouped by Bukti Kas header the same way Kas Bon groups
 // production/operation lines — see types/finance.ts's own comment for why
@@ -43,6 +46,15 @@ export function BuktiKasPage() {
   }, [rows])
 
   const grandTotal = rows.reduce((n, r) => n + r.price, 0)
+
+  // What a line does to its invoice. An instalment says so, with what's
+  // still owed: "melunasi 028" under the first Rp 1 jt of 4 jt read as paid.
+  const pays = (r: BuktiKasRow) => {
+    const inv = invoices.find(i => i.id === r.invoice_id)
+    return !inv || inv.status === 'paid'
+      ? { text: t('buktiKas.paysInvoice', { id: r.invoice_id }), color: 'text-green-700 dark:text-green-400' }
+      : { text: t('buktiKas.paysInstalment', { id: r.invoice_id, left: formatRp(leftToPay(inv, invoices, rows)) }), color: 'text-amber-700 dark:text-amber-400' }
+  }
 
   if (isLoading) return <LoadingState label={t('buktiKas.loading')} />
   if (isError) return <div className="p-4 md:p-6"><div className="card"><ErrorState what="Bukti Kas" onRetry={refetch} /></div></div>
@@ -108,7 +120,7 @@ export function BuktiKasPage() {
                         </span>
                         {r.order_id && <span className="block text-xs text-slate-500 mt-1 dark:text-slate-400">{t('buktiKas.orderColon', { order: orderLabel(orders, r.order_id) })}</span>}
                         {/* The phone left out which invoice this cash pays. */}
-                        {r.invoice_id && <span className="block text-xs mt-0.5 font-medium text-green-700 dark:text-green-400">{t('buktiKas.paysInvoice', { id: r.invoice_id })}</span>}
+                        {r.invoice_id && <span className={`block text-xs mt-0.5 font-medium ${pays(r).color}`}>{pays(r).text}</span>}
                       </button>
                     ))}
                     <button className="w-full min-h-[2.75rem] flex items-center gap-1.5 px-4 text-sm font-medium text-navy-600 dark:text-navy-300" onClick={() => setFormFor({ headerId: h.header_id })} aria-label={t('buktiKas.addLineTo', { id: h.header_id })}>
@@ -133,7 +145,7 @@ export function BuktiKasPage() {
                             <td>{r.item_description}</td>
                             <td className="text-slate-500 text-xs dark:text-slate-400">
                               {r.order_id ? orderLabel(orders, r.order_id) : '—'}
-                              {r.invoice_id && <div className="mt-0.5 font-medium text-green-700 dark:text-green-400">{t('buktiKas.paysInvoice', { id: r.invoice_id })}</div>}
+                              {r.invoice_id && <div className={`mt-0.5 font-medium ${pays(r).color}`}>{pays(r).text}</div>}
                             </td>
                             <td className="text-right font-mono">{formatRp(r.price)}</td>
                             <td className="text-right">
@@ -166,13 +178,15 @@ export function BuktiKasPage() {
 
       {editingRow && (
         <BuktiKasEditForm row={editingRow} orders={orders} invoices={invoices} onClose={() => setEditingRow(null)}
-          onDelete={() => { setConfirmDeleteRow(editingRow); setEditingRow(null) }} />
+          onDelete={() => setConfirmDeleteRow(editingRow)} />
       )}
 
       {confirmDeleteRow && (
         <ConfirmDialog
           message={t('buktiKas.deleteConfirm', { name: confirmDeleteRow.item_description, amount: formatRp(confirmDeleteRow.price), id: confirmDeleteRow.header_id })}
-          onConfirm={() => { del.mutate(confirmDeleteRow.id); setConfirmDeleteRow(null) }}
+          // From the edit form: deleting closes it too; Batal goes back to it
+          // with the edits still there.
+          onConfirm={() => { del.mutate(confirmDeleteRow.id); setConfirmDeleteRow(null); setEditingRow(null) }}
           onCancel={() => setConfirmDeleteRow(null)}
         />
       )}
@@ -201,6 +215,18 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
   const [price, setPrice] = useState('')
   const [orderId, setOrderId] = useState('')
   const [invoiceId, setInvoiceId] = useState('')
+  // The amount is exactly what the order's one unpaid invoice asks: that's
+  // the invoice it pays, picked (and shown) until changed by hand.
+  const [invoiceTouched, setInvoiceTouched] = useState(false)
+  const { data: allLines = [] } = buktiKasHooks.useList()
+  useDropOtherOrdersInvoice(orderId, orders, invoices, invoiceId, setInvoiceId)
+  useEffect(() => {
+    if (invoiceTouched) return
+    const unpaid = invoices.filter(i => i.order_id === orderId.trim() && i.status === 'unpaid')
+    // What's left on it: an instalment already paid comes off.
+    const match = unpaid.length === 1 && Number(price) > 0 && leftToPay(unpaid[0], invoices, allLines) === Number(price) ? unpaid[0].id : ''
+    setInvoiceId(match)
+  }, [orderId, price, invoices, invoiceTouched, allLines])
 
   const changeDate = (value: string) => {
     setDate(value)
@@ -214,7 +240,9 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
     create.mutate({
       header_id: headerIdTrimmed, date, description: (description.trim() || itemDescription.trim()).toUpperCase(),
       item_description: itemDescription.trim().toUpperCase(), price: Math.round(priceNum),
-      order_id: orders.some(o => o.id === orderId) ? orderId : null,
+      // A number that isn't an order is refused by the server ("Pesanan 012
+      // tidak ada"), as on Kas Bon, rather than quietly saved without one.
+      order_id: fullOrderId(orderId, orders) || null,
       invoice_id: invoiceId || null,
     }, { onSuccess: onClose })
   }
@@ -224,8 +252,8 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
       <Form onSubmit={submit} className="space-y-4">
         {!existing && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FormField label={t('buktiKas.number')} required>
-              <input className="field font-mono"
+            <FormField label={t('buktiKas.number')} required invalid={t('serverErrors.badDocId')}>
+              <input className="field font-mono" pattern={DOC_ID_PATTERN}
                 maxLength={40} value={id} onChange={e => { setId(e.target.value.toUpperCase()); setIdTouched(true) }} />
             </FormField>
             <FormField label={t('common.date')} required>
@@ -247,17 +275,17 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
         <FormField label={t('buktiKas.amountRp')} required invalid={t('formCheck.moreThanZero', { field: t('buktiKas.amountRp') })}>
           <input className="field font-mono" pattern=".*[1-9].*"
             inputMode="numeric" value={price ? Number(price).toLocaleString('id-ID') : ''}
-            onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))} />
+            onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))} onPaste={onAmountPaste(d => setPrice(d.slice(0, 12)))} />
         </FormField>
         <FormField label={t('buktiKas.orderOptional')}>
           <input className="field font-mono text-sm" placeholder={t('buktiKas.orderPlaceholder')} list="bukti-kas-order-list"
-            value={orderId} onChange={e => setOrderId(e.target.value.toUpperCase())} />
+            value={orderId} onChange={e => setOrderId(e.target.value.toUpperCase())} onBlur={() => setOrderId(v => fullOrderId(v, orders))} />
           <datalist id="bukti-kas-order-list">
             {orders.slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)}
           </datalist>
         </FormField>
-        <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={null}
-          onChange={(id, amount) => { setInvoiceId(id); if (id && !price) setPrice(String(amount)) }} />
+        <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={null} price={price}
+          onChange={(id, amount) => { setInvoiceTouched(true); setInvoiceId(id); if (id && !price) setPrice(String(amount)) }} />
         <div className="form-actions flex gap-2">
           <button type="submit" className="btn-primary" disabled={create.isPending}>
             {create.isPending ? t('common.saving') : t('finance.budgets.add')}
@@ -286,6 +314,7 @@ function BuktiKasEditForm({ row, orders, invoices, onClose, onDelete }: {
   const [price, setPrice] = useState(String(row.price))
   const [orderId, setOrderId] = useState(row.order_id ?? '')
   const [invoiceId, setInvoiceId] = useState(row.invoice_id ?? '')
+  useDropOtherOrdersInvoice(orderId, orders, invoices, invoiceId, setInvoiceId)
 
   const submit = () => {
     const priceNum = Number(price)
@@ -293,7 +322,7 @@ function BuktiKasEditForm({ row, orders, invoices, onClose, onDelete }: {
       id: row.id,
       fields: {
         description: itemDescription.trim().toUpperCase(), price: Math.round(priceNum),
-        order_id: orders.some(o => o.id === orderId) ? orderId : null,
+        order_id: fullOrderId(orderId, orders) || null,
         invoice_id: invoiceId || null,
       },
     }, { onSuccess: onClose })
@@ -309,16 +338,16 @@ function BuktiKasEditForm({ row, orders, invoices, onClose, onDelete }: {
         <FormField label={t('buktiKas.amountRp')} required invalid={t('formCheck.moreThanZero', { field: t('buktiKas.amountRp') })}>
           <input className="field font-mono" pattern=".*[1-9].*"
             inputMode="numeric" value={price ? Number(price).toLocaleString('id-ID') : ''}
-            onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))} />
+            onChange={e => setPrice(e.target.value.replace(/\D/g, '').slice(0, 12))} onPaste={onAmountPaste(d => setPrice(d.slice(0, 12)))} />
         </FormField>
         <FormField label={t('buktiKas.orderOptional')}>
           <input className="field font-mono text-sm" placeholder={t('buktiKas.orderPlaceholder')} list="bukti-kas-order-list-edit"
-            value={orderId} onChange={e => setOrderId(e.target.value.toUpperCase())} />
+            value={orderId} onChange={e => setOrderId(e.target.value.toUpperCase())} onBlur={() => setOrderId(v => fullOrderId(v, orders))} />
           <datalist id="bukti-kas-order-list-edit">
             {orders.slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)}
           </datalist>
         </FormField>
-        <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={row.invoice_id}
+        <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={row.invoice_id} price={price} lineId={row.id}
           onChange={id => setInvoiceId(id)} />
         <div className="form-actions flex items-center gap-2">
           <button type="submit" className="btn-primary" disabled={update.isPending}>
@@ -335,36 +364,74 @@ function BuktiKasEditForm({ row, orders, invoices, onClose, onDelete }: {
   )
 }
 
+/** What's left to pay on an invoice: its amount less what other Bukti Kas
+ *  lines have paid on it (instalments), leaving out the line being edited. */
+/** A line moved to another order lets go of the invoice it paid: the list
+ *  already showed "bukan pembayaran invoice" while the note still said it
+ *  would mark 047 paid, and saving was refused ("belongs to order 036"). */
+function useDropOtherOrdersInvoice(orderId: string, orders: { id: string }[], invoices: Invoice[], invoiceId: string, setInvoiceId: (id: string) => void) {
+  useEffect(() => {
+    const order = fullOrderId(orderId, orders)
+    const inv = invoiceId ? invoices.find(i => i.id === invoiceId) : undefined
+    if (inv && order && inv.order_id !== order) setInvoiceId('')
+  }, [orderId, orders, invoices, invoiceId, setInvoiceId])
+}
+
+function leftToPay(inv: Invoice, invoices: Invoice[], lines: BuktiKasRow[], lineId?: number) {
+  const paid = lines.reduce((n, l) => n + (l.invoice_id === inv.id && l.id !== lineId ? l.price : 0), 0)
+  return Math.max(0, invoiceAmount(inv, invoices) - paid)
+}
+
 /** Which of the order's invoices this cash pays, if any. Only unpaid ones
- *  are offered (and the one it already pays): picking one marks that invoice
- *  paid, dated this Bukti Kas, and its money then counts once. */
-function PaysInvoice({ orderId, invoices, value, current, onChange }: {
+ *  are offered (and the one it already pays). A line for less than what's
+ *  left is an instalment: the invoice stays unpaid until the lines paying it
+ *  add up to its amount, and each counts as cash in on its own date. The
+ *  line that completes it marks it paid, dated its Bukti Kas. */
+function PaysInvoice({ orderId, invoices, value, current, price, lineId, onChange }: {
   orderId: string
   invoices: Invoice[]
   value: string
   current: string | null
-  onChange: (invoiceId: string, amount: number) => void
+  price: string
+  /** The line being edited: its own amount isn't an earlier instalment. */
+  lineId?: number
+  onChange: (invoiceId: string, left: number) => void
 }) {
   const { t } = useTranslation()
+  const { data: lines = [] } = buktiKasHooks.useList()
   const own = invoices.filter(i => i.order_id === orderId && (i.status === 'unpaid' || i.id === current))
   if (!orderId || (!own.length && !value)) return null
   const chosen = invoices.find(i => i.id === value)
+  const left = (i: Invoice) => leftToPay(i, invoices, lines, lineId)
+  const paying = Number(price) || 0
+  const rest = chosen ? left(chosen) - paying : 0
   return (
     <FormField label={t('buktiKas.paysInvoiceLabel')}>
       <select className="field" value={value} onChange={e => {
         const inv = invoices.find(i => i.id === e.target.value)
-        onChange(e.target.value, inv ? invoiceAmount(inv, invoices) : 0)
+        onChange(e.target.value, inv ? left(inv) : 0)
       }}>
         <option value="">{t('buktiKas.paysNothing')}</option>
         {own.map(i => (
           <option key={i.id} value={i.id}>
             {i.id} · {i.type === 'pelunasan' ? 'Pelunasan' : (i.down_payment ?? 0) === 0 ? 'Invoice' : 'DP'} · {formatRp(invoiceAmount(i, invoices))}
+            {left(i) < invoiceAmount(i, invoices) ? ` · ${t('invoiceList.leftToPay', { amount: formatRp(left(i)) })}` : ''}
           </option>
         ))}
       </select>
-      <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
-        {chosen ? t('buktiKas.paysHint', { id: chosen.id }) : t('buktiKas.paysNothingHint')}
-      </p>
+      {chosen && paying > 0 && rest > 0 ? (
+        <p role="status" className="text-xs mt-1 font-medium text-amber-700 dark:text-amber-400">
+          {t('buktiKas.paysPart', { id: chosen.id, rest: formatRp(rest) })}
+        </p>
+      ) : chosen && paying > 0 && rest < 0 ? (
+        <p role="status" className="text-xs mt-1 font-medium text-amber-700 dark:text-amber-400">
+          {t('buktiKas.paysOver', { id: chosen.id, over: formatRp(-rest) })}
+        </p>
+      ) : (
+        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
+          {chosen ? t('buktiKas.paysHint', { id: chosen.id }) : t('buktiKas.paysNothingHint')}
+        </p>
+      )}
     </FormField>
   )
 }

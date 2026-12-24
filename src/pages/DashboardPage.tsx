@@ -10,14 +10,15 @@ import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
 import { TodoCard } from '@/components/dashboard/TodoCard'
 import { useTranslation } from 'react-i18next'
 import { formatRp } from '@/utils/money'
-import { orderHooks, deliveryHooks, productionHooks, operationHooks, invoiceHooks, billable, clientContactHooks } from '@/hooks'
+import { orderHooks, deliveryHooks, productionHooks, operationHooks, invoiceHooks, billable, clientContactHooks, buktiKasHooks } from '@/hooks'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { format, differenceInCalendarDays } from 'date-fns'
-import { isInMonth } from '@/utils/MonthUtils'
+import { isInMonth, localDay } from '@/utils/MonthUtils'
 import { MonthsChart, MonthsLegend } from '@/components/finance/FinanceCharts'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Order, Invoice, ProductionRow, OperationRow } from '@/types'
 import { invoiceTypeTag } from '@/utils/invoiceType'
+import { paidByLines } from '@/utils/paidInParts'
 
 // Overdue from the day after the due date, in calendar days.
 function daysOverdue(dueDate: string, now = new Date()): number {
@@ -301,6 +302,11 @@ export function DashboardPage() {
   const productionQuery = productionHooks.useList()
   const operationQuery  = operationHooks.useList()
   const invoiceQuery    = invoiceHooks.useList()
+  // What's still owed on an unpaid invoice, less instalments its Bukti Kas
+  // lines have paid (see paidInParts).
+  const { data: buktiKasRows = [] } = buktiKasHooks.useList()
+  const byLines = useMemo(() => paidByLines(buktiKasRows), [buktiKasRows])
+  const owedNow = (inv: Invoice) => Math.max(0, invoiceAmountDue(inv) - (byLines.get(inv.id) ?? 0))
   const contactQuery    = clientContactHooks.useList()
   const { data: orders      = [] } = orderQuery
   const { data: deliveries  = [] } = deliveryQuery
@@ -327,7 +333,7 @@ export function DashboardPage() {
   // ar_receivable was real money owed at the time, but once status flips
   // to paid it shouldn't keep inflating this KPI.
   const unpaidInvoices = (safeInvoices as Invoice[]).filter(i => i.status !== 'paid')
-  const totalAR       = unpaidInvoices.reduce((s, r) => s + invoiceAmountDue(r), 0)
+  const totalAR       = unpaidInvoices.reduce((s, r) => s + owedNow(r), 0)
   const recentOrders  = (safeOrders as Order[]).slice(-5).reverse()
 
   // ── This month: orders vs costs on one scale; the gap is the profit ──
@@ -409,12 +415,12 @@ export function DashboardPage() {
   const arAt = (end: Date) => {
     const day = format(end, 'yyyy-MM-dd')
     return (safeInvoices as Invoice[])
-      .filter(i => i.tanggal.slice(0, 10) <= day && !(i.status === 'paid' && (!i.paid_date || i.paid_date.slice(0, 10) <= day)))
+      .filter(i => localDay(i.tanggal) <= day && !(i.status === 'paid' && (!i.paid_date || localDay(i.paid_date) <= day)))
       .reduce((n, i) => n + invoiceAmountDue(i), 0)
   }
   const arEndOfLastMonth = arAt(new Date(now.getFullYear(), now.getMonth(), 0))
   const arTrend = months.map((m, i) => (i === months.length - 1 ? totalAR : arAt(new Date(m.getFullYear(), m.getMonth() + 1, 0))))
-  const overdueAmount = overdueInvoices.reduce((n, i) => n + invoiceAmountDue(i), 0)
+  const overdueAmount = overdueInvoices.reduce((n, i) => n + owedNow(i), 0)
 
   // The last six months for the chart: invoiced (paid / unpaid) beside
   // spent (production / operations), on the same rules as the KPIs above.
@@ -446,7 +452,7 @@ export function DashboardPage() {
     const clientId = safeOrders.find(o => o.id === inv.order_id)?.client_id ?? null
     const wa = waLink(primaryContactPhone(clientId, contacts), overdueReminderMessage({
       clientName: inv.kepada_yth, invoiceId: inv.id, orderId: inv.order_id,
-      daysLate: daysOverdue(inv.due_date!, now), amount: invoiceAmountDue(inv),
+      daysLate: daysOverdue(inv.due_date!, now), amount: owedNow(inv),
     }))
     if (!wa) return null
     // 44px tap target around a small icon: it opens a message to a client
@@ -588,7 +594,7 @@ export function DashboardPage() {
                       >
                         <span className="flex items-center justify-between gap-2">
                           <span className="font-medium text-navy-900 text-sm truncate dark:text-slate-50">{inv.kepada_yth}</span>
-                          <span className="currency font-semibold text-sm shrink-0">{formatRp(invoiceAmountDue(inv))}</span>
+                          <span className="currency font-semibold text-sm shrink-0">{formatRp(owedNow(inv))}</span>
                         </span>
                         <span className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-mono text-slate-500 truncate dark:text-slate-400">{inv.id}</span>
@@ -630,7 +636,7 @@ export function DashboardPage() {
                         {/* A floor on its width: auto layout gave it the least and
                             folded names onto three lines beside an empty Type column. */}
                         <td className="font-medium text-navy-900 dark:text-slate-50"><span className="block min-w-[13rem]">{inv.kepada_yth}</span></td>
-                        <td className="currency font-semibold text-right whitespace-nowrap">{formatRp(invoiceAmountDue(inv))}</td>
+                        <td className="currency font-semibold text-right whitespace-nowrap">{formatRp(owedNow(inv))}</td>
                         <td className="text-xs">{dueText(inv, true)}</td>
                         <td className="w-12 text-right" onClick={e => e.stopPropagation()}>{reminderFor(inv)}</td>
                       </tr>
