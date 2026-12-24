@@ -629,6 +629,7 @@
     "addedTo": "{{name}} ditambahkan ke {{id}}",
     "aLine": "satu baris",
     "updatedBuktiKas": "Baris Bukti Kas diubah",
-    "deletedBuktiKas": "Baris Bukti Kas dihapus"
+    "deletedBuktiKas": "Baris Bukti Kas dihapus",
+    "movedCredit": "Kelebihan bayar {{amount}} dipindah ke {{to}}"
   }
 }

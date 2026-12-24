@@ -49,7 +49,19 @@
       "owed": "{{amount}} unpaid"
     },
     "nameTakenShort": "A client with this name already exists.",
-    "openExisting": "Open that client"
+    "openExisting": "Open that client",
+    "credit": {
+      "header": "{{amount}} paid over",
+      "title": "Paid over: {{amount}}",
+      "paidOver": "was paid {{amount}} more than its amount through Bukti Kas.",
+      "useFor": "Put it towards",
+      "pick": "pick an invoice…",
+      "option": "{{id}} · {{left}} left",
+      "move": "Move",
+      "moveAmount": "Move {{amount}}",
+      "nowhere": "No other invoice of theirs is waiting to be paid: it can go towards their next invoice, or be given back.",
+      "how": "Moving it splits the Bukti Kas line that paid over, so the money is still counted once, on the day it came in. It can be undone."
+    }
   },
   "catalogue": {
     "catalogue": "Catalogue",
@@ -317,7 +329,8 @@
     "hiddenByFilter_other": "{{count}} invoices match under another filter.",
     "showAll": "Show all",
     "payingInParts": "Being paid in instalments through Bukti Kas: record the rest there.",
-    "leftToPay": "{{amount}} left to pay"
+    "leftToPay": "{{amount}} left to pay",
+    "paidOver": "{{amount}} paid over"
   },
   "orderJourney": {
     "title": "Order journey",

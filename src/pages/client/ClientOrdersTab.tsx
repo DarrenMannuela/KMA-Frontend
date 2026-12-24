@@ -10,6 +10,7 @@ import { formatRp } from '@/utils/money'
 import { orderPaymentStatus } from '@/utils/orderStatus'
 import type { Order } from '@/types'
 import type { ClientOrders } from './useClientOrders'
+import { ClientCredit } from './ClientCredit'
 
 export function ClientOrdersTab({ data }: { data: ClientOrders }) {
   const { t } = useTranslation()
@@ -33,6 +34,7 @@ export function ClientOrdersTab({ data }: { data: ClientOrders }) {
 
   return (
     <div className="mt-4 space-y-3">
+      <ClientCredit data={data} />
       <p className="text-sm text-slate-600 dark:text-slate-300">
         {t('clientsArea.orders.summary', { count: orders.length, total: formatRp(total) })}
         {data.owed > 0 && <> · <span className={data.overdue ? 'text-red-600 font-medium dark:text-red-400' : 'font-medium text-navy-900 dark:text-slate-50'}>{t('clientsArea.orders.owed', { amount: formatRp(data.owed) })}</span></>}

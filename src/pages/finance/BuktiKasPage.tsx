@@ -15,6 +15,7 @@ import type { BuktiKasRow, Invoice } from '@/types'
 import { onAmountPaste } from '@/utils/NumberFormat'
 import { DOC_ID_PATTERN } from '@/utils/limits'
 import { fullOrderId } from '@/utils/orderId'
+import { overpaid, paidByLines } from '@/utils/paidInParts'
 
 // Cash RECEIVED, grouped by Bukti Kas header the same way Kas Bon groups
 // production/operation lines — see types/finance.ts's own comment for why
@@ -49,8 +50,23 @@ export function BuktiKasPage() {
 
   // What a line does to its invoice. An instalment says so, with what's
   // still owed: "melunasi 028" under the first Rp 1 jt of 4 jt read as paid.
+  const byLines = useMemo(() => paidByLines(rows), [rows])
+  // Each invoice's newest line: the one that took it past its amount.
+  const newestLine = useMemo(() => {
+    const m = new Map<string, BuktiKasRow>()
+    for (const r of rows) {
+      if (!r.invoice_id) continue
+      const cur = m.get(r.invoice_id)
+      if (!cur || r.date > cur.date || (r.date === cur.date && r.id > cur.id)) m.set(r.invoice_id, r)
+    }
+    return m
+  }, [rows])
   const pays = (r: BuktiKasRow) => {
     const inv = invoices.find(i => i.id === r.invoice_id)
+    // Paid past its amount: the extra is the client's (see their page),
+    // said on the line that went over.
+    const extra = inv && newestLine.get(inv.id)?.id === r.id ? overpaid(inv, invoices, byLines) : 0
+    if (inv && extra > 0) return { text: t('buktiKas.paysInvoiceOver', { id: r.invoice_id, extra: formatRp(extra) }), color: 'text-green-700 dark:text-green-400' }
     return !inv || inv.status === 'paid'
       ? { text: t('buktiKas.paysInvoice', { id: r.invoice_id }), color: 'text-green-700 dark:text-green-400' }
       : { text: t('buktiKas.paysInstalment', { id: r.invoice_id, left: formatRp(leftToPay(inv, invoices, rows)) }), color: 'text-amber-700 dark:text-amber-400' }

@@ -329,11 +329,13 @@ export function KwitansiPrintPage() {
   //    still works out even if dpInvoice itself couldn't be resolved above. ──
   const dpAmount = liveDownPayment(invoice, allInvoices)
   const dpPercent = dpInvoice?.total ? Math.round((dpAmount / dpInvoice.total) * 100) : null
+  // "LUNAS - 5 FEBRUARY 2026", or plain "LUNAS" when no paid date was kept
+  // (a paid invoice never reads BELUM LUNAS or shows a due date).
+  const paidLabel = (paidDate?: string | null) =>
+    paidDate ? `LUNAS - ${format(new Date(paidDate), 'd MMMM yyyy').toUpperCase()}` : 'LUNAS'
   const dpPaidLabel = !dpInvoice
     ? null
-    : dpInvoice.status === 'paid' && dpInvoice.paid_date
-      ? `LUNAS - ${format(new Date(dpInvoice.paid_date), 'd MMMM yyyy').toUpperCase()}`
-      : 'BELUM LUNAS'
+    : dpInvoice.status === 'paid' ? paidLabel(dpInvoice.paid_date) : 'BELUM LUNAS'
 
   // ── Sisa: the Pelunasan invoice's balance, or total minus DP before one
   //    exists. balanceDue recomputes it live from dpAmount above rather than
@@ -344,18 +346,21 @@ export function KwitansiPrintPage() {
   const sisaAmount = pelunasanInvoice
     ? balanceDue(pelunasanInvoice, allInvoices)
     : isFullInvoice ? balanceDue(invoice, allInvoices) : (invoice.total ?? 0) - dpAmount
-  // A full invoice's own status and dates, there being no Pelunasan.
+  // A full invoice's own status and dates, there being no Pelunasan. A paid
+  // Pelunasan reads LUNAS like the D/P line, not its due date as if still owed.
   const sisaDueLabel = isFullInvoice
-    ? (invoice.status === 'paid' && invoice.paid_date
-        ? `LUNAS - ${format(new Date(invoice.paid_date), 'd MMMM yyyy').toUpperCase()}`
+    ? (invoice.status === 'paid'
+        ? paidLabel(invoice.paid_date)
         : invoice.due_date
           ? `J/T - ${format(new Date(invoice.due_date), 'd MMMM yyyy').toUpperCase()}`
           : null)
-    : pelunasanInvoice?.due_date
-      ? `J/T - ${format(new Date(pelunasanInvoice.due_date), 'd MMMM yyyy').toUpperCase()}`
-      : pelunasanInvoice
-        ? null
-        : 'PELUNASAN BELUM DITERBITKAN'
+    : pelunasanInvoice?.status === 'paid'
+      ? paidLabel(pelunasanInvoice.paid_date)
+      : pelunasanInvoice?.due_date
+        ? `J/T - ${format(new Date(pelunasanInvoice.due_date), 'd MMMM yyyy').toUpperCase()}`
+        : pelunasanInvoice
+          ? null
+          : 'PELUNASAN BELUM DITERBITKAN'
 
   return (
     <div className="print-shell">

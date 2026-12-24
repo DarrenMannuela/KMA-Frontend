@@ -305,7 +305,10 @@ function DeliverySlipContent({
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: `${layout.bodySize}px` }}>
             <thead>
               <tr style={{ borderTop: '1.5px solid #000', borderBottom: '1.5px solid #000' }}>
-                <th style={{ padding: '3px' }}>NO</th>
+                {/* A set width: left to the browser, NO took a share of the spare
+                    room that changed with the item names, so it drifted from
+                    DETAILS and two slips on a page didn't line up. */}
+                <th style={{ padding: '3px', width: '26px' }}>NO</th>
                 <th style={{ padding: '3px', textAlign: 'left' }}>DETAILS</th>
                 <th style={{ padding: '3px', width: '60px' }}>SIZE</th>
                 <th style={{ padding: '3px', width: '70px' }}>QTY / PCS</th>
@@ -388,7 +391,7 @@ function RekapSheet({
         style={{ width: '210mm', minHeight: '297mm', padding: '15mm 18mm', fontFamily: printFontStacks(layout).main, fontSize: body(12), color: '#000' }}
       >
         <LetterHead layout={layout} title={`REKAP — DELIVERY ORDER NO. ${delivery.id}`} marginBottom={gap(24)}
-          extra={<div style={{ fontSize: `${layout.detailsSize}px`, color: '#555', marginTop: '2px' }}>{boxes.length} boxes total</div>} />
+          extra={<div style={{ fontSize: `${layout.detailsSize}px`, color: '#555', marginTop: '2px' }}>TOTAL {boxes.length} BOX</div>} />
 
         {boxes.map(box => (
           <div key={box.boxLabel ?? 'unassigned'} style={{ marginBottom: gap(16) }}>

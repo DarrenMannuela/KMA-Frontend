@@ -14,8 +14,10 @@ import type {
   CreateProductionRowRequest, CreateOperationRowRequest,
   FinanceBatch, FinanceBatchResult, Budget, RecurringCost,
   BuktiKasHeader, BuktiKasItem, BuktiKasRow, CreateBuktiKasRowRequest,
-  BuktiKasBatch, BuktiKasBatchResult,
+  BuktiKasBatch, BuktiKasBatchResult, Invoice,
 } from '@/types'
+import { formatRp } from '@/utils/money'
+import { moveCreditBatch } from '@/utils/paidInParts'
 
 // A Kas Bon (FinanceHeader) holds production lines, operation lines, or both.
 // The pages show one row per line with its Kas Bon's date and description
@@ -410,6 +412,20 @@ export const buktiKasHooks = {
       mutate: (id: number, opts?: MutateOpts) => batch.mutate({
         label: i18n.t('undoLabels.deletedBuktiKas'),
         batch: { item_delete: [id] },
+      }, opts),
+    }
+  },
+
+  /** A client's overpayment on one invoice put towards another of theirs
+   *  (see moveCreditBatch), with Undo. */
+  useMoveCredit: () => {
+    const batch = useBuktiKasBatch()
+    return {
+      ...batch,
+      mutate: (args: { lines: BuktiKasRow[]; from: Invoice; to: Invoice; amount: number }, opts?: MutateOpts) => batch.mutate({
+        label: i18n.t('undoLabels.movedCredit', { amount: formatRp(args.amount), to: args.to.id }),
+        batch: moveCreditBatch(args.lines, args.from, args.to, args.amount,
+          i18n.t('buktiKas.creditLine', { from: args.from.id, to: args.to.id }).toUpperCase()),
       }, opts),
     }
   },

@@ -148,6 +148,12 @@ export function ClientDetailPage() {
                 {t('clientsArea.orders.owed', { amount: formatRp(clientOrders.owed) })}
               </button>
             )}
+            {/* And what they paid over, theirs to put towards an invoice. */}
+            {clientOrders.credits.length > 0 && (
+              <button type="button" onClick={() => setTab('orders')} className="tap mt-0.5 ml-3 text-xs font-medium text-green-700 hover:underline dark:text-green-400">
+                {t('clientsArea.credit.header', { amount: formatRp(clientOrders.credits.reduce((n, c) => n + c.amount, 0)) })}
+              </button>
+            )}
           </div>
         </div>
         {/* Greyed out with nothing to print: the reason shows under it (a

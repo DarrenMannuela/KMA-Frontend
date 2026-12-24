@@ -74,7 +74,9 @@
     "ordersProfit": "Orders · profit after linked costs",
     "noKasBonLinked": "No Kas Bon lines are linked to this order yet",
     "noneLinked": "none linked",
-    "printReportPickPeriod": "The printed report covers one month or one year: choose Month or Year first."
+    "printReportPickPeriod": "The printed report covers one month or one year: choose Month or Year first.",
+    "clientCredit": "<b>{{client}}</b> paid {{amount}} over, to put towards their next invoice or give back.",
+    "openClient": "Open client"
   },
   "financeCharts": {
     "invoiced": "Invoiced",
@@ -118,7 +120,9 @@
     "paysHint": "Saving marks {{id}} paid, dated this Bukti Kas. The money counts once, as that invoice's payment.",
     "paysNothingHint": "Only unpaid invoices of this order are listed.",
     "paysPart": "An instalment on {{id}}: {{rest}} is still owed after this. The invoice stays unpaid until the rest is recorded on another line for it.",
-    "paysOver": "{{over}} more than is left on {{id}}. Saving marks it paid, and all of this amount counts as cash in."
+    "paysOver": "{{over}} more than is left on {{id}}. Saving marks it paid; all of this amount counts as cash in, and the extra shows on the client's page as paid over, to put towards their next invoice.",
+    "creditLine": "Overpayment on {{from}} for {{to}}",
+    "paysInvoiceOver": "pays {{id}} · {{extra}} over"
   },
   "finance": {
     "budgets": {

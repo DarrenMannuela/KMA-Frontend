@@ -70,7 +70,9 @@
     "ordersProfit": "Pesanan · untung setelah biaya tertaut",
     "noKasBonLinked": "Belum ada baris Kas Bon yang ditautkan ke pesanan ini",
     "noneLinked": "belum ada",
-    "printReportPickPeriod": "Laporan cetak untuk satu bulan atau satu tahun: pilih Bulan atau Tahun dulu."
+    "printReportPickPeriod": "Laporan cetak untuk satu bulan atau satu tahun: pilih Bulan atau Tahun dulu.",
+    "clientCredit": "<b>{{client}}</b> membayar lebih {{amount}}, untuk dipakai di invoice berikutnya atau dikembalikan.",
+    "openClient": "Buka klien"
   },
   "financeCharts": {
     "invoiced": "Ditagihkan",
@@ -114,7 +116,9 @@
     "paysHint": "Menyimpan akan menandai {{id}} lunas, bertanggal Bukti Kas ini. Uangnya dihitung sekali, sebagai pembayaran invoice itu.",
     "paysNothingHint": "Hanya invoice pesanan ini yang belum dibayar yang ditampilkan.",
     "paysPart": "Cicilan untuk {{id}}: masih kurang {{rest}} setelah ini. Invoice tetap belum lunas sampai sisanya dicatat di baris lain untuk invoice yang sama.",
-    "paysOver": "Lebih {{over}} dari sisa {{id}}. Menyimpan akan menandai invoice itu lunas, dan seluruh jumlah ini dihitung sebagai kas masuk."
+    "paysOver": "Lebih {{over}} dari sisa {{id}}. Menyimpan akan menandai invoice itu lunas; seluruh jumlah ini dihitung sebagai kas masuk, dan kelebihannya tampil di halaman klien sebagai kelebihan bayar, untuk dipakai di invoice berikutnya.",
+    "creditLine": "Kelebihan bayar {{from}} untuk {{to}}",
+    "paysInvoiceOver": "melunasi {{id}} · lebih {{extra}}"
   },
   "finance": {
     "budgets": {

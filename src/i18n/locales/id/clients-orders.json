@@ -49,7 +49,19 @@
       "owed": "{{amount}} belum dibayar"
     },
     "nameTakenShort": "Klien dengan nama ini sudah ada.",
-    "openExisting": "Buka klien itu"
+    "openExisting": "Buka klien itu",
+    "credit": {
+      "header": "Kelebihan bayar {{amount}}",
+      "title": "Kelebihan bayar: {{amount}}",
+      "paidOver": "dibayar {{amount}} lebih dari jumlahnya lewat Bukti Kas.",
+      "useFor": "Pakai untuk",
+      "pick": "pilih invoice…",
+      "option": "{{id}} · sisa {{left}}",
+      "move": "Pindahkan",
+      "moveAmount": "Pindahkan {{amount}}",
+      "nowhere": "Belum ada invoice lain klien ini yang menunggu dibayar: kelebihan ini bisa dipakai untuk invoice berikutnya, atau dikembalikan.",
+      "how": "Memindahkannya memecah baris Bukti Kas yang membayar lebih, jadi uangnya tetap dihitung sekali, pada tanggal diterimanya. Bisa diurungkan."
+    }
   },
   "catalogue": {
     "catalogue": "Katalog",
@@ -304,7 +316,8 @@
     "hiddenByFilter_other": "{{count}} invoice cocok di filter lain.",
     "showAll": "Tampilkan semua",
     "payingInParts": "Sedang dibayar bertahap lewat Bukti Kas: catat sisanya di sana.",
-    "leftToPay": "sisa {{amount}}"
+    "leftToPay": "sisa {{amount}}",
+    "paidOver": "lebih bayar {{amount}}"
   },
   "orderJourney": {
     "title": "Perjalanan pesanan",

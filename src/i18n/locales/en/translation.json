@@ -642,6 +642,7 @@
     "addedTo": "Added {{name}} to {{id}}",
     "aLine": "a line",
     "updatedBuktiKas": "Updated a Bukti Kas line",
-    "deletedBuktiKas": "Deleted a Bukti Kas line"
+    "deletedBuktiKas": "Deleted a Bukti Kas line",
+    "movedCredit": "Moved {{amount}} of overpayment to {{to}}"
   }
 }

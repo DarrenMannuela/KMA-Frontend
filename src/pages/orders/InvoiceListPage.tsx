@@ -15,7 +15,7 @@ import type { Invoice } from '@/types'
 import { isPastDue } from '@/utils/orderStatus'
 import { PresenceDots } from '@/components/presence/Presence'
 import { invoiceTypeTag } from '@/utils/invoiceType'
-import { paidByLines, stillOwed } from '@/utils/paidInParts'
+import { paidByLines, stillOwed, overpaid } from '@/utils/paidInParts'
 
 // Colour by meaning: unpaid is in progress (blue), red only once it's past
 // its due date, paid is done (green).
@@ -176,6 +176,8 @@ export function InvoiceListPage() {
                     Pelunasan is part of it); a full invoice's would repeat it. */}
                 {due !== r.total && <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('invoiceList.ofTotal', { amount: formatRp(r.total) })}</div>}
                 {partPaid(r) && <div className="text-[10px] font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(stillOwed(r, data ?? [], byLines)) })}</div>}
+                {/* Paid past its amount: the extra is the client's (their page puts it towards another invoice). */}
+                {overpaid(r, data ?? [], byLines) > 0 && <div className="text-[10px] font-medium text-green-700 dark:text-green-400">{t('invoiceList.paidOver', { amount: formatRp(overpaid(r, data ?? [], byLines)) })}</div>}
                 {/* Upright tablet: the status under the amount, its column left out. */}
                 <div className="tablet-only mt-1">{statusCell(r)}</div>
               </div>

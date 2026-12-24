@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { orderHooks, itemHooks, invoiceHooks, buktiKasHooks } from '@/hooks'
-import { paidByLines, stillOwed } from '@/utils/paidInParts'
+import { creditsOf, paidByLines, stillOwed } from '@/utils/paidInParts'
 import { isPastDue } from '@/utils/orderStatus'
 
 /** A client's orders (those linked to it), newest first, with what each is
@@ -30,6 +30,11 @@ export function useClientOrders(clientId: number) {
       // Less instalments paid through Bukti Kas so far.
       owed: unpaid.reduce((n, i) => n + stillOwed(i, invoices, byLines), 0),
       overdue: unpaid.some(i => isPastDue(i)),
+      // Paid past an invoice's amount: theirs to put towards another invoice.
+      credits: creditsOf(invoices, byLines, ids),
+      // Where it can go: their invoices with something still to pay.
+      payable: unpaid.map(i => ({ invoice: i, left: stillOwed(i, invoices, byLines) })).filter(p => p.left > 0),
+      lines: buktiKas,
     }
   }, [orders.data, orders.isLoading, orders.isError, orders.refetch, items, invoices, buktiKas, clientId])
 }

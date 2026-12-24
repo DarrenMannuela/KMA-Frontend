@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { AlertCircle, BarChart3, CheckCircle2, ChevronRight, Download, Hourglass, MessageCircle, PiggyBank, Printer, Receipt, Repeat, Scale, TrendingUp, Unlink, Wallet } from 'lucide-react'
+import { AlertCircle, BarChart3, CheckCircle2, ChevronRight, Coins, Download, Hourglass, MessageCircle, PiggyBank, Printer, Receipt, Repeat, Scale, TrendingUp, Unlink, Wallet } from 'lucide-react'
+import { creditsOf, paidByLines } from '@/utils/paidInParts'
 import { format, parseISO } from 'date-fns'
 import { formatRp } from '@/utils/money'
 import { useDateLocale } from '@/i18n/dateLocale'
@@ -216,6 +217,25 @@ export function FinancePage() {
   const tight = budgetUsage(budgets, costs, thisMonth).filter(u => u.share >= 0.8)
   const recurringDue = recurring.filter(c => c.active && (!c.last_posted || c.last_posted < thisMonth))
   const unlinkedNow = costs.filter(c => c.kind === 'production' && !c.order_id && localDay(c.date).slice(0, 7) === thisMonth).reduce((n, c) => n + c.total, 0)
+  // Paid over by clients (Bukti Kas lines past an invoice's amount): theirs,
+  // to put towards their next invoice. The cash is counted; this showed
+  // nowhere else.
+  const clientCredits = useMemo(() => {
+    const by = new Map<string, { name: string; to: string; amount: number }>()
+    for (const c of creditsOf(invoices, paidByLines(buktiKas))) {
+      const order = orders.find(o => o.id === c.invoice.order_id)
+      const client = order?.client_id != null ? clients.find(k => k.id === order.client_id) : undefined
+      const key = client ? `c${client.id}` : `o${c.invoice.order_id}`
+      const cur = by.get(key) ?? {
+        name: client?.client_name ?? order?.company ?? c.invoice.kepada_yth ?? c.invoice.order_id,
+        to: client ? `/clients/${client.id}` : `/orders/${encodeURIComponent(c.invoice.order_id)}`,
+        amount: 0,
+      }
+      cur.amount += c.amount
+      by.set(key, cur)
+    }
+    return [...by.values()].sort((a, b) => b.amount - a.amount)
+  }, [invoices, buktiKas, orders, clients])
   const selectedMonth = period.mode === 'month' && period.year === year ? period.month : null
 
   const openSheet = (kind: 'production' | 'operations', f: { group?: string; q?: string }) => {
@@ -302,7 +322,7 @@ export function FinancePage() {
       />
 
       <Card title={t('financeOverview.needsAttention', { month: monthLabel(now.getFullYear(), now.getMonth()) })} icon={AlertCircle} bodyClassName="px-5 pb-2">
-        {late.length || tight.length || recurringDue.length || unlinkedNow > 0 ? (
+        {late.length || tight.length || recurringDue.length || unlinkedNow > 0 || clientCredits.length ? (
           <ul className="divide-y divide-slate-100 dark:divide-navy-800">
             {late.length > 0 && (
               <Attention icon={Hourglass} tone="bad" action={t('financeOverview.seeWho')} onAction={() => document.getElementById('owed')?.scrollIntoView({ behavior: 'smooth' })}>
@@ -319,6 +339,11 @@ export function FinancePage() {
                 {t('financeOverview.recurringDue', { count: recurringDue.length, amount: formatRp(recurringDue.reduce((n, c) => n + c.price, 0)) })}
               </Attention>
             )}
+            {clientCredits.slice(0, 3).map(c => (
+              <Attention key={c.to} icon={Coins} tone="info" action={t('financeOverview.openClient')} onAction={() => navigate(c.to)}>
+                <Trans i18nKey="financeOverview.clientCredit" values={{ client: c.name, amount: formatRp(c.amount) }} components={{ b: <b /> }} />
+              </Attention>
+            ))}
             {unlinkedNow > 0 && (
               <Attention icon={Unlink} tone="info" action={t('financeOverview.linkThem')} onAction={() => navigate(`/production?${new URLSearchParams(sheetParams({ order: 'none', period: thisMonth })).toString()}`)}>
                 {t('financeOverview.unlinkedThisMonth', { amount: formatRp(unlinkedNow) })}
