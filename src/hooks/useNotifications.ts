@@ -31,7 +31,7 @@ export interface AppNotification {
 const NOT_INVOICED_AFTER_DAYS = 3
 /** An unpaid invoice due within this many days is "due soon". */
 const DUE_SOON_DAYS = 3
-/** An order not fully shipped with this many days or fewer to its deadline. */
+/** An order not marked delivered with this many days or fewer to its deadline. */
 const DEADLINE_SOON_DAYS = 3
 
 /** A price offer still unanswered with this many days or fewer left. */
@@ -72,7 +72,7 @@ export function useNotifications() {
     const monthName = format(now, 'MMMM', { locale: dateLocale })
     const out: AppNotification[] = []
 
-    // Orders near or past their deadline with something still to ship. The
+    // Orders near or past their deadline, not marked delivered yet. The
     // deadline is part of the id: moving it makes a new situation.
     for (const o of [...orders].sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''))) {
       const left = standings.get(o.id)?.daysLeft

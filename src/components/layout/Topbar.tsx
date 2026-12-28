@@ -10,7 +10,24 @@ import { useAuth } from '@/contexts/auth'
 import { useTheme } from '@/contexts/theme'
 import { Kbd } from '@/components/shortcuts/Kbd'
 import { NotificationBell } from './NotificationBell'
+import { USERS_AREA } from './areas'
 import { MOD, openJumpTo, openShortcutsHelp } from '@/utils/shortcuts'
+
+/** Who's here, by the time of day; over the phone's dashboard. */
+function Greeting() {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const h = new Date().getHours()
+  const name = user?.name?.trim()
+  return (
+    <div className="min-w-0 dock:hidden">
+      <p className={name ? 'truncate text-sm leading-5 text-slate-700 dark:text-slate-300' : 'truncate text-xl font-bold leading-7 text-navy-900 dark:text-white'}>
+        {t(`phoneHome.${h < 4 || h >= 18 ? 'evening' : h < 11 ? 'morning' : h < 15 ? 'noon' : 'afternoon'}`)}
+      </p>
+      {name && <p className="truncate text-xl font-bold leading-6 tracking-[-0.01em] text-navy-900 dark:text-white">{name}</p>}
+    </div>
+  )
+}
 
 // The stub/live route banners are for development builds only.
 const SHOW_DEV_STATUS = import.meta.env.DEV
@@ -135,7 +152,7 @@ function AccountMenu() {
         aria-expanded={open}
         aria-controls={open ? 'account-menu' : undefined}
         title={user?.email ?? t('qShell.topbar.accountMenu')}
-        className="flex items-center gap-1 pl-1 pr-1.5 py-1 min-h-[2.75rem] sm:min-h-0 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors group"
+        className="flex items-center gap-1 px-1 dock:pr-1.5 py-1 min-h-[2.75rem] sm:min-h-0 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors group"
       >
         {/* Named by text inside it rather than an aria-label that the
             visible initial isn't part of (axe: label-content-name-mismatch). */}
@@ -143,7 +160,7 @@ function AccountMenu() {
         <div aria-hidden className="w-8 h-8 rounded-full bg-navy-900 flex items-center justify-center shrink-0 dark:bg-navy-600">
           <span className="text-white text-xs font-semibold">{initial}</span>
         </div>
-        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+        <ChevronDown className={`hidden dock:block w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
 
       {open && (
@@ -174,7 +191,14 @@ function AccountMenu() {
             {theme === 'dark' ? <Sun className="w-4 h-4 shrink-0" aria-hidden /> : <Moon className="w-4 h-4 shrink-0" aria-hidden />}
             <span className="flex-1">{theme === 'dark' ? t('topbar.switchToLight') : t('topbar.switchToDark')}</span>
           </button>
-          <button role="menuitem" tabIndex={-1} onClick={choose(openShortcutsHelp)} className={MENU_ITEM}>
+          {/* Where the sidebar is, Users is there (see BottomNav). */}
+          {user?.role === 'admin' && (
+            <button role="menuitem" tabIndex={-1} onClick={choose(() => navigate(USERS_AREA.path))} className={`${MENU_ITEM} dock:hidden`}>
+              <USERS_AREA.icon className="w-4 h-4 shrink-0" aria-hidden />
+              <span className="flex-1">{t(USERS_AREA.labelKey)}</span>
+            </button>
+          )}
+          <button role="menuitem" tabIndex={-1} onClick={choose(openShortcutsHelp)} className={`${MENU_ITEM} hidden dock:flex`}>
             <Keyboard className="w-4 h-4 shrink-0" aria-hidden />
             <span className="flex-1">{t('shortcuts.title')}</span>
             <Kbd>?</Kbd>
@@ -237,20 +261,24 @@ export function Topbar() {
   const isLive = SHOW_DEV_STATUS && LIVE_ROUTES.has(pathname)
 
   return (
-    <header className="bg-white border-b border-slate-100 shrink-0 dark:bg-navy-900 dark:border-navy-800">
-      <div className="h-[60px] flex items-center justify-between px-4 sm:px-6 gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <div className="min-w-0">
+    <header className="shrink-0 bg-white dark:bg-navy-950 dock:border-b dock:border-slate-100 dock:dark:border-navy-800 dock:dark:bg-navy-900">
+      <div className="h-14 dock:h-[60px] flex items-center justify-between px-4 dock:px-6 gap-2 dock:gap-3">
+        <div className="flex flex-1 items-center gap-1 dock:gap-3 min-w-0">
+          {/* A phone's page puts its record's number here (PhoneBar). */}
+          <div id="phone-bar-lead" className="flex min-w-0 items-center gap-1 empty:hidden dock:hidden" />
+          <div className="phone-title min-w-0">
             {/* The page's one <h1>: every screen's name lives here. */}
-            <h1 className="font-display font-semibold text-navy-900 text-base truncate dark:text-slate-50">{title}</h1>
+            {/* On a phone's dashboard a greeting stands in for it. */}
+            <h1 className={`font-display font-semibold tracking-[-0.01em] text-navy-900 text-[1.4375rem] leading-7 dock:text-base dock:tracking-normal truncate dark:text-slate-50 ${pathname === '/' ? 'sr-only dock:not-sr-only' : ''}`}>{title}</h1>
+            {pathname === '/' && <Greeting />}
             {/* Not on a phone held upright: there the title needs the room
                 (both were being cut off), and the phone shows the date. */}
-            <p className="hidden sm:block text-slate-500 text-xs font-mono truncate dark:text-slate-400">
+            <p className="hidden dock:block text-slate-500 text-xs truncate dark:text-slate-400">
               {format(new Date(), 'EEEE, d MMMM yyyy', { locale: dateLocale })}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1 dock:gap-3 shrink-0">
           {/* Only while something's wrong (offline, or still connecting): a
               working server isn't news. Below sm only the dot shows. */}
           {isUp !== true && <div role="status" className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
@@ -265,11 +293,18 @@ export function Topbar() {
             </span>
           </div>}
 
+          {/* A phone's page puts its own buttons here (PhoneBar). */}
+          <div id="phone-bar-actions" className="flex items-center gap-1 empty:hidden dock:hidden" />
+
+          {/* What isn't about the page (search everything, notifications, the
+              account) is on a phone's dashboard only: on every screen, it
+              left the page's own buttons no room up here. */}
+          <div className={`items-center gap-1 dock:flex dock:gap-3 ${pathname === '/' ? 'flex' : 'hidden'}`}>
           {/* Jump to (Ctrl+K / ⌘K): a search-like button on wide screens, an
               icon on phones. */}
           <button
             type="button"
-            onClick={openJumpTo}
+            onClick={() => openJumpTo()}
             aria-keyshortcuts="Control+K Meta+K"
             title={t('jumpTo.title')}
             className="btn-ghost !px-2 min-w-[2.75rem] justify-center md:!px-3 md:w-56 md:justify-start md:gap-2 md:border md:border-slate-200 md:bg-slate-50 md:text-slate-500 md:hover:border-slate-300 dark:md:border-navy-700 dark:md:bg-navy-950/40 dark:md:text-slate-400"
@@ -288,6 +323,7 @@ export function Topbar() {
           <ThemeToggle />
 
           <AccountMenu />
+          </div>
         </div>
       </div>
 

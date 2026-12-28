@@ -341,7 +341,7 @@ export function ImportDialog({ kind, headers, suppliers, orders, initialGrid, on
                       {kind === 'production' && <td className="px-2 py-1">{p.supplierText || '—'}</td>}
                       {kind === 'production' && <td className="px-2 py-1 text-right">{p.qty ?? '—'} {p.unit}</td>}
                       <td className="px-2 py-1 text-right font-mono">{p.price != null ? formatRp(p.price) : '—'}</td>
-                      <td className="px-2 py-1 text-[11px]">{p.problem ?? <span className="text-slate-500 dark:text-slate-400">{p.note}</span>}</td>
+                      <td className="px-2 py-1 text-xs">{p.problem ?? <span className="text-slate-500 dark:text-slate-400">{p.note}</span>}</td>
                     </tr>
                   ))}
                 </tbody>

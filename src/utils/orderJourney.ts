@@ -1,5 +1,5 @@
 import { isPastDue } from '@/utils/orderStatus'
-import { localDay, todayISODate } from '@/utils/MonthUtils'
+import { daysFromToday, localDay } from '@/utils/MonthUtils'
 import type { Delivery, DeliveryItem, Invoice, Item, Order } from '@/types'
 
 /** Where an order stands, start to finish: ordered → DP → production →
@@ -15,7 +15,11 @@ export interface JourneyFacts {
   itemCount: number
   dpInvoice: Invoice | null
   pelunasanInvoice: Invoice | null
-  deliveryCount: number
+  /** Its Delivery Orders. (A Surat Jalan can carry only documents, so by
+   *  itself it says nothing about the goods.) */
+  doCount: number
+  /** Marked delivered, by hand. */
+  delivered: boolean
   /** Pieces ordered, and how many of them are in a DO / SJ box. */
   ordered: number
   shipped: number
@@ -30,7 +34,9 @@ export interface JourneyStep {
   /** The step's invoice (DP, Payment, Pelunasan), when it is one. */
   invoice?: Invoice | null
   phase?: InvoicePhase
-  /** Delivery under way: some pieces sent, some not. */
+  /** The delivery step: goods are on a DO, delivered or not. */
+  onDo?: boolean
+  /** Some of the pieces are on a DO, some not. */
   partial?: boolean
 }
 
@@ -45,10 +51,11 @@ const invoiceStep = (key: StepKey, inv: Invoice | null): JourneyStep => {
 export function journeySteps(f: JourneyFacts): { steps: JourneyStep[]; current: number } {
   const fullInvoice = !!f.dpInvoice && (f.dpInvoice.down_payment ?? 0) === 0
   const hasDp = !!f.dpInvoice && !fullInvoice
-  const delivered = f.deliveryCount > 0
-  // Some shipped, some not: delivery is under way, not done. (With nothing
-  // packed in any box yet, there's no way to tell, so a DO counts as done.)
-  const partial = delivered && f.shipped > 0 && f.shipped < f.ordered
+  // A DO puts the delivery in hand. It's done when staff mark it delivered:
+  // the paper is made before anything leaves.
+  const { delivered } = f
+  const onDo = f.doCount > 0 || f.shipped > 0
+  const partial = !delivered && f.shipped > 0 && f.shipped < f.ordered
   const steps: JourneyStep[] = [
     // An order with nothing on it yet isn't finished being entered.
     { key: 'order', state: f.itemCount ? 'done' : 'now' },
@@ -56,9 +63,9 @@ export function journeySteps(f: JourneyFacts): { steps: JourneyStep[]; current: 
     // isn't known whether it'll be DP or paid in one go (COD), and an order
     // billed with a Pelunasan alone never had one.
     ...(hasDp ? [invoiceStep('dp', f.dpInvoice)] : []),
-    // Shipped goods were made, whether or not their Kas Bon lines are linked.
-    { key: 'production', state: delivered ? 'done' : f.kasBonLines ? 'now' : 'todo' },
-    { key: 'delivery', state: partial ? 'now' : delivered ? 'done' : 'todo', partial },
+    // Goods on a DO were made, whether or not their Kas Bon lines are linked.
+    { key: 'production', state: delivered || onDo ? 'done' : f.kasBonLines ? 'now' : 'todo' },
+    { key: 'delivery', state: delivered ? 'done' : onDo ? 'now' : 'todo', partial, onDo },
     fullInvoice || (!f.dpInvoice && !f.pelunasanInvoice)
       ? invoiceStep('payment', f.dpInvoice)
       : invoiceStep('pelunasan', f.pelunasanInvoice),
@@ -103,7 +110,8 @@ export function shippedByOrder(items: Item[], deliveryOrder: Map<string, string 
 
 /** Where the work on an order is, for the Orders list and board: by what has
  *  physically happened, so an order in production whose DP hasn't come in is
- *  "production", not "waiting for DP" (a DP never holds the work up). */
+ *  "production", not "waiting for DP" (a DP never holds the work up), and one
+ *  on a DO is "delivering" until it's marked delivered. */
 export type OrderStage = 'new' | 'production' | 'delivering' | 'billing' | 'done' | 'cancelled'
 /** The stages an order moves through, in order. */
 export const STAGES = ['new', 'production', 'delivering', 'billing', 'done'] as const
@@ -118,21 +126,25 @@ export interface OrderStanding {
   stage: OrderStage
   /** The step in hand (null: all done, or cancelled). */
   step: JourneyStep | null
+  /** An invoice past its due date, whichever step is in hand: money that's
+   *  late doesn't wait for the delivery to be marked. */
+  chase: JourneyStep | null
   ordered: number
   shipped: number
   kasBonLines: number
   /** Days until the deadline, negative once it's past. Null without one,
-   *  and once everything has shipped (or the order is cancelled): there's
-   *  nothing left to be late with. */
+   *  and once it's marked delivered (or cancelled): there's nothing left to
+   *  be late with. */
   daysLeft: number | null
+  /** The day on its latest DO (yyyy-mm-dd), null without one: before it,
+   *  there's nothing to mark delivered yet. */
+  shipDay: string | null
 }
-
-const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
 
 function stageOf(steps: JourneyStep[], kasBonLines: number, cancelled: boolean): OrderStage {
   if (cancelled) return 'cancelled'
   const delivery = steps.find(s => s.key === 'delivery')!
-  if (delivery.partial) return 'delivering'
+  if (delivery.state !== 'done' && delivery.onDo) return 'delivering'
   if (delivery.state === 'done') {
     const paid = steps.every(s => s.state === 'done' || s.key === 'order')
     return paid ? 'done' : 'billing'
@@ -157,7 +169,13 @@ export function orderStandings({ orders, items, invoices, deliveries, deliveryIt
     for (const id of ids) if (id) m.set(id, (m.get(id) ?? 0) + 1)
     return m
   }
-  const deliveryCount = tally(deliveries.map(d => d.order_id))
+  const dos = deliveries.filter(d => d.type === 'DO')
+  const doCount = tally(dos.map(d => d.order_id))
+  const shipDay = new Map<string, string>()
+  for (const d of dos) {
+    const day = localDay(d.date)
+    if (d.order_id && day > (shipDay.get(d.order_id) ?? '')) shipDay.set(d.order_id, day)
+  }
   const kasBon = tally(kasBonOrders)
   const dp = new Map<string, Invoice>()
   const pelunasan = new Map<string, Invoice>()
@@ -165,7 +183,6 @@ export function orderStandings({ orders, items, invoices, deliveries, deliveryIt
     const into = i.type === 'dp' ? dp : i.type === 'pelunasan' ? pelunasan : null
     if (into && !into.has(i.order_id)) into.set(i.order_id, i)
   }
-  const today = dayNumber(todayISODate())
   const out = new Map<string, OrderStanding>()
   for (const order of orders) {
     const a = amounts.get(order.id) ?? { items: 0, ordered: 0, shipped: 0 }
@@ -174,14 +191,16 @@ export function orderStandings({ orders, items, invoices, deliveries, deliveryIt
     const { steps, current } = journeySteps({
       itemCount: a.items, ordered: a.ordered, shipped: a.shipped,
       dpInvoice: dp.get(order.id) ?? null, pelunasanInvoice: pelunasan.get(order.id) ?? null,
-      deliveryCount: deliveryCount.get(order.id) ?? 0, kasBonLines, cancelled,
+      doCount: doCount.get(order.id) ?? 0, delivered: !!order.delivered_at, kasBonLines, cancelled,
     })
     const stage = stageOf(steps, kasBonLines, cancelled)
     const waiting = stage === 'new' || stage === 'production' || stage === 'delivering'
     out.set(order.id, {
       stage, step: steps[current] ?? null,
+      chase: cancelled ? null : steps.find(s => s.phase === 'chase') ?? null,
       ordered: a.ordered, shipped: a.shipped, kasBonLines,
-      daysLeft: order.deadline && waiting ? dayNumber(localDay(order.deadline)) - today : null,
+      daysLeft: order.deadline && waiting ? daysFromToday(order.deadline) : null,
+      shipDay: shipDay.get(order.id) ?? null,
     })
   }
   return out

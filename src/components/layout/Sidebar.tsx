@@ -33,7 +33,7 @@ export function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; 
         {!collapsed && (
           <div>
             <p className="font-display text-sm font-bold leading-tight text-white">KMA</p>
-            <p className="font-mono text-[10px] leading-tight text-navy-400">Kreasi Makmur Abadi</p>
+            <p className="font-mono text-[11px] leading-tight text-navy-400">Kreasi Makmur Abadi</p>
           </div>
         )}
       </div>

@@ -3,12 +3,18 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { arrivalOrder } from '@/hooks/useCreateOnArrival'
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Truck, RotateCcw, Printer, Building2, Camera } from 'lucide-react'
+import { Truck, RotateCcw, Printer, Building2, CalendarClock, Camera } from 'lucide-react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { Form, FormField, UppercaseField } from '@/components/ui'
-import { deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks, useDeliveryPhotos } from '@/hooks'
+import { FilterChips } from '@/components/ui/FilterChips'
+import { DayAway } from '@/components/delivery/DeliveryDates'
+import { deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks, useDeliveryPhotos, useOrderStandings } from '@/hooks'
+import { useDeliveryDate } from '@/hooks/useDeliveryDate'
+import { useListView } from '@/hooks/useListView'
+import { ShopCalendar } from '@/components/orders/ShopCalendar'
+import { ViewSwitch, type ListView } from '@/components/orders/StageBar'
 import { invoicesApi } from '@/api'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type {
@@ -17,7 +23,9 @@ import type {
 import { PresenceDots } from '@/components/presence/Presence'
 import { CompanyCell } from '@/components/ui/CompanyCell'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { localDay, todayISODate } from '@/utils/MonthUtils'
+import { daysFromToday, localDay, todayISODate } from '@/utils/MonthUtils'
+import { docName } from '@/utils/deliveryDoc'
+import type { CalendarKind } from '@/utils/shopCalendar'
 import { DOC_ID_PATTERN } from '@/utils/limits'
 import { groupDigits } from '@/utils/NumberFormat'
 
@@ -55,7 +63,7 @@ function suggestSJDocuments(order: Order | undefined, orderInvoices: Invoice[]):
   return docs
 }
 
-function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
+export function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
   editing: Delivery | null
   /** Opened from an order's next step: that order is picked, filling
    *  Company, PO and Client from it, as picking it by hand would. */
@@ -260,10 +268,11 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
       if (type === 'DO' && !form.order_id) return
       if (!form.company?.trim()) return
       if (!form.address?.trim()) return
+      if (!form.date) return
       const payload = {
         ...form,
         id: form.id.trim(),
-        date: form.date ? new Date(form.date).toISOString() : new Date().toISOString()
+        date: new Date(form.date).toISOString()
       }
       if (editing) {
         update.mutate({ id: editing.id, body: payload }, { onSuccess: onClose })
@@ -376,49 +385,57 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
         </FormField>
       )}
 
-      <FormField label={type === 'DO' ? t('delivery.form.doNumber') : t('delivery.form.sjNumber')} required invalid={t('serverErrors.badDocId')}>
-        <div className="flex items-center gap-2">
-          <UppercaseField
-            className="field font-mono"
-            placeholder={t('qShell.delivery.idPlaceholder', { id: idPlaceholder })}
-            readOnly={!!editing}
-            maxLength={40}
-            pattern={DOC_ID_PATTERN}
-            value={form.id}
-            onChange={v => { setIdTouched(true); setForm(p => ({ ...p, id: v })) }}
-          />
-          {!editing && (
-            <button
-              type="button"
-              className="btn-ghost btn-sm !px-2 shrink-0"
-              title={t('delivery.form.resetIdTitle')} aria-label={t('delivery.form.resetIdTitle')}
-              onClick={resetIdSuggestion}
-            >
-              <RotateCcw size={14} />
-            </button>
-          )}
-        </div>
-        {isDeliveriesError ? (
-          <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
-            {t('delivery.form.idUnverified')}
-          </p>
-        ) : idAlreadyExists ? (
-          <p className="text-xs text-red-500 mt-1">
-            {t('delivery.form.idExists')}
-          </p>
-        ) : !editing ? (
-          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
-            {t('delivery.form.idSuggested', { type, year: new Date().getFullYear() })}
-          </p>
-        ) : null}
-      </FormField>
+      {/* The day beside the number: with the order, it's what a delivery is
+          about, and it was near the bottom, past the client and address. */}
+      <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
+        <FormField label={type === 'DO' ? t('delivery.form.doNumber') : t('delivery.form.sjNumber')} required invalid={t('serverErrors.badDocId')}>
+          <div className="flex items-center gap-2">
+            <UppercaseField
+              className="field font-mono"
+              placeholder={t('qShell.delivery.idPlaceholder', { id: idPlaceholder })}
+              readOnly={!!editing}
+              maxLength={40}
+              pattern={DOC_ID_PATTERN}
+              value={form.id}
+              onChange={v => { setIdTouched(true); setForm(p => ({ ...p, id: v })) }}
+            />
+            {!editing && (
+              <button
+                type="button"
+                className="btn-ghost btn-sm !px-2 shrink-0"
+                title={t('delivery.form.resetIdTitle')} aria-label={t('delivery.form.resetIdTitle')}
+                onClick={resetIdSuggestion}
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+          </div>
+          {isDeliveriesError ? (
+            <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
+              {t('delivery.form.idUnverified')}
+            </p>
+          ) : idAlreadyExists ? (
+            <p className="text-xs text-red-500 mt-1">
+              {t('delivery.form.idExists')}
+            </p>
+          ) : !editing ? (
+            <p className="hidden text-xs text-slate-500 mt-1 dock:block dark:text-slate-400">
+              {t('delivery.form.idSuggested', { type, year: new Date().getFullYear() })}
+            </p>
+          ) : null}
+        </FormField>
+        <FormField label={t('delivery.form.deliveryDate')} required>
+          <input className="field" type="date" min="2000-01-01" max="2100-12-31"
+            value={form.date} onChange={setStr('date')} />
+        </FormField>
+      </div>
 
       <FormField label={t('delivery.form.client')}>
         <select className="field" value={form.client_id ?? ''} onChange={e => handleClientChange(e.target.value)}>
           <option value="">{t('delivery.form.noLinkedClient')}</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
         </select>
-        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
+        <p className="hidden text-xs text-slate-500 mt-1 dock:block dark:text-slate-400">
           {form.order_id
             ? t('delivery.form.clientHintFromOrder')
             : t('delivery.form.clientHint')}
@@ -435,7 +452,7 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
               </option>
             ))}
           </select>
-          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
+          <p className="hidden text-xs text-slate-500 mt-1 dock:block dark:text-slate-400">
             {t('delivery.form.contactHint')}
           </p>
         </FormField>
@@ -458,10 +475,6 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
               value={form.po_number ?? ''} onChange={setPoNumber} />
           </FormField>
         )}
-        <FormField label={t('delivery.form.deliveryDate')}>
-          <input className="field" type="date"
-            value={form.date} onChange={setStr('date')} />
-        </FormField>
         <FormField label={t('delivery.form.contactPerson')}>
           <UppercaseField className="field" placeholder={t('delivery.form.contactPersonPlaceholder')}
             value={form.contact_person ?? ''} onChange={setContactPerson} />
@@ -472,16 +485,13 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
         </FormField>
       </div>
 
-      {/* Context note based on type */}
-      <div className={`rounded-lg px-4 py-3 text-xs ${
-        type === 'DO'
-          ? 'bg-blue-50 text-blue-700 border border-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20'
-          : 'bg-amber-50 text-amber-700 border border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20'
-      }`}>
-        {type === 'DO'
-          ? t('delivery.form.doNoteAfterCreate')
-          : t('delivery.form.sjNoteAfterCreate')}
-      </div>
+      {!editing && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {type === 'DO'
+            ? t('delivery.form.doNoteAfterCreate')
+            : t('delivery.form.sjNoteAfterCreate')}
+        </p>
+      )}
 
       {/* Save stays clickable while a required field is empty: the save
           then says which one (see Form). */}
@@ -494,6 +504,14 @@ function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: {
     </Form>
   )
 }
+
+const VIEWS: ListView[] = ['list', 'calendar']
+// The delivery calendar is of deliveries; Orders' has the deadlines and dues.
+const ONLY_DELIVERIES: CalendarKind[] = ['delivery']
+const NO_INVOICES: Invoice[] = []
+
+type Near = 'passed' | 'today' | 'coming'
+const NEAR: Near[] = ['passed', 'today', 'coming']
 
 export function DeliveryPage() {
   const { t } = useTranslation()
@@ -533,28 +551,75 @@ export function DeliveryPage() {
     const c = contents.get(r.id)
     return c?.qty ? { pcs: t('delivery.list.pcs', { qty: groupDigits(String(c.qty)) }), boxes: c.boxes.size ? t('delivery.list.boxes', { count: c.boxes.size }) : null } : null
   }
-  const rows = useMemo(() => data && [...data].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
+  const moving = useDeliveryDate()
+  // Where each stands by its day: today, still to come, or its day has gone
+  // by with the order not marked delivered, so either it arrived or the trip
+  // moved. Only the order's latest DO, and only once everything is on one:
+  // the first of two is meant to be in the past.
+  const { standings, ready } = useOrderStandings()
+  const { data: orders = [] } = orderHooks.useList()
+  const [view, setView] = useListView('kma-delivery-view', VIEWS, 'calendar')
+  const calendar = view === 'calendar'
+  const [when, setWhen] = useState<Near | 'all'>('all')
+  const whenOf = (d: Delivery): Near | null => {
+    if (!d.date) return null
+    const away = daysFromToday(d.date)
+    if (away >= 0) return away === 0 ? 'today' : 'coming'
+    const s = d.type === 'DO' && d.order_id ? standings.get(d.order_id) : undefined
+    return s?.stage === 'delivering' && s.shipped >= s.ordered && s.ordered > 0 && s.shipDay === localDay(d.date) ? 'passed' : null
+  }
+  const sorted = useMemo(() => data && [...data].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
+  const tally = { today: 0, coming: 0, passed: 0 }
+  for (const d of sorted ?? []) { const w = whenOf(d); if (w) tally[w]++ }
+  const chips = NEAR.filter(w => tally[w] || w === when)
+  // What's coming reads soonest first; everything else, newest first.
+  const picked = when === 'all' ? sorted : sorted?.filter(d => whenOf(d) === when)
+  const rows = when === 'coming' ? picked && [...picked].reverse() : picked
+  const day = (d: string) => format(new Date(d), 'dd MMM yyyy', { locale: dateLocale })
+  /** The date, with how near it is when that matters. */
+  const dayCell = (r: Delivery) => {
+    if (!r.date) return '—'
+    const w = whenOf(r)
+    if (!w) return <span className="whitespace-nowrap">{day(r.date)}</span>
+    return (
+      <span className="inline-block xl:block">
+        <span className="whitespace-nowrap">{day(r.date)}</span>
+        <span className={`text-xs font-medium xl:block ${w === 'passed' ? 'text-amber-700 dark:text-amber-400' : w === 'today' ? 'text-navy-900 dark:text-slate-50' : 'text-slate-500 dark:text-slate-400'}`}>
+          <span className="xl:hidden"> · </span>{w === 'passed' ? t('deliveryDate.notMarked') : <DayAway days={daysFromToday(r.date)} />}
+        </span>
+      </span>
+    )
+  }
 
-  return (
+  return (<>
     <CrudPage<Delivery>
       title={t('delivery.title')}
       icon={Truck}
-      data={rows}
-      isLoading={isLoading}
+      data={calendar ? sorted : rows}
+      isLoading={isLoading || (calendar && !ready)}
       isError={isError}
       onRetry={refetch}
       // The number too ("SJ", "05/KMA/DO"): it's what's on the paper.
       searchKeys={['id', 'order_id', 'company', 'address', 'contact_person', 'po_number']}
+      switcher={sorted?.length ? <ViewSwitch compact={isMobile} views={VIEWS} value={view} onChange={setView} /> : undefined}
+      subBar={!calendar && chips.length ? (
+          <FilterChips label={t('deliveryDate.filter')} value={when} all="all" onChange={setWhen}
+            chips={[{ value: 'all', label: t('deliveryDate.all'), count: sorted?.length ?? 0 },
+              ...chips.map(w => ({ value: w, label: t(`deliveryDate.when.${w}`), count: tally[w], title: t(`deliveryDate.whenHints.${w}`), urgent: w === 'passed' }))]} />
+        ) : undefined}
+      // One looked up by number or name is shown as a row (see Orders).
+      searchAsList={calendar}
+      view={calendar ? list => <ShopCalendar orders={orders} deliveries={list} invoices={NO_INVOICES} standings={standings} kinds={ONLY_DELIVERIES} /> : undefined}
+      emptyFilter={!calendar && when !== 'all' ? { title: t('deliveryDate.noneNow'), action: t('deliveryDate.showAll'), onAction: () => setWhen('all') } : null}
       columns={[
         // The contact sits under the company. Below 1280px the date is left
         // out as a column too, and sits under the number.
         { header: t('delivery.columns.deliveryId'),     key: 'id', card: 'meta',             render: r => <>
             <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span>{signed(r)}<PresenceDots kind="delivery" id={r.id} /></span>
-            {r.date && <span className="until-xl text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+            {!isMobile && r.date && <span className="until-xl text-xs text-slate-500 dark:text-slate-400">{dayCell(r)}</span>}
           </> },
-        // Phone cards only: whether it's a DO or a Surat Jalan, at a glance
-        // beside the company (on a computer the number column says it).
-        { header: t('qShell.delivery.type'), key: 'type', card: 'badge', mobileOnly: true, render: r => (
+        // Phones only, in search results' sheet: the number says it too.
+        { header: t('qShell.delivery.type'), key: 'type', card: 'sheet', mobileOnly: true, render: r => (
             <span className={`badge ${r.type === 'SJ' ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400' : 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400'}`}
               title={r.type === 'SJ' ? t('delivery.suratJalan') : t('delivery.deliveryOrder')}>
               {r.type === 'SJ' ? 'SJ' : 'DO'}
@@ -591,9 +656,11 @@ export function DeliveryPage() {
           cardRender: r => inside(r)?.pcs ?? null,
           render: r => { const c = inside(r); return c
             ? <span className="block text-right whitespace-nowrap tabular-nums">{c.pcs}{c.boxes && <span className="block text-xs text-slate-500 dark:text-slate-400">{c.boxes}</span>}</span>
-            : <span className="text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{lines ? t('delivery.list.empty') : ''}</span> } },
+            : <span className="text-xs lg:whitespace-nowrap text-slate-500 dark:text-slate-400">{lines ? t('delivery.list.empty') : ''}</span> } },
         { header: t('delivery.columns.address'),         key: 'address', card: 'sheet', wideOnly: 'lg', render: r => <span className="block text-slate-600 xl:min-w-[10rem] table-clamp-3 dark:text-slate-300" title={r.address}>{r.address}</span> },
-        { header: t('delivery.columns.date'),            key: 'date', card: 'meta',           wideOnly: 'xl', render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
+        { header: t('delivery.columns.date'),            key: 'date', card: 'badge',           wideOnly: 'xl', render: dayCell,
+          // Its day, in amber once it has gone by and nobody has said it arrived.
+          cardRender: r => r.date ? <span className={whenOf(r) === 'passed' ? 'text-amber-700 dark:text-amber-400' : ''}>{day(r.date)}</span> : null },
       ]}
       formTitle={e => e ? t('delivery.formTitleEdit') : t('delivery.formTitleNew')}
       renderForm={(editing, onClose) => <DeliveryForm editing={editing} initialOrderId={editing ? null : forOrder} onPrefilled={() => setForOrder(null)} onClose={onClose} />}
@@ -601,16 +668,24 @@ export function DeliveryPage() {
       deleteMessage={r => t('delivery.deleteConfirm', { id: r.id })}
       undoDeletes
       rowHref={row => `/delivery/${encodeURIComponent(row.id)}`}
-      rowActions={row => (
-        <>
-          <button
-            className="btn-ghost btn-sm !px-2"
-            onClick={() => navigate(`/delivery/${encodeURIComponent(row.id)}/print`)}
-            title={t('delivery.printDeliveryOrder')} aria-label={t('delivery.printDeliveryOrder')}>
-            <Printer className="w-3.5 h-3.5" />
-          </button>
-        </>
-      )}
+      rowActions={row => {
+        const doc = docName(row.type)
+        return (
+          <>
+            <button className="btn-ghost btn-sm !px-2" onClick={() => moving.ask(row)}
+              title={t('deliveryDate.changeOf', { doc })} aria-label={t('deliveryDate.changeOf', { doc })}>
+              <CalendarClock className="w-3.5 h-3.5" />
+            </button>
+            <button
+              className="btn-ghost btn-sm !px-2"
+              onClick={() => navigate(`/delivery/${encodeURIComponent(row.id)}/print`)}
+              title={t('delivery.printDoc', { doc })} aria-label={t('delivery.printDoc', { doc })}>
+              <Printer className="w-3.5 h-3.5" />
+            </button>
+          </>
+        )
+      }}
     />
-  )
+    {moving.dialog}
+  </>)
 }

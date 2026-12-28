@@ -61,6 +61,15 @@ export function todayISODate(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** A plain yyyy-mm-dd as a count of days, for subtracting two of them. */
+const dayNumber = (day: string) => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) / 86400000
+
+/** How many days from today a stored date is: 0 today, 1 tomorrow, -3 three
+ *  days ago. By the calendar, not by hours. */
+export function daysFromToday(date: string): number {
+  return dayNumber(localDay(date)) - dayNumber(todayISODate())
+}
+
 const MONTH_NAMES = [
   'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
   'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
@@ -70,6 +79,13 @@ const MONTH_NAMES_ID = [
   'JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN',
   'JUL', 'AGT', 'SEP', 'OKT', 'NOV', 'DES',
 ]
+
+/** "3 Des 2026", as a phone's lists write a day; "3 Des" under a heading that
+ *  has the year already. */
+export function formatDay(dateStr: string | null | undefined, withYear = true): string {
+  const d = dateStr ? new Date(`${localDay(dateStr)}T00:00`) : null
+  return d && !Number.isNaN(d.getTime()) ? format(d, withYear ? 'd MMM yyyy' : 'd MMM', { locale: currentDateLocale() }) : '—'
+}
 
 /** "17/OCT/26" (Indonesian: "17/OKT/26"). Display only: exports and prints
  *  format their own dates. */

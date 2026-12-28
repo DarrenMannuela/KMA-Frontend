@@ -1,10 +1,9 @@
 import { ErrorState } from './Page'
 import { Fragment, useDeferredValue, useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Kbd } from '@/components/shortcuts/Kbd'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Search, MoreVertical, X, ArrowUp, ArrowDown, ChevronsUpDown, ChevronRight } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, ArrowUp, ArrowDown, ChevronsUpDown, ChevronRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/Modal'
@@ -14,9 +13,16 @@ import { useCreateOnArrival } from '@/hooks/useCreateOnArrival'
 import { undoLastDelete } from '@/hooks/crud'
 import { isTyping } from '@/utils/isTyping'
 import { useRovingCells } from '@/hooks/useRovingCells'
-import { useDialog } from '@/hooks/useDialog'
+import { PhoneBar } from '@/components/layout/PhoneBar'
+import { PhoneRow } from '@/components/ui/phone'
+import { RowSheet } from '@/components/ui/RowSheet'
+import { openJumpTo } from '@/utils/shortcuts'
+import { niceName } from '@/utils/niceName'
 
+// Drawn at a time. A phone's rows are taller, and twenty is already a long
+// way to scroll: past that, searching is quicker.
 const PAGE_ROWS = 100
+const PHONE_ROWS = 20
 import { ScrollX } from './ScrollX'
 
 // CrudPage's wideOnly → the class that hides the column below that width.
@@ -52,11 +58,12 @@ interface Column<T> {
    *  quantities), so their digits line up down the column. Not for a
    *  column with `edit`. */
   align?: 'right'
-  /** Where the column goes on a phone's card: `title` (bold, first line),
-   *  `meta` (the muted line under it, joined with ·), `amount` (right, in
-   *  mono), `badge` (right, under the amount), `sheet` (only in the ⋯
-   *  sheet's details) or `hide`. Unset: the title column is the title,
-   *  `secondary` columns go in the sheet, the rest on the meta line. */
+  /** Where the column goes in a phone's row, which is two lines: `title` with
+   *  `amount` at its right, then `meta` (muted, joined with ·) with `badge`
+   *  at its right. `sheet` is only in the sheet a row without a page of its
+   *  own opens; `hide`, nowhere. Unset: the title column is the title,
+   *  `secondary` columns go in the sheet, the rest on the meta line. A phone
+   *  has room for one or two on that line, no more. */
   card?: 'title' | 'meta' | 'amount' | 'badge' | 'sheet' | 'hide'
   /** What the card shows for this column, if not its usual render (e.g.
    *  "× 20" for a bare quantity). */
@@ -116,9 +123,15 @@ interface CrudPageProps<T extends { id: string | number }> {
     render: (row: T) => React.ReactNode
   }
   rowActions?: (row: T) => React.ReactNode
-  /** The row's own page. On phones the whole card opens it, instead of only
-   *  a small icon; the desktop table keeps its cells for inline editing. */
+  /** The row's own page. On phones the whole row opens it; the desktop table
+   *  keeps its cells for inline editing. What can be done with the record is
+   *  in that page's ⋯ menu, not on every row of the list. */
   rowHref?: (row: T) => string
+  /** Phones, for a record whose page is only its printed paper (an invoice, a
+   *  quotation): the row opens a sheet with its details and actions, and this
+   *  names the button there that opens the paper. (A row with no page at all
+   *  opens the sheet too.) */
+  paperLabel?: string
   /** Deleting here can be undone (the backend keeps what was removed): the
    *  confirm says so, the toast carries Undo, and Ctrl+Z puts back the most
    *  recent one. */
@@ -136,11 +149,21 @@ interface CrudPageProps<T extends { id: string | number }> {
    *  "try another search", which would send staff the wrong way. */
   searchHint?: (query: string) => { text: string; action: string; onAction: () => void } | null
   filterBar?: React.ReactNode
+  /** Changes how the rows are shown (list, board, calendar). Beside the
+   *  search, on a phone too. */
+  switcher?: React.ReactNode
+  /** Phones: over the search, the page's own top (Finance's pockets). The list
+   *  is then a white card on the page. */
+  phoneHead?: React.ReactNode
+  /** Phones: a picture before each row's name. */
+  phoneLead?: (row: T) => React.ReactNode
   /** A row of its own between the toolbar and the list (Orders' stages). */
   subBar?: React.ReactNode
   /** Drawn in place of the table or cards, from the rows the search leaves
    *  (Orders' board). Loading, errors and empty states stay this page's. */
   view?: (rows: T[]) => React.ReactNode
+  /** With `view`: what a search finds is shown as the list instead. */
+  searchAsList?: boolean
   /** Set while the page's own filter hides every row: said instead of
    *  "nothing here yet", with the way back to all of them. */
   emptyFilter?: { title: string; action: string; onAction: () => void } | null
@@ -153,7 +176,7 @@ interface CrudPageProps<T extends { id: string | number }> {
 export function CrudPage<T extends { id: string | number }>({
   title, icon: Icon, data = [], isLoading, isError = false, onRetry, embedded = false,
   columns, formTitle, renderForm, formSize = 'md', canEdit = () => true, onDelete,
-  deleteMessage, searchKeys = [], searchText, contents, rowActions, rowHref, undoDeletes = false, onEditClick, onAddClick, filterBar, subBar, view, emptyFilter = null, onCellEdit, searchHint,
+  deleteMessage, searchKeys = [], searchText, contents, rowActions, rowHref, paperLabel, undoDeletes = false, onEditClick, onAddClick, filterBar, switcher, subBar, view, searchAsList = false, emptyFilter = null, onCellEdit, searchHint, phoneHead, phoneLead,
 }: CrudPageProps<T>) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<T | null>(null)
@@ -191,10 +214,12 @@ export function CrudPage<T extends { id: string | number }>({
   }
   // Long lists show a page at a time (with "Show more"), like the Ledger:
   // drawing 500 orders at once froze slower laptops for half a second.
-  const [limit, setLimit] = useState(PAGE_ROWS)
+  const isMobile = useIsMobile()
+  const step = isMobile ? PHONE_ROWS : PAGE_ROWS
+  const [limit, setLimit] = useState(step)
   const setSearch = (value: string) => {
     setSearchState(value)
-    setLimit(PAGE_ROWS)
+    setLimit(step)
     try { sessionStorage.setItem(searchStorageKey, value) } catch { /* private mode / quota — search just won't persist */ }
   }
   // The rows whose contents are open. Several can be, to compare them, and
@@ -222,7 +247,6 @@ export function CrudPage<T extends { id: string | number }>({
         !!searchText?.(row).toLowerCase().includes(query.toLowerCase())
       )
     : data
-  const isMobile = useIsMobile()
   const { t, i18n } = useTranslation()
   // How a column sorts, or null if it doesn't (see Column.sortValue).
   const sortGetter = (c: Column<T>): ((row: T) => unknown) | null => {
@@ -274,16 +298,25 @@ export function CrudPage<T extends { id: string | number }>({
   const navigate = useNavigate()
   const rowOpens = !!rowHref && !onCellEdit
   const titleKey = columns.find(c => c.primary)?.key ?? columns[0]?.key
+  // Phones: the row's name, in ordinary writing; and whether a row goes to its
+  // page or opens its sheet.
+  const titleCol = columns.find(c => c.card === 'title') ?? columns.find(c => c.key === titleKey)
+  const titleOf = (row: T) => {
+    const own = titleCol && (row as Record<string, unknown>)[titleCol.key as string]
+    return typeof own === 'string' && own.trim() ? niceName(own) : titleCol?.render ? titleCol.render(row) : String(row.id)
+  }
+  const opensPage = !!rowHref && !paperLabel
 
   // Nothing here yet (not a search that found nothing): the empty list
   // itself offers Add New, where the eye already is, instead of a line
   // saying to click a button elsewhere on the page (NN/g: an empty state
   // gives a direct way into the task). One Add New on screen at a time.
   const listEmpty = !isLoading && !isError && data.length === 0 && !search && !emptyFilter
-  const addButton = (
-    <button className="btn-primary" onClick={openCreate} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
-      <Plus className="w-4 h-4" />
-      {t('common.addNew')}
+  // On a phone, a plus alone: the search, the view and Add share one row.
+  const addButton = (short = false) => (
+    <button type="button" className={short ? 'bar-add' : 'btn-primary'} onClick={openCreate} data-kbd="new" aria-keyshortcuts="n" aria-label={short ? t('common.addNew') : undefined} title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
+      <Plus className={short ? 'w-5 h-5' : 'w-4 h-4'} />
+      {!short && t('common.addNew')}
     </button>
   )
 
@@ -326,44 +359,59 @@ export function CrudPage<T extends { id: string | number }>({
     ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
   }
 
+  const searchBox = searchKeys.length > 0 && (
+    <div className="relative min-w-[8rem] flex-1 dock:min-w-[12rem] dock:max-w-xs">
+      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dock:w-3.5 dock:h-3.5 dock:text-slate-400" aria-hidden />
+      <input
+        data-kbd="search"
+        aria-keyshortcuts="/"
+        className="field !pl-9 !pr-3 dock:!pr-9 !py-2 text-sm text-ellipsis"
+        placeholder={t('common.searchPlaceholder', { what: title.toLowerCase() })}
+        aria-label={t('common.searchPlaceholder', { what: title.toLowerCase() })}
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+      />
+      {/* The key that jumps here, while there's room for it. */}
+      {!search && <Kbd className="hidden dock:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">/</Kbd>}
+    </div>
+  )
+
   return (
-    <div className={embedded ? 'pt-4' : 'p-4 md:p-6'}>
+    <div className={embedded ? 'pt-4' : isMobile && phoneHead ? 'px-4 pb-6' : 'px-4 pb-6 pt-3 dock:p-6'}>
       {/* One toolbar instead of a second title block: the top bar already
           names the page. The heading stays for screen readers. */}
       <h2 className="sr-only">{title}</h2>
-      <div className="flex flex-wrap items-center gap-3 mb-4 fade-up">
-        {searchKeys.length > 0 && (
-          <div className="relative flex-1 min-w-[12rem] [@media(max-width:389px)]:min-w-[9rem] sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" aria-hidden />
-            <input
-              data-kbd="search"
-              aria-keyshortcuts="/"
-              className="field !pl-9 !pr-3 dock:!pr-9 !py-2 text-sm text-ellipsis"
-              placeholder={t('common.searchPlaceholder', { what: title.toLowerCase() })}
-              aria-label={t('common.searchPlaceholder', { what: title.toLowerCase() })}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-            {/* The key that jumps here, while there's room for it. */}
-            {!search && <Kbd className="hidden dock:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">/</Kbd>}
+      {isMobile ? (<>
+        {/* A phone: the view and Add are in the top bar, and the search shares
+            its one row with the filter, so the list starts right under it. */}
+        {!embedded && <PhoneBar>{switcher}{!listEmpty && addButton(true)}</PhoneBar>}
+        {phoneHead}
+        {/* (A short list inside a page needs no search: only its Add.) */}
+        {(!embedded || data.length > 8 || search || subBar || filterBar) && (
+          <div className={`mb-1 flex items-center gap-2 ${phoneHead ? 'mt-4' : ''}`}>
+            {(!embedded || data.length > 8 || search) && searchBox}
+            {subBar}
+            {filterBar}
           </div>
         )}
-        {/* On a phone the filter takes a line of its own under the search
-            and Add (between them, it pushed Add onto a third line). */}
-        {filterBar && <div className="order-last basis-full sm:order-none sm:basis-auto">{filterBar}</div>}
-        <div className="ml-auto flex items-center gap-3 shrink-0">
-          <span className="hidden sm:inline text-xs text-slate-500 tabular-nums dark:text-slate-400" aria-live="polite">
-            {/* Blank while loading: "0 data" read as an empty list for a moment. */}
-            {!isLoading && t('common.record', { count: filtered.length })}
-          </span>
-          {!listEmpty && addButton}
+      </>) : (<>
+        <div className="flex flex-wrap items-center gap-3 mb-4 fade-up">
+          {searchBox}
+          {switcher}
+          {filterBar}
+          <div className="ml-auto flex items-center gap-3 shrink-0">
+            <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400" aria-live="polite">
+              {/* Blank while loading: "0 data" read as an empty list for a moment. */}
+              {!isLoading && t('common.record', { count: filtered.length })}
+            </span>
+            {!listEmpty && addButton()}
+          </div>
         </div>
-      </div>
-
-      {subBar && <div className="mb-4 fade-up">{subBar}</div>}
+        {subBar && <div className="mb-4 fade-up">{subBar}</div>}
+      </>)}
 
       {hint && filtered.length > 0 && (
-        <p role="status" className="-mt-2 mb-3 text-xs text-slate-500 dark:text-slate-400">
+        <p role="status" className="mb-1 text-sm dock:-mt-2 dock:mb-3 dock:text-xs text-slate-500 dark:text-slate-400">
           {hint.text}{' '}
           <button type="button" className="tap font-medium text-navy-600 hover:underline dark:text-navy-200" onClick={hint.onAction}>
             {hint.action}
@@ -371,8 +419,8 @@ export function CrudPage<T extends { id: string | number }>({
         </p>
       )}
 
-      {view && !isLoading && !isError && filtered.length > 0 ? view(sorted) : (
-      <div className="card fade-up delay-2 overflow-hidden">
+      {view && !(searchAsList && query) && !isLoading && !isError && filtered.length > 0 ? view(sorted) : (
+      <div className={`${isMobile && phoneHead ? 'soft-card mt-3 py-1.5' : 'card'} fade-up delay-2 overflow-hidden`}>
         {isLoading ? (
           <TableSkeleton columns={isMobile ? 2 : columns.filter(c => !c.mobileOnly).length + 1} />
         ) : isError ? (
@@ -387,83 +435,35 @@ export function CrudPage<T extends { id: string | number }>({
             : emptyFilter
             ? <EmptyState icon={Icon} title={emptyFilter.title}
                 action={<button className="btn-secondary btn-sm" onClick={emptyFilter.onAction}>{emptyFilter.action}</button>} />
-            : <EmptyState icon={Icon} title={t('common.noItemsYet', { items: title.toLowerCase() })} action={addButton} />
+            : <EmptyState icon={Icon} title={t('common.noItemsYet', { items: title.toLowerCase() })} action={addButton()} />
         ) : isMobile ? (
-          // Phone width: a compact card per row — the title in bold with the
-          // amount on the right, one muted line under it (id, date…) with the
-          // status badge — and tapping it opens the row. Everything else (the
-          // remaining details, the row's actions, Edit, Delete) is behind one
-          // ⋯ button, instead of label: value lines, "Show more" and a row of
-          // icons on every card.
-          <div className="divide-y divide-slate-100 dark:divide-navy-800">
+          // Phone width: two lines a row. The name with the amount, then the
+          // number and what's next with the status, and nothing to press but
+          // the row itself: it opens the record, whose own page (or sheet)
+          // has everything that can be done with it. Names run on one line
+          // and end in "…"; the record shows them whole.
+          <ul>
             {pageRows.map(row => {
-              const cell = (c: Column<typeof row>, forCard = true) => (forCard && c.cardRender)
+              const cell = (c: Column<typeof row>) => c.cardRender
                 ? c.cardRender(row)
                 : c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key as string] ?? '—')
-              const titleCol = columns.find(c => c.card === 'title') ?? columns.find(c => c.key === titleKey)
               const placeOf = (c: Column<typeof row>) => c === titleCol ? 'title' : c.card ?? (c.secondary ? 'sheet' : 'meta')
-              const metaCols = columns.filter(c => placeOf(c) === 'meta')
               const amountCol = columns.find(c => placeOf(c) === 'amount')
               const badgeCol = columns.find(c => placeOf(c) === 'badge')
-              const href = rowHref?.(row)
-              const open = () => (href ? navigate(href) : openEdit(row))
-              const inside = contentsOf(row)
+              // An empty value (a bare "—") is left off the line.
+              const meta = columns.filter(c => placeOf(c) === 'meta').map(c => [c, cell(c)] as const).filter(([, v]) => v !== '—' && v !== '' && v != null)
+              const amount = amountCol && cell(amountCol), badge = badgeCol && cell(badgeCol)
+              // While searching, what matched inside it (an order's items).
+              const inside = query ? contents?.line(row, query) : null
               return (
-                <div key={row.id}>
-                <div
-                  className="flex items-start gap-1 pl-4 pr-1 py-3 cursor-pointer active:bg-slate-50 dark:active:bg-navy-800/50"
-                  onClick={e => {
-                    // Buttons and links inside the card keep their own job.
-                    if ((e.target as HTMLElement).closest('a,button,input,select,textarea,label')) return
-                    open()
-                  }}
-                >
-                  {/* Two lines: the title with the amount beside it, then the
-                      muted line (id, date…) with the status badge at its end.
-                      The badge used to stack under the amount, and a long one
-                      ("Menunggu pembayaran") squeezed the title to half the
-                      card; on the second line it only wraps when it must. */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start gap-3">
-                      {/* At most three lines: a 60-letter company name beside a
-                          billion-rupiah amount ran to six. The ⋯ details and
-                          the record's own page show it whole. */}
-                      <div className="flex-1 min-w-0 text-[15px] font-medium leading-snug text-navy-900 break-words line-clamp-3 dark:text-slate-50">
-                        {titleCol ? cell(titleCol) : String(row.id)}
-                      </div>
-                      {amountCol && <div className="shrink-0 pt-px font-mono font-semibold text-sm tabular-nums text-navy-900 text-right dark:text-slate-50 [&_*]:whitespace-nowrap">{cell(amountCol)}</div>}
-                      {/* No amount (a supplier's category): the badge takes its place. */}
-                      {!amountCol && badgeCol && <div className="shrink-0">{cell(badgeCol)}</div>}
-                    </div>
-                    {(metaCols.length > 0 || (badgeCol && amountCol)) && (
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                        {/* An empty value (a bare "—") is left off the line. */}
-                        {metaCols.map(c => [c, cell(c)] as const).filter(([, v]) => v !== '—' && v !== '' && v != null).map(([c, v]) => <span key={String(c.key)} className="min-w-0 max-w-full truncate">{v}</span>)}
-                        {badgeCol && amountCol && <span className="ml-auto shrink-0">{cell(badgeCol)}</span>}
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSheetRow(row)}
-                    className="shrink-0 w-11 h-11 -my-1.5 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5"
-                    aria-label={t('crud.moreFor', { name: titleCol ? String((row as Record<string, unknown>)[titleCol.key as string] ?? row.id) : String(row.id) })}
-                  >
-                    <MoreVertical className="w-5 h-5" />
-                  </button>
-                </div>
-                {/* Its own full-width strip, over the card's bottom padding:
-                    a thumb's height without making the card that much taller. */}
-                {inside && contentsToggle(row, inside, '-mt-3 min-h-[2.75rem] w-full px-4')}
-                {inside?.open && (
-                  <div id={inside.id} role="region" aria-label={contents!.label(row)} className="border-t border-slate-100 bg-slate-50 p-4 fade-in dark:border-navy-800 dark:bg-navy-950/60">
-                    {contents!.render(row)}
-                  </div>
-                )}
-                </div>
+                <PhoneRow key={row.id} name={titleOf(row)} amount={amount} badge={badge} lead={phoneLead?.(row)}
+                  meta={meta.length > 0 && meta.map(([c, v], i) => <Fragment key={String(c.key)}>{i > 0 && ' · '}{v}</Fragment>)}
+                  {...(opensPage ? { to: rowHref!(row) } : { onClick: () => setSheetRow(row), opens: 'dialog' as const })}>
+                  {inside && <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">{inside}</p>}
+                </PhoneRow>
               )
             })}
-          </div>
+          </ul>
         ) : (
           <ScrollX mask={false}>
 
@@ -595,7 +595,7 @@ export function CrudPage<T extends { id: string | number }>({
         )}
         {!isLoading && !isError && sorted.length > pageRows.length && (
           <div className="flex justify-center px-4 py-3 border-t border-slate-100 dark:border-navy-800">
-            <button className="btn-secondary btn-sm" onClick={() => setLimit(l => l + PAGE_ROWS)}>
+            <button className="btn-secondary btn-sm" onClick={() => setLimit(l => l + step)}>
               {t('common.showMoreLeft', { n: sorted.length - pageRows.length })}
             </button>
           </div>
@@ -608,6 +608,16 @@ export function CrudPage<T extends { id: string | number }>({
       </div>
       )}
 
+      {isMobile && embedded && !listEmpty && !isLoading && <button type="button" className="text-btn" onClick={openCreate} data-kbd="new"><Plus size={16} aria-hidden /> {t('common.addNew')}</button>}
+
+      {/* Phones: the same words looked for in everything (clients, invoices,
+          deliveries…), which this page's search doesn't cover. */}
+      {isMobile && !embedded && query.trim() && !isLoading && (
+        <button type="button" onClick={() => openJumpTo(query.trim())} className="tap mt-2 w-full gap-2 text-left text-sm font-medium text-navy-600 dark:text-navy-200">
+          <Search size={16} aria-hidden className="shrink-0" /> <span className="min-w-0 truncate">{t('common.searchEverything', { query: query.trim() })}</span>
+        </button>
+      )}
+
       {/* Modal */}
       {modalOpen && (
         <Modal title={formTitle(editing)} onClose={closeModal} size={formSize}>
@@ -615,18 +625,18 @@ export function CrudPage<T extends { id: string | number }>({
         </Modal>
       )}
 
-      {/* Phones: a row's details and actions. */}
+      {/* Phones: a row's details and actions, where it has no page for them. */}
       {sheetRow && (() => {
         // The row as it is now: after an action in the sheet (Tandai lunas)
         // the list refreshes, and the sheet shows the new status.
         const row = data.find(r => r.id === sheetRow.id) ?? sheetRow
-        const titleCol = columns.find(c => c.card === 'title') ?? columns.find(c => c.key === titleKey)
         const details = columns.filter(c => c !== titleCol && c.card !== 'hide' && c.header)
         const value = (c: Column<T>) => c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key as string] ?? '—')
         return (
           <RowSheet
-            title={titleCol ? value(titleCol) : String(row.id)}
+            title={titleOf(row)}
             onClose={() => setSheetRow(null)}
+            paper={paperLabel && rowHref ? { label: paperLabel, open: () => navigate(rowHref(row)) } : undefined}
             details={details.map(c => ({ label: c.header, value: value(c) }))}
             actions={rowActions?.(row)}
             onEdit={canEdit(row) ? () => { setSheetRow(null); openEdit(row) } : undefined}
@@ -644,54 +654,5 @@ export function CrudPage<T extends { id: string | number }>({
         />
       )}
     </div>
-  )
-}
-
-/** Phones: a list row's ⋯ sheet — its details, then its actions by name
- *  (the page's own, Edit, and Delete set apart at the bottom). */
-function RowSheet({ title, details, actions, onEdit, onDelete, onClose }: {
-  title: React.ReactNode
-  details: { label: string; value: React.ReactNode }[]
-  actions?: React.ReactNode
-  onEdit?: () => void
-  onDelete: () => void
-  onClose: () => void
-}) {
-  const { t } = useTranslation()
-  const panelRef = useRef<HTMLDivElement>(null)
-  const titleId = useId()
-  useDialog(panelRef, onClose)
-  // At the end of <body>, like Modal: a list inside an animated (transformed)
-  // ancestor would otherwise pin the sheet to that ancestor, not the screen.
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end bg-navy-950/30 backdrop-blur-sm fade-in" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className="w-full max-h-[85vh] overflow-y-auto bg-white rounded-t-2xl shadow-2xl slide-up outline-none pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:bg-navy-900">
-        <div className="sticky top-0 z-[1] flex items-start gap-3 bg-white px-4 pt-4 pb-3 border-b border-slate-100 dark:bg-navy-900 dark:border-navy-800">
-          <div id={titleId} className="flex-1 min-w-0 text-base font-semibold text-navy-900 break-words dark:text-slate-50">{title}</div>
-          <button type="button" onClick={onClose} className="btn-ghost !px-0 -mt-2 -mr-1" aria-label={t('common.close')}><X className="w-5 h-5" /></button>
-        </div>
-        {details.length > 0 && (
-          <dl className="px-4 py-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            {details.map(d => (
-              <div key={d.label} className="contents">
-                <dt className="text-slate-500 dark:text-slate-400">{d.label}</dt>
-                <dd className="text-navy-900 min-w-0 break-words dark:text-slate-100">{d.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {/* The page's own actions are icon buttons; here each shows its
-            name (its aria-label) beside the icon, as a full-width row. */}
-        <div className="px-2 pt-1 border-t border-slate-100 dark:border-navy-800
-          [&_button]:!w-full [&_button]:!justify-start [&_button]:!gap-3 [&_button]:!px-3 [&_button]:!min-h-[3rem] [&_button]:!text-sm [&_button]:text-navy-800 dark:[&_button]:text-slate-100
-          [&_.row-action_button]:after:content-[attr(aria-label)] [&_.row-action_div]:!flex [&_.row-action_div]:!flex-col [&_.row-action_div]:!items-stretch [&_.row-action_div]:!gap-0">
-          {actions && <div className="row-action">{actions}</div>}
-          {onEdit && <button type="button" className="btn-ghost" onClick={onEdit}><Pencil className="w-4 h-4" /> {t('common.edit')}</button>}
-          <button type="button" className="btn-ghost !text-red-600 dark:!text-red-400" onClick={onDelete}><Trash2 className="w-4 h-4" /> {t('common.delete')}</button>
-        </div>
-      </div>
-    </div>,
-    document.body,
   )
 }

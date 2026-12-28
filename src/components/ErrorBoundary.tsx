@@ -66,7 +66,7 @@ export class ErrorBoundary extends Component<Props, State> {
           {/* What broke, to pass on when reporting it. */}
           <details className="mt-4 text-left">
             <summary className="cursor-pointer py-2 text-xs text-slate-500 dark:text-slate-400">{t('errorScreen.details')}</summary>
-            <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-100 p-2 text-[11px] text-slate-600 select-all dark:bg-navy-950 dark:text-slate-300">{this.state.error.message || String(this.state.error)}</pre>
+            <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-100 p-2 text-xs text-slate-600 select-all dark:bg-navy-950 dark:text-slate-300">{this.state.error.message || String(this.state.error)}</pre>
           </details>
         </div>
       </div>

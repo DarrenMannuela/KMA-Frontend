@@ -81,7 +81,7 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
   const today = format(new Date(), 'd MMMM yyyy')
 
   return (
-    <div className="fixed inset-0 z-50 [font-synthesis-weight:auto] bg-slate-900/40 flex items-start justify-center overflow-y-auto py-8 print:bg-white print:py-0">
+    <div className="paper-type fixed inset-0 z-50 [font-synthesis-weight:auto] bg-slate-900/40 flex items-start justify-center overflow-y-auto py-8 print:bg-white print:py-0">
       {/* Self-contained print rule — hides everything except .print-area
           without needing to touch global CSS or add a dedicated route. */}
       <style>{`
@@ -95,7 +95,7 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
       {/* The window stays white in dark mode too: it's the sheet that prints. */}
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="price-list-title" tabIndex={-1}
         className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl outline-none print:shadow-none print:rounded-none print:max-w-none">
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 print:hidden">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 app-type print:hidden">
           {/* Screen only, in the app's language; the sheet's own heading below prints unchanged. */}
           <h2 id="price-list-title" className="font-display font-semibold text-navy-900 min-w-0">{t('priceListPrint.title', { year, client: client.client_name })}</h2>
           <div className="flex items-center gap-2 shrink-0">
@@ -112,7 +112,7 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
             just what this client is currently ordering rather than
             dumping the whole catalogue on every handout. */}
         {allRows.length > 0 && (
-          <div className="px-6 py-3 border-b border-slate-100 print:hidden">
+          <div className="app-type px-6 py-3 border-b border-slate-100 print:hidden">
             <div className="flex items-center justify-between mb-2">
               <p className="text-xs font-semibold text-slate-600">{t('priceListPrint.itemsOnList')}</p>
               <button onClick={toggleAll} className="tap text-xs text-navy-600 hover:underline">

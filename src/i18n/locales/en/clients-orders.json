@@ -61,6 +61,12 @@
       "moveAmount": "Move {{amount}}",
       "nowhere": "No other invoice of theirs is waiting to be paid: it can go towards their next invoice, or be given back.",
       "how": "Moving it splits the Bukti Kas line that paid over, so the money is still counted once, on the day it came in. It can be undone."
+    },
+    "deleteClient": "Delete client",
+    "tabs": {
+      "orders": "Orders",
+      "catalogue": "Catalogue",
+      "contacts": "Contacts"
     }
   },
   "catalogue": {
@@ -172,7 +178,12 @@
       "loading": "Loading item…",
       "errorWhat": "this item",
       "errorWhatPrices": "the prices",
-      "backToCatalogue": "Back to catalogue"
+      "backToCatalogue": "Back to catalogue",
+      "noPriceYet": "No price yet.",
+      "fromDay": "From {{date}}",
+      "priceOf": "{{year}} price",
+      "fromYear": "on {{year}}",
+      "listedAt": "catalogue {{price}}"
     },
     "add": {
       "added": "Added {{name}}",
@@ -240,7 +251,12 @@
       "preview": "New prices, item by item",
       "save_one": "Save {{count}} price for {{year}}",
       "save_other": "Save {{count}} prices for {{year}}"
-    }
+    },
+    "from": "from",
+    "noPrice": "No price",
+    "pricesOf": "Prices for {{year}}, tap one to change it",
+    "notListedShort": "Ordered, not listed yet",
+    "searchItems": "Search items"
   },
   "invoiceForm": {
     "created": "Invoice created",
@@ -376,13 +392,15 @@
       "addItems": "add the order's items",
       "shipRest": "send the remaining {{count}} pcs",
       "recordOrShip": "record production on a Kas Bon, or deliver",
-      "makeCodInvoice": "create the COD invoice"
+      "makeCodInvoice": "create the COD invoice",
+      "markDelivered": "mark it delivered once the goods arrive"
     },
     "noItems": "no items yet",
     "cancelled": "cancelled {{date}}, stopped here",
     "invoiceCancelled": "cancelled",
-    "partial": "partly sent · {{shipped}}/{{ordered}}",
-    "noKasBonShipped": "no Kas Bon linked"
+    "partial": "partly on a DO · {{shipped}}/{{ordered}}",
+    "noKasBonShipped": "no Kas Bon linked",
+    "allSteps": "All steps"
   },
   "priceListPrint": {
     "title": "Price List {{year}} — {{client}}",

@@ -7,12 +7,18 @@ import { useTranslation } from 'react-i18next'
 import { EditableCell, Form, FormField, UppercaseField, YearInput } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
+import { Modal } from '@/components/ui/Modal'
+import { PhoneList, PhoneRow, PhoneSection } from '@/components/ui/phone'
+import { PhoneBar } from '@/components/layout/PhoneBar'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useName } from '@/hooks/useName'
+import { niceName } from '@/utils/niceName'
 import { clientHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
 import { useCatalogueBatch, undoCatalogue, useClientSales } from '@/hooks/catalogue'
 import { groupDigits, onAmountPaste, stripCommas } from '@/utils/NumberFormat'
 import { MAX_UNIT_PRICE } from '@/utils/limits'
 import { priceForYear } from '@/utils/PriceHistory'
-import { formatDateShort, localDay } from '@/utils/MonthUtils'
+import { formatDateShort, formatDay, localDay } from '@/utils/MonthUtils'
 import { isTyping } from '@/utils/isTyping'
 import type { Client, ClientItem, ClientItemPrice, UpdateClientItemRequest } from '@/types'
 import { adjustPrice, compareSizes, itemKey, itemLabel, pctChange, yearStart } from './catalogue/catalogueModel'
@@ -90,6 +96,8 @@ function ItemPhotoPanel({ item }: { item: ClientItem }) {
 // Name, size and notes, edited in place.
 function ItemDetailsPanel({ item }: { item: ClientItem }) {
   const { t } = useTranslation()
+  const isMobile = useIsMobile()
+  const nameOf = useName()
   const update = clientItemHooks.useUpdate()
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<UpdateClientItemRequest>({
@@ -105,24 +113,7 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
     onError: () => toast.error(t('catalogue.item.saveFailed')),
   })
 
-  if (!editing) {
-    return (
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-navy-900 break-words dark:text-slate-50">{item.item_name}</h2>
-            <p className="text-sm text-slate-500 mt-0.5 dark:text-slate-400">{item.size ?? t('catalogue.item.noSize')}</p>
-          </div>
-          <button onClick={startEdit} className="btn-ghost btn-sm !px-2" title={t('catalogue.item.editItem')} aria-label={t('catalogue.item.editItem')}>
-            <Pencil size={14} />
-          </button>
-        </div>
-        <p className="text-sm text-slate-500 mt-3 whitespace-pre-wrap dark:text-slate-400">{item.notes || t('catalogue.item.noNotes')}</p>
-      </div>
-    )
-  }
-
-  return (
+  const fields = (
     <Form onSubmit={save} className="flex-1 min-w-0 space-y-3">
       <FormField label={t('orders.itemForm.itemName')} required>
         <UppercaseField className="field" value={form.item_name ?? ''}
@@ -146,6 +137,26 @@ function ItemDetailsPanel({ item }: { item: ClientItem }) {
       </div>
     </Form>
   )
+
+  if (!editing || isMobile) {
+    return (
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-navy-900 break-words dark:text-slate-50">{nameOf(item.item_name)}</h2>
+            <p className="text-sm text-slate-500 mt-0.5 dark:text-slate-400">{item.size ?? t('catalogue.item.noSize')}</p>
+          </div>
+          <button onClick={startEdit} className={isMobile ? 'bar-btn -mr-2.5 -mt-2' : 'btn-ghost btn-sm !px-2'} title={t('catalogue.item.editItem')} aria-label={t('catalogue.item.editItem')}>
+            <Pencil size={isMobile ? 18 : 14} />
+          </button>
+        </div>
+        <p className="text-sm text-slate-500 mt-3 whitespace-pre-wrap dark:text-slate-400">{nameOf(item.notes) || t('catalogue.item.noNotes')}</p>
+        {editing && <Modal title={t('catalogue.item.editItem')} onClose={() => setEditing(false)}>{fields}</Modal>}
+      </div>
+    )
+  }
+
+  return fields
 }
 
 /** The item's price for each year, newest first: edit in place, add a year,
@@ -306,10 +317,111 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
   )
 }
 
+/** The prices on a phone: a year a row, and a small form for one of them (or
+ *  the next year's). */
+function PhonePrices({ item, prices }: { item: ClientItem; prices: ClientItemPrice[] }) {
+  const { t } = useTranslation()
+  const save = useCatalogueBatch()
+  const rows = [...prices].sort((a, b) => b.year - a.year)
+  const [form, setForm] = useState<{ year: number; price: string; from: string; editing: boolean } | null>(null)
+  const last = rows[0]
+  const openNew = () => {
+    const year = (last?.year ?? new Date().getFullYear() - 1) + 1
+    setForm({ year, price: '', from: localDay(yearStart(year)), editing: false })
+  }
+  const submit = () => {
+    const f = form!
+    save.mutate({
+      label: `${f.year}: ${formatRp(Number(f.price))}`,
+      batch: { client_id: item.client_id, set_prices: [{ client_item_id: item.id, year: f.year, price: Number(f.price), effective_date: f.from ? new Date(f.from).toISOString() : yearStart(f.year) }] },
+    })
+    setForm(null)
+  }
+  const remove = () => {
+    save.mutate({ label: t('catalogue.item.removedPrice', { year: form!.year }), batch: { client_id: item.client_id, delete_prices: [{ client_item_id: item.id, year: form!.year }] } })
+    setForm(null)
+  }
+  return (
+    <PhoneSection title={t('catalogue.item.pricesByYear')} aside={<button type="button" className="text-btn -my-1.5" onClick={openNew}>{t('catalogue.item.add')}</button>}>
+      {!rows.length && <p className="text-sm text-slate-500 dark:text-slate-400">{t('catalogue.item.noPriceYet')}</p>}
+      <PhoneList>
+        {rows.map((p, i) => {
+          const pct = rows[i + 1] ? pctChange(rows[i + 1].price, p.price) : null
+          return (
+            <PhoneRow key={p.id} name={p.year} amount={formatRp(p.price)} opens="dialog"
+              onClick={() => setForm({ year: p.year, price: String(p.price), from: p.effective_date ? localDay(p.effective_date) : '', editing: true })}
+              meta={p.effective_date && t('catalogue.item.fromDay', { date: formatDay(p.effective_date) })}
+              badge={pct ? `${pct > 0 ? '+' : ''}${pct.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%` : null} />
+          )
+        })}
+      </PhoneList>
+      {form && (
+        <Modal title={form.editing ? t('catalogue.item.priceOf', { year: form.year }) : t('qOrders.addYearPrice')} onClose={() => setForm(null)}>
+          <Form onSubmit={submit} className="space-y-4">
+            {!form.editing && (
+              <FormField label={t('catalogue.item.year')} required>
+                <YearInput className="field" value={form.year} aria-label={t('catalogue.item.year')} onChange={year => setForm({ ...form, year, from: localDay(yearStart(year)) })} />
+              </FormField>
+            )}
+            <FormField label={t('orders.detail.price')} required invalid={t('serverErrors.badPrice')}>
+              <input className="field font-mono" inputMode="numeric" pattern=".*[1-9].*" value={groupDigits(form.price)}
+                placeholder={last ? groupDigits(String(last.price)) : t('catalogue.item.pricePlaceholder')}
+                onChange={e => setForm({ ...form, price: stripCommas(e.target.value).slice(0, 10) })}
+                onPaste={onAmountPaste(d => setForm({ ...form, price: d.slice(0, 10) }))} />
+              {!form.editing && last && (
+                <div className="mt-2 flex gap-2">
+                  {[5, 10].map(pct => (
+                    <button key={pct} type="button" className="btn-secondary btn-sm" onClick={() => setForm({ ...form, price: String(adjustPrice(last.price, { mode: 'pct', amount: pct, roundTo: 1000 })) })}>+{pct}% {t('catalogue.item.fromYear', { year: last.year })}</button>
+                  ))}
+                </div>
+              )}
+              {Number(form.price || 0) > MAX_UNIT_PRICE && <p role="alert" className="mt-1.5 text-sm text-red-600 dark:text-red-400">{t('serverErrors.badPrice')}</p>}
+            </FormField>
+            <FormField label={t('catalogue.item.from')}>
+              <input type="date" className="field" value={form.from} onChange={e => setForm({ ...form, from: e.target.value })} />
+            </FormField>
+            <div className="form-actions flex gap-2">
+              <button type="submit" className="btn-primary" disabled={save.isPending || Number(form.price || 0) > MAX_UNIT_PRICE}>{t('common.save')}</button>
+              {form.editing ? <button type="button" className="btn-ghost text-red-600 dark:text-red-400" onClick={remove}><Trash2 size={16} aria-hidden /> {t('common.delete')}</button>
+                : <button type="button" className="btn-secondary" onClick={() => setForm(null)}>{t('common.cancel')}</button>}
+            </div>
+          </Form>
+        </Modal>
+      )}
+    </PhoneSection>
+  )
+}
+
+/** Its orders on a phone, with the price it went at. */
+function PhoneSales({ item, prices, client }: { item: ClientItem; prices: ClientItemPrice[]; client: Client | undefined }) {
+  const { t } = useTranslation()
+  const { sales, isLoading } = useClientSales(client)
+  const lines = sales.get(itemKey(item.item_name, item.size)) ?? []
+  const [all, setAll] = useState(false)
+  return (
+    <PhoneSection title={t('catalogue.item.orders')} aside={lines.length > 0 && <span className="text-sm text-slate-500 dark:text-slate-400">{t('common.pcs', { count: lines.reduce((n, l) => n + l.qty, 0) })}</span>}>
+      {isLoading ? <LoadingState /> : !lines.length ? <p className="text-sm text-slate-500 dark:text-slate-400">{t('catalogue.item.notOrderedYet')}</p> : (
+        <PhoneList>
+          {(all ? lines : lines.slice(0, 5)).map((s, i) => {
+            const listed = priceForYear(prices, new Date(s.date).getFullYear())
+            return (
+              <PhoneRow key={`${s.orderId}-${i}`} to={`/orders/${encodeURIComponent(s.orderId)}`} name={s.orderId} amount={formatRp(s.price)}
+                meta={`${formatDay(s.date)} · ${t('common.pcs', { count: s.qty })}`}
+                badge={listed && listed.price !== s.price ? t('catalogue.item.listedAt', { price: formatRp(listed.price) }) : null} />
+            )
+          })}
+        </PhoneList>
+      )}
+      {!all && lines.length > 5 && <button type="button" className="text-btn" onClick={() => setAll(true)}>{t('common.showMoreLeft', { n: lines.length - 5 })}</button>}
+    </PhoneSection>
+  )
+}
+
 export function ClientItemDetailPage() {
   const { clientId: clientIdParam, itemId: itemIdParam } = useParams<{ clientId: string; itemId: string }>()
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const isMobile = useIsMobile()
   const clientId = Number(clientIdParam)
   const itemId = Number(itemIdParam)
 
@@ -339,6 +451,30 @@ export function ClientItemDetailPage() {
 
   const sizes = catalogue.filter(i => i.item_name === item.item_name).sort((a, b) => compareSizes(a.size, b.size))
   const back = `/clients/${clientId}?tab=catalogue`
+
+  if (isMobile) {
+    return (
+      <div className="px-4 pb-6 pt-1">
+        <PhoneBar title={niceName(client?.client_name) || t('common.client')} back={{ to: back, label: t('catalogue.item.backToCatalogue') }} />
+        <div className="flex items-start gap-4 pt-2">
+          <div className="w-32 shrink-0"><ItemPhotoPanel item={item} /></div>
+          <ItemDetailsPanel item={item} />
+        </div>
+        {sizes.length > 1 && (
+          <nav aria-label={t('qOrders.sizes', { name: item.item_name })} className="mt-3 flex flex-wrap gap-1.5">
+            {sizes.map(s => (
+              <Link key={s.id} to={`/clients/${clientId}/items/${s.id}`} aria-current={s.id === item.id ? 'page' : undefined}
+                className={`tap-square rounded-full px-3 text-sm ${s.id === item.id ? 'bg-navy-900 font-medium text-white dark:bg-slate-100 dark:text-navy-950' : 'bg-slate-100 text-navy-900 dark:bg-white/10 dark:text-slate-100'}`}>
+                {s.size || t('catalogue.oneSize')}
+              </Link>
+            ))}
+          </nav>
+        )}
+        {pricesLoading ? <LoadingState /> : pricesError ? <ErrorState what={t('catalogue.item.errorWhatPrices')} onRetry={() => refetchPrices()} /> : <PhonePrices item={item} prices={prices} />}
+        <PhoneSales item={item} prices={prices} client={client} />
+      </div>
+    )
+  }
 
   return (
     <div className="p-4 md:p-6 space-y-5">

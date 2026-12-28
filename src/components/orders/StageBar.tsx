@@ -1,4 +1,4 @@
-import { Columns3, Rows3 } from 'lucide-react'
+import { CalendarDays, Columns3, Rows3 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FilterChips } from '@/components/ui/FilterChips'
 import { STAGE_FILTERS, type StageFilter } from '@/utils/orderJourney'
@@ -23,21 +23,43 @@ export function StageBar({ counts, value, onChange }: {
   )
 }
 
-export type OrdersView = 'list' | 'board'
+export type ListView = 'list' | 'board' | 'calendar'
 
-/** List or board: the same orders, as a table or as a column per stage. */
-export function ViewSwitch({ value, onChange }: { value: OrdersView; onChange: (v: OrdersView) => void }) {
+const VIEWS = { list: Rows3, board: Columns3, calendar: CalendarDays } as const
+
+/** The same records as a table, a column per stage, or a month. On a phone
+ *  (`compact`) it's one button in the top bar, showing the other view: there
+ *  are only two. */
+export function ViewSwitch({ views, value, onChange, compact = false }: {
+  views: ListView[]
+  value: ListView
+  onChange: (v: ListView) => void
+  compact?: boolean
+}) {
   const { t } = useTranslation()
+  const nameOf = (v: ListView) => (v === 'calendar' ? t('calendar.view') : t(`orderStage.${v}`))
+  if (compact) {
+    const other = views.find(v => v !== value) ?? value
+    const Icon = VIEWS[other]
+    return (
+      <button type="button" data-view={other} className="bar-btn" onClick={() => onChange(other)} aria-label={t('orderStage.showAs', { view: nameOf(other) })} title={t('orderStage.showAs', { view: nameOf(other) })}>
+        <Icon size={21} strokeWidth={1.75} aria-hidden />
+      </button>
+    )
+  }
   return (
-    <div role="group" aria-label={t('orderStage.view')} className="inline-flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-white/10">
-      {([['list', Rows3], ['board', Columns3]] as const).map(([v, Icon]) => (
-        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}
-          className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400 ${
-            value === v ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 hover:text-navy-700 dark:text-slate-300 dark:hover:text-white'
-          }`}>
-          <Icon size={14} aria-hidden /> {t(`orderStage.${v}`)}
-        </button>
-      ))}
+    <div role="group" aria-label={t('orderStage.view')} className="inline-flex shrink-0 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-white/10">
+      {views.map(v => {
+        const Icon = VIEWS[v]
+        return (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400 px-3 py-1 ${
+              value === v ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 hover:text-navy-700 dark:text-slate-300 dark:hover:text-white'
+            }`}>
+            <Icon size={14} aria-hidden /> {nameOf(v)}
+          </button>
+        )
+      })}
     </div>
   )
 }

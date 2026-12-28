@@ -72,7 +72,7 @@ export function ShortcutsHelp({ onClose, isAdmin }: { onClose: () => void; isAdm
                   <dd className="flex items-center gap-1 shrink-0">
                     {row.keys.map((combo, i) => (
                       <Fragment key={i}>
-                        {i > 0 && <span className="text-[11px] text-slate-400">/</span>}
+                        {i > 0 && <span className="text-xs text-slate-400">/</span>}
                         <span className="flex items-center gap-0.5">{combo.map(k => <Kbd key={k}>{k}</Kbd>)}</span>
                       </Fragment>
                     ))}

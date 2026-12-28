@@ -304,7 +304,7 @@ export function ColourReader({ supplier, document: doc, onClose }: { supplier: S
                   <span key={s.id}
                     className="absolute rounded-sm ring-2 ring-fuchsia-500 shadow-[0_0_0_3px_rgba(255,255,255,0.8)]"
                     style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%` }}>
-                    <span className="absolute left-0 top-0 px-1 text-[9px] sm:text-[10px] font-mono font-bold leading-4 whitespace-nowrap bg-fuchsia-600 text-white">{codeOf(s)}</span>
+                    <span className="absolute left-0 top-0 px-1 text-[9px] sm:text-[11px] font-mono font-bold leading-4 whitespace-nowrap bg-fuchsia-600 text-white">{codeOf(s)}</span>
                   </span>
                 ))}
               </div>
@@ -323,7 +323,7 @@ export function ColourReader({ supplier, document: doc, onClose }: { supplier: S
                           aria-label={t('colourReader.codeFor', { hex: colourOf(s) })}
                           onChange={e => setOverrides(o => ({ ...o, [s.id]: e.target.value }))}
                         />
-                        {s.category && <span className="text-[10px] text-slate-500 dark:text-slate-400">{s.category}</span>}
+                        {s.category && <span className="text-[11px] text-slate-500 dark:text-slate-400">{s.category}</span>}
                       </label>
                     )
                   })}

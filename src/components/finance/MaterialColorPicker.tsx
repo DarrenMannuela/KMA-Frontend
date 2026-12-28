@@ -138,7 +138,7 @@ export function MaterialColorPickerModal({ material, colors, selectedCode, onPic
                   <svg viewBox="0 0 40 40" className="absolute inset-0 text-slate-700 dark:text-slate-200"><line x1="7" y1="33" x2="33" y2="7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
                 </span>
                 <span className="font-mono text-xs text-slate-500 line-through dark:text-slate-400">{c.code}</span>
-                <span className="text-[10px] text-slate-500 text-center leading-tight dark:text-slate-400">{t('ledger.colourPicker.notAvailable')}</span>
+                <span className="text-[11px] text-slate-500 text-center leading-tight dark:text-slate-400">{t('ledger.colourPicker.notAvailable')}</span>
               </div>
             ) : (
               <button
@@ -149,7 +149,7 @@ export function MaterialColorPickerModal({ material, colors, selectedCode, onPic
               >
                 <span className="w-10 h-10 rounded-full ring-1 ring-black/10 shrink-0" style={{ background: c.hex }} />
                 <span className="font-mono text-xs text-navy-900 dark:text-slate-50">{c.code}</span>
-                {c.category && <span className="text-[10px] text-slate-500 text-center leading-tight dark:text-slate-400">{c.category}</span>}
+                {c.category && <span className="text-[11px] text-slate-500 text-center leading-tight dark:text-slate-400">{c.category}</span>}
               </button>
             ))}
           </div>

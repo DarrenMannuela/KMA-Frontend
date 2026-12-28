@@ -105,7 +105,7 @@ export function TwoFactorPage() {
   // ── Recovery codes, shown exactly once ──────────────────────────────
   if (step === 'recovery') {
     return (
-      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10 dark:bg-navy-950">
+      <div role="main" className="auth-page py-10">
         <div className="w-full max-w-md">
           <div className="text-center mb-6">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -117,7 +117,7 @@ export function TwoFactorPage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 dark:bg-navy-900 dark:border-navy-800">
+          <div className="auth-card">
             <div className="grid grid-cols-2 gap-2 font-mono text-sm text-navy-900 bg-slate-50 rounded-lg p-4 dark:text-slate-50 dark:bg-navy-950">
               {recoveryCodes.map(c => <span key={c}>{c}</span>)}
             </div>
@@ -149,7 +149,7 @@ export function TwoFactorPage() {
   // ── Scan the QR, then verify a code from it ─────────────────────────
   if (step === 'scan') {
     return (
-      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10 dark:bg-navy-950">
+      <div role="main" className="auth-page py-10">
         <div className="w-full max-w-sm">
           <div className="text-center mb-6">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -161,13 +161,13 @@ export function TwoFactorPage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col items-center gap-4 dark:bg-navy-900 dark:border-navy-800">
+          <div className="auth-card flex flex-col items-center gap-4">
             {qrDataUrl && <img src={qrDataUrl} alt={t('auth.twoFactor.qrAlt')} width={200} height={200} className="rounded-lg dark:bg-white dark:p-3" />}
             <p className="font-mono text-xs text-slate-500 tracking-wider text-center break-all dark:text-slate-400">{groupSecret(secret)}</p>
 
             <form onSubmit={handleVerify} className="w-full flex flex-col gap-3 mt-2">
               <div>
-                <label htmlFor="verify-code" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+                <label htmlFor="verify-code" className="auth-label">
                   {t('auth.twoFactor.enterCodeItShows')}
                 </label>
                 <input
@@ -179,8 +179,7 @@ export function TwoFactorPage() {
                   required
                   value={code}
                   onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900 text-center tracking-[0.3em] font-mono
-                             focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                  className="field !py-2.5 text-center font-mono tracking-[0.3em]"
                   placeholder="000000"
                 />
               </div>
@@ -210,7 +209,7 @@ export function TwoFactorPage() {
   // ── Confirm the current password before starting setup ─────────────
   if (step === 'password') {
     return (
-      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+      <div role="main" className="auth-page">
         <div className="w-full max-w-sm">
           <div className="text-center mb-8">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -220,9 +219,9 @@ export function TwoFactorPage() {
             <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">{t('auth.twoFactor.confirmSubtitle')}</p>
           </div>
 
-          <form onSubmit={handleStartSetup} className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800">
+          <form onSubmit={handleStartSetup} className="auth-card flex flex-col gap-4">
             <div>
-              <label htmlFor="confirm-password" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">{t('auth.password')}</label>
+              <label htmlFor="confirm-password" className="auth-label">{t('auth.password')}</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
                 <input
@@ -233,8 +232,7 @@ export function TwoFactorPage() {
                   required
                   value={currentPassword}
                   onChange={e => setCurrentPassword(e.target.value)}
-                  className="w-full pl-9 pr-9 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                             focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                  className="field !py-2.5 !pl-9 !pr-9"
                   placeholder="••••••••••••"
                 />
                 <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md text-slate-500 hover:text-navy-700 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400 dark:text-slate-400 dark:hover:text-slate-200" aria-label={showPassword ? t('qShell.auth.hidePassword') : t('qShell.auth.showPassword')} aria-pressed={showPassword}>
@@ -266,7 +264,7 @@ export function TwoFactorPage() {
 
   // ── Status: on/off, with the one action available from here ────────
   return (
-    <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+    <div role="main" className="auth-page">
       <div className="w-full max-w-sm">
         <button
           onClick={() => navigate('/')}
@@ -283,7 +281,7 @@ export function TwoFactorPage() {
           <p className="text-sm text-slate-500 mt-1 dark:text-slate-400">{t('auth.twoFactor.subtitle')}</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 dark:bg-navy-900 dark:border-navy-800">
+        <div className="auth-card">
           <div className="flex items-center gap-2.5">
             {enabled ? <Check className="w-5 h-5 text-green-600 shrink-0 dark:text-green-400" aria-hidden /> : <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 dark:text-amber-400" aria-hidden />}
             <p className={`text-sm font-medium ${enabled ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400'}`}>
@@ -345,7 +343,7 @@ function DisableConfirm({ onConfirm, onCancel }: { onConfirm: (password: string)
           value={password}
           onChange={e => setPassword(e.target.value)}
           placeholder={t('auth.twoFactor.yourPassword')}
-          className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+          className="field !py-2.5"
         />
         <div className="flex gap-2">
           <button type="button" onClick={onCancel} className="flex-1 py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-navy-700 dark:text-slate-300 dark:hover:bg-white/5">{t('auth.cancel')}</button>

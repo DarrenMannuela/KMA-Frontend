@@ -10,6 +10,8 @@ import { useAuth } from '@/contexts/auth'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { formatRp } from '@/utils/money'
 import { PersonAvatar } from '@/components/presence/Presence'
+import { PhoneFold } from '@/components/ui/phone'
+import { useIsMobile } from '@/hooks/useIsMobile'
 
 /* Who changed what on an order, invoice or delivery, newest first: "Budi
  * changed Kaos L · Qty: 50 → 60 · 14:32". The server writes an entry with
@@ -17,7 +19,7 @@ import { PersonAvatar } from '@/components/presence/Presence'
  * takes in its invoices and deliveries. */
 
 const MONEY = new Set(['total', 'down_payment', 'discount', 'remaining', 'ar_receivable', 'price'])
-const DATES = new Set(['date', 'deadline', 'tanggal', 'due_date', 'paid_date'])
+const DATES = new Set(['date', 'deadline', 'delivered_at', 'tanggal', 'due_date', 'paid_date'])
 const TYPES: Record<string, string> = { dp: 'DP', pelunasan: 'Pelunasan', do: 'DO', sj: 'SJ' }
 
 function useHistory(kind: PresenceKind, id: string) {
@@ -149,7 +151,7 @@ export function HistoryList({ kind, id }: { kind: PresenceKind; id: string }) {
   if (!entries.length) return <p className="text-sm text-slate-500 dark:text-slate-400">{t('history.empty')}</p>
   return (
     <>
-      <ol className="divide-y divide-slate-100 dark:divide-navy-800">
+      <ol className="dock:divide-y dock:divide-slate-100 dark:dock:divide-navy-800">
         {entries.map(e => <Entry key={e.id} e={e} pageKind={kind} />)}
       </ol>
       {q.hasNextPage && (
@@ -168,10 +170,14 @@ export function HistoryPanel({ kind, id }: { kind: PresenceKind; id: string }) {
   const { t } = useTranslation()
   const locale = useDateLocale()
   const who = useWho()
+  const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const listId = useId()
   const q = useHistory(kind, id)
   const latest = q.data?.pages[0]?.entries[0]
+  if (isMobile) {
+    return <PhoneFold title={t('history.title')} summary={latest && when(t, locale, latest.at)}><HistoryList kind={kind} id={id} /></PhoneFold>
+  }
   return (
     <section className="card p-5">
       <h3 className="text-sm">

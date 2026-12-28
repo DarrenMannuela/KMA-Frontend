@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { PhoneSelect } from '@/components/ui/PhoneSelect'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import type { Period, PeriodMode } from './ledgerModel'
 import { periodLabel } from './period'
 
@@ -16,6 +18,7 @@ export function PeriodPicker({ value, onChange, modes = ['month', 'year', 'all',
   modes?: PeriodMode[]
 }) {
   const { t } = useTranslation()
+  const isMobile = useIsMobile()
   const step = (delta: number) => {
     if (value.mode === 'month') {
       const d = new Date(value.year, value.month + delta, 1)
@@ -23,6 +26,35 @@ export function PeriodPicker({ value, onChange, modes = ['month', 'year', 'all',
     } else if (value.mode === 'year') {
       onChange({ ...value, year: value.year + delta })
     }
+  }
+  const dates = (
+    <div className="flex items-center gap-1.5 w-full sm:w-auto">
+      <input type="date" className="field !py-1 flex-1 sm:flex-initial sm:!w-auto text-xs" value={value.from} onChange={e => onChange({ ...value, from: e.target.value })} aria-label={t('finance.periodPicker.from')} />
+      <span className="text-slate-500 text-xs shrink-0 dark:text-slate-400">{t('finance.periodPicker.to')}</span>
+      <input type="date" className="field !py-1 flex-1 sm:flex-initial sm:!w-auto text-xs" value={value.to} onChange={e => onChange({ ...value, to: e.target.value })} aria-label={t('finance.periodPicker.toDate')} />
+    </div>
+  )
+  // On a phone, one line: the kind as a word that opens the phone's own list,
+  // then ‹ 2026 ›. As four buttons with the stepper under them it took two, on
+  // every Finance page, above what the page is for.
+  if (isMobile) {
+    const kinds = MODE_KEYS.filter(m => modes.includes(m.mode))
+    return (
+      <div className="flex min-h-[2.75rem] w-full flex-wrap items-center justify-between gap-x-3">
+        {kinds.length > 1 && (
+          <PhoneSelect className="-ml-2 !text-base" label={t('finance.periodPicker.periodLabel')} value={value.mode} onChange={mode => onChange({ ...value, mode })}
+            options={kinds.map(m => ({ value: m.mode, label: t(m.labelKey) }))} />
+        )}
+        {(value.mode === 'month' || value.mode === 'year') && (
+          <div className={`flex items-center ${kinds.length > 1 ? '-mr-2.5' : '-mx-2.5 min-w-0 flex-1 justify-between'}`}>
+            <button type="button" onClick={() => step(-1)} className="bar-btn" aria-label={t('finance.periodPicker.previous')}><ChevronLeft size={20} aria-hidden /></button>
+            <span aria-live="polite" className="min-w-[3.5rem] whitespace-nowrap text-center text-base font-medium text-navy-900 dark:text-slate-100">{periodLabel(value)}</span>
+            <button type="button" onClick={() => step(1)} className="bar-btn" aria-label={t('finance.periodPicker.next')}><ChevronRight size={20} aria-hidden /></button>
+          </div>
+        )}
+        {value.mode === 'range' && dates}
+      </div>
+    )
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -57,13 +89,7 @@ export function PeriodPicker({ value, onChange, modes = ['month', 'year', 'all',
           </button>
         </div>
       )}
-      {value.mode === 'range' && (
-        <div className="flex items-center gap-1.5 w-full sm:w-auto">
-          <input type="date" className="field !py-1 flex-1 sm:flex-initial sm:!w-auto text-xs" value={value.from} onChange={e => onChange({ ...value, from: e.target.value })} aria-label={t('finance.periodPicker.from')} />
-          <span className="text-slate-500 text-xs shrink-0 dark:text-slate-400">{t('finance.periodPicker.to')}</span>
-          <input type="date" className="field !py-1 flex-1 sm:flex-initial sm:!w-auto text-xs" value={value.to} onChange={e => onChange({ ...value, to: e.target.value })} aria-label={t('finance.periodPicker.toDate')} />
-        </div>
-      )}
+      {value.mode === 'range' && dates}
     </div>
   )
 }

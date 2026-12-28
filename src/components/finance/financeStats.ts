@@ -244,6 +244,18 @@ export function budgetUsage(budgets: Budget[], costs: LedgerRow[], key: string):
   }).sort((a, b) => Number(!!a.budget.category) - Number(!!b.budget.category) || b.share - a.share)
 }
 
+/** The month's budgets as one figure. A budget on the whole of production or
+ *  operations already covers its categories, so those aren't added again. */
+export function budgetTotal(uses: BudgetUse[]): { spent: number; budget: number } {
+  const out = { spent: 0, budget: 0 }
+  for (const scope of ['production', 'operation'] as const) {
+    const mine = uses.filter(u => u.budget.scope === scope)
+    const whole = mine.filter(u => !u.budget.category)
+    for (const u of whole.length ? whole : mine) { out.spent += u.spent; out.budget += u.budget.amount }
+  }
+  return out
+}
+
 /** A budget's name: its category, or "All production / operations" in the
  *  app's language for a budget on the whole scope (budgetUsage's own label
  *  is English, for code that has no translations). */

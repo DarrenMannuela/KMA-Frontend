@@ -52,7 +52,7 @@ export function SetPasswordPage() {
   // Opened without a token, not from the emailed link.
   if (!token) {
     return (
-      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+      <div role="main" className="auth-page">
         <div className="w-full max-w-sm text-center">
           <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
             <KeyRound className="w-5 h-5 text-gold-400" />
@@ -73,7 +73,7 @@ export function SetPasswordPage() {
   }
 
   return (
-    <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+    <div role="main" className="auth-page">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -87,10 +87,10 @@ export function SetPasswordPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
+          className="auth-card flex flex-col gap-4"
         >
           <div>
-            <label htmlFor="new" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+            <label htmlFor="new" className="auth-label">
               {t('auth.newPassword')}
             </label>
             <div className="relative">
@@ -102,8 +102,7 @@ export function SetPasswordPage() {
                 required
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
-                className="w-full pl-9 pr-9 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 !pl-9 !pr-9"
                 placeholder="••••••••••••"
               />
               <button
@@ -119,7 +118,7 @@ export function SetPasswordPage() {
           </div>
 
           <div>
-            <label htmlFor="confirm" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+            <label htmlFor="confirm" className="auth-label">
               {t('auth.setPassword.confirmPassword')}
             </label>
             <div className="relative">
@@ -131,8 +130,7 @@ export function SetPasswordPage() {
                 required
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 !pl-9"
                 placeholder="••••••••••••"
               />
             </div>

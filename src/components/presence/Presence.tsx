@@ -35,7 +35,7 @@ export function PersonAvatar({ userId, name, small, editing }: { userId: number;
     <span aria-hidden
       className={`inline-flex items-center justify-center shrink-0 rounded-full font-semibold text-white ring-2 ${
         editing ? 'ring-amber-400' : 'ring-white dark:ring-navy-900'} ${
-        COLOURS[Math.abs(userId) % COLOURS.length]} ${small ? 'w-5 h-5 text-[9px]' : 'w-6 h-6 text-[10px]'}`}>
+        COLOURS[Math.abs(userId) % COLOURS.length]} ${small ? 'w-5 h-5 text-[9px]' : 'w-6 h-6 text-[11px]'}`}>
       {initials(name)}
     </span>
   )
@@ -96,7 +96,7 @@ export function PresenceDots({ kind, id }: { kind: PresenceKind; id: string }) {
   return (
     <span data-presence-dots className="inline-flex items-center -space-x-1 align-middle ml-1.5" title={label}>
       {list.slice(0, 2).map(o => <PresenceAvatar key={o.user_id} who={o} small />)}
-      {list.length > 2 && <span aria-hidden className="pl-1.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">+{list.length - 2}</span>}
+      {list.length > 2 && <span aria-hidden className="pl-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">+{list.length - 2}</span>}
       <span className="sr-only">{label}</span>
     </span>
   )

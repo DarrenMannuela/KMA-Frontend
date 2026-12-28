@@ -17,7 +17,7 @@ import { useClientSummaries } from './useClientSummaries'
 /** A name as it's saved: no spaces around it, one between words. */
 const tidyName = (n: string) => n.trim().replace(/\s+/g, ' ')
 
-function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () => void }) {
+export function ClientForm({ editing, onClose }: { editing: Client | null; onClose: () => void }) {
   const { t } = useTranslation()
   // Typing starts in the name on a computer (focus sat on the box); a phone
   // keeps its keyboard down until a field is tapped.

@@ -76,7 +76,7 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
   // A phone's three amounts fit beside the month, a hundred million each.
   const pad = narrow ? 'pl-1 pr-1.5 md:px-3' : 'px-3'
   const head = `py-2 ${pad} text-right font-semibold whitespace-nowrap`
-  const cell = `py-2 ${pad} text-right font-mono tabular-nums whitespace-nowrap text-xs md:text-sm [@media(max-width:389px)]:text-[11px]`
+  const cell = `py-2 ${pad} text-right font-mono tabular-nums whitespace-nowrap text-xs md:text-sm [@media(max-width:389px)]:text-xs`
   const strong = 'text-navy-900 font-semibold dark:text-slate-50'
 
   const figures = (m: MonthStat, links?: { period: string; label: string }) => {
@@ -127,9 +127,9 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
   }
 
   return (
-    <div className="-mx-5 -mb-5 overflow-x-auto rounded-b-xl" role="region" aria-label={t('financeOverview.monthByMonth', { year })} tabIndex={0}>
+    <div className="-mx-4 -mb-4 overflow-x-auto dock:-mx-5 dock:-mb-5 rounded-b-xl" role="region" aria-label={t('financeOverview.monthByMonth', { year })} tabIndex={0}>
       <table className="w-full text-sm">
-        <thead className="text-xs text-slate-600 border-b border-slate-200 dark:text-slate-300 dark:border-navy-700">
+        <thead className="text-xs text-slate-600 border-slate-200 dock:border-b dark:text-slate-300 dark:border-navy-700">
           <tr>
             <th className="py-2 pl-5 pr-1 md:pr-3 text-left font-semibold">{t('reports.month')}</th>
             <th className={head}>{t('financeCharts.invoiced')}</th>
@@ -140,7 +140,7 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
             {!narrow && <><th className={head}>{t('monthTable.margin')}</th><th className={head}>{t('financeCharts.paidIn')}</th><th className={`${head} !pr-5`}>{t('monthTable.cashLeft')}</th></>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-navy-800 dark:text-slate-300 [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
+        <tbody className="divide-slate-100 text-slate-700 dock:divide-y dark:divide-navy-800 dark:text-slate-300 [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
           {months.map(m => {
             const empty = !m.invoiced && !m.cost && !m.cashIn
             const isOpen = open.has(m.month)
@@ -166,7 +166,7 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
             )
           })}
         </tbody>
-        <tfoot className="border-t-2 border-slate-300 dark:border-navy-600 [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
+        <tfoot className="border-slate-300 bg-slate-100 dark:border-navy-600 dark:bg-white/5 dock:border-t-2 dock:bg-transparent dark:dock:bg-transparent [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
           <tr className={`${strong} bg-slate-50 dark:bg-navy-950`}>
             <td className="py-2.5 pl-5 pr-3">{t('reports.total')}</td>
             {figures(total, { period: String(year), label: String(year) })}

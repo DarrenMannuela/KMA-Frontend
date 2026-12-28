@@ -54,6 +54,11 @@
   },
   "printSheet": {
     "addAttachment": "+ Tambah baris lampiran",
+    "moveUp": "Pindah ke atas",
+    "moveDown": "Pindah ke bawah",
+    "dragLine": "Geser untuk memindahkan",
+    "movedTo": "{{name}}: urutan {{n}} dari {{count}}",
+    "resetOrder": "Urutan awal",
     "removeLine": "Hapus baris ini",
     "attachmentPlaceholder": "Lampiran…",
     "thisInvoice": "invoice ini",

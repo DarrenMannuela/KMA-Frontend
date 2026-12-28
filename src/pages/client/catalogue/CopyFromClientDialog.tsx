@@ -102,10 +102,10 @@ export function CopyFromClientDialog({ clientId, catalogue, allPrices, year, onC
                       <td className="px-3 py-1.5"><input type="checkbox" checked={picked.has(item.id)} readOnly aria-label={t('qOrders.pickItem', { name: itemLabel(item) })} /></td>
                       <td className="px-3 py-1.5">
                         {itemLabel(item)}
-                        {there && <span className="ml-2 badge-amber text-[10px]">{t('catalogue.copy.alreadyHere')}</span>}
+                        {there && <span className="ml-2 badge-amber text-[11px]">{t('catalogue.copy.alreadyHere')}</span>}
                       </td>
                       <td className="px-3 py-1.5 text-right font-mono text-slate-500 dark:text-slate-400">
-                        {latest ? <>{formatRp(latest.price)} <span className="text-[10px] text-slate-500 dark:text-slate-400">{latest.year}</span></> : '—'}
+                        {latest ? <>{formatRp(latest.price)} <span className="text-[11px] text-slate-500 dark:text-slate-400">{latest.year}</span></> : '—'}
                       </td>
                       {withPrices && <td className="px-3 py-1.5 text-right font-mono font-semibold text-navy-900 dark:text-slate-100">{next != null ? formatRp(next) : '—'}</td>}
                     </tr>

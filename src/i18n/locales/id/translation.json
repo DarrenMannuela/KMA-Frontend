@@ -66,7 +66,8 @@
     "showMoreLeft": "Tampilkan lebih banyak (sisa {{n}})",
     "clearSearch": "Hapus pencarian",
     "clearFilters": "Hapus filter",
-    "skipToContent": "Langsung ke isi halaman"
+    "skipToContent": "Langsung ke isi halaman",
+    "searchEverything": "Cari “{{query}}” di semua data"
   },
   "sidebar": {
     "dashboard": "Dasbor",
@@ -239,8 +240,10 @@
         "invoiceCancelled": "Dibatalkan bersama pesanan",
         "neverInvoiced": "Dibatalkan sebelum ada invoice."
       },
-      "shippedLeft": "{{shipped}} terkirim · sisa {{left}}",
-      "allShipped": "semua {{shipped}} terkirim"
+      "allShipped": "semua {{shipped}} terkirim",
+      "itemsShort": "Barang",
+      "moreItems_other": "Tampilkan {{count}} barang lagi",
+      "deleteOrder": "Hapus pesanan"
     },
     "itemForm": {
       "duplicatedFrom": "Diduplikasi dari {{name}} ({{size}}) — ubah sesuai kebutuhan.",
@@ -297,7 +300,6 @@
     "formTitleEdit": "Ubah Pengiriman",
     "deleteConfirm": "Hapus pengiriman {{id}}?",
     "viewContents": "Lihat isi",
-    "printDeliveryOrder": "Cetak DO",
     "columns": {
       "deliveryId": "No. Pengiriman",
       "company": "Perusahaan",
@@ -325,24 +327,24 @@
       "orderOptional": "Pesanan (opsional)",
       "selectOrder": "Pilih pesanan…",
       "noLinkedOrder": "Tidak ada pesanan tertaut…",
-      "doOrderHint": "Isi dus hanya bisa dipilih dari barang pesanan ini, sebatas sisa yang belum dikirim. Perusahaan, No. PO, dan Klien di bawah terisi dari pesanan — ubah langsung jika pengiriman ini butuh nilai berbeda.",
+      "doOrderHint": "Mengisi perusahaan, No. PO dan klien di bawah.",
       "willAutoAdd": "Akan otomatis ditambahkan saat dibuat:",
       "noInvoicesNoAutoAdd": "Belum ada invoice untuk pesanan ini, dan tidak ada No. PO — tidak ada yang akan ditambahkan otomatis.",
-      "sjOrderHint": "Menautkan pesanan otomatis menambahkan kwitansi, invoice, dan copy PO sebagai dokumen setelah dibuat.",
+      "sjOrderHint": "Kwitansi, invoice dan copy PO pesanan ini langsung masuk sebagai dokumen.",
       "doNumber": "No. Delivery Order",
       "sjNumber": "No. Surat Jalan",
       "resetIdTitle": "Atur ulang ke nomor berikutnya yang disarankan",
       "idUnverified": "Tidak dapat memeriksa nomor pengiriman yang ada — ID ini belum terverifikasi unik. Server tetap akan menolak duplikat saat disimpan.",
       "idExists": "Pengiriman dengan ID ini sudah ada — pilih nomor lain.",
-      "idSuggested": "Disarankan otomatis sebagai nomor {{type}} berikutnya untuk {{year}} — ubah jika perlu.",
+      "idSuggested": "Nomor {{type}} berikutnya untuk {{year}}.",
       "client": "Klien",
       "noLinkedClient": "Tidak ada klien tertaut (hanya nama perusahaan bebas)…",
-      "clientHintFromOrder": "Terisi dari pesanan tertaut di atas — ubah di sini jika klien pengiriman ini berbeda.",
-      "clientHint": "Menautkan klien menghubungkan pengiriman ini ke data mereka di Klien.",
+      "clientHintFromOrder": "Terisi dari pesanan di atas.",
+      "clientHint": "Menghubungkan pengiriman ini ke data klien.",
       "contactOptional": "Kontak (opsional)",
       "noSpecificContact": "Tidak ada kontak spesifik…",
       "primary": "Utama",
-      "contactHint": "Mengisi Kontak Person, No. Telepon, dan Alamat Pengiriman (jika kontak ini punya data tersimpan) di bawah — tetap bisa diubah, atau biarkan kosong untuk mengetik langsung.",
+      "contactHint": "Mengisi kontak, telepon dan alamat di bawah.",
       "companyLabel": "Perusahaan (NAMA)",
       "companyPlaceholder": "cth. The 101 Darmawangsa",
       "address": "Alamat Pengiriman",
@@ -352,8 +354,8 @@
       "contactPerson": "Kontak Person",
       "contactPersonPlaceholder": "cth. Ibu Tuti",
       "phoneNumber": "No. Telepon",
-      "doNoteAfterCreate": "Setelah dibuat, buka Delivery Orders untuk mengisi dus per barang.",
-      "sjNoteAfterCreate": "Setelah dibuat, buka Surat Jalan untuk mendaftar dokumen yang disertakan (mock up, invoice, kwitansi).",
+      "doNoteAfterCreate": "Setelah dibuat, halamannya langsung terbuka untuk mengisi dus.",
+      "sjNoteAfterCreate": "Setelah dibuat, halamannya langsung terbuka untuk mendaftar dokumen.",
       "updateDelivery": "Perbarui Pengiriman",
       "createDeliveryOrder": "Buat Delivery Order",
       "createSuratJalan": "Buat Surat Jalan",
@@ -438,10 +440,14 @@
       "addAllPartly": "{{added}} dari {{total}} baris dimasukkan, lalu berhenti: {{message}}",
       "splitTitle": "Pisah ke dus lain",
       "splitFrom": "Memindahkan sebagian {{name}} ({{amount}} di dus {{box}}): jumlah di bawah dikurangi dari baris itu.",
-      "splitMax": "Paling banyak {{max}} bisa dipindah; sisanya tetap di dusnya"
+      "splitMax": "Paling banyak {{max}} bisa dipindah; sisanya tetap di dusnya",
+      "contents": "Isi",
+      "noneYet": "Belum ada isinya.",
+      "recapShort": "Total per barang"
     },
     "boxCount_other": "{{count}} dus",
-    "packageCount_other": "{{count}} paket"
+    "packageCount_other": "{{count}} paket",
+    "deleteDelivery": "Hapus pengiriman"
   },
   "finance": {
     "periodPicker": {
@@ -496,8 +502,7 @@
     "invoiced": "Invoice",
     "costs": "Biaya",
     "aria": "Invoice dan biaya per bulan, enam bulan terakhir",
-    "hint": "Batang kiri invoice, batang kanan biaya; angka di bawah tiap bulan adalah labanya. Arahkan atau ketuk bulan untuk rinciannya.",
-    "hintTouch": "Batang kiri invoice, batang kanan biaya; angka di bawah tiap bulan adalah labanya. Ketuk bulan, atau geser di atasnya, untuk rinciannya di bawah."
+    "hint": "Batang kiri invoice, batang kanan biaya; angka di bawah tiap bulan adalah labanya. Arahkan atau ketuk bulan untuk rinciannya."
   },
   "invoiceSheet": {
     "nameFirst": "Isi KETERANGAN dulu, lalu ukuran, qty dan harganya.",
@@ -525,9 +530,7 @@
     "resetWidths": "Kembalikan lebar kolom",
     "rowResizeHint": "Seret untuk mengubah tinggi baris; klik dua kali untuk mengembalikan"
   },
-  "ordersTabs": {
-    "sectionTitle": "Bagian pesanan"
-  },
+  "ordersTabs": {},
   "invoiceFormat": {
     "title": "Format",
     "cell": "Sel",

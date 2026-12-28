@@ -1,7 +1,6 @@
 {
   "todo": {
     "title": "To do",
-    "subtitle": "Orders waiting on you, by their next step",
     "allClear": "Nothing waiting: every order is on track.",
     "openHint": "Open an order to do its next step.",
     "more": "+{{count}} more",
@@ -16,8 +15,10 @@
       "makeInvoice_other": "orders to invoice",
       "makePelunasan_one": "Pelunasan invoice to make",
       "makePelunasan_other": "Pelunasan invoices to make",
-      "shipRest_one": "order partly delivered",
-      "shipRest_other": "orders partly delivered",
+      "markDelivered_one": "order on a DO, not marked delivered",
+      "markDelivered_other": "orders on a DO, not marked delivered",
+      "shipRest_one": "order partly on a DO",
+      "shipRest_other": "orders partly on a DO",
       "inProduction_one": "order in production, not delivered",
       "inProduction_other": "orders in production, not delivered",
       "recordProduction_one": "order with no production recorded",
@@ -26,6 +27,31 @@
       "addItems_other": "orders with no items",
       "recurring_one": "recurring cost to add this month",
       "recurring_other": "recurring costs to add this month"
-    }
+    },
+    "short": {
+      "late": "Past the deadline",
+      "dueSoon": "Due within 7 days",
+      "chase": "Payment overdue",
+      "makeInvoice": "To invoice",
+      "makePelunasan": "Pelunasan to make",
+      "markDelivered": "Mark as delivered",
+      "shipRest": "Partly on a DO",
+      "inProduction": "In production",
+      "recordProduction": "No production recorded",
+      "addItems": "No items yet",
+      "recurring": "Recurring costs to add"
+    },
+    "showAll_one": "Show {{count}} more",
+    "showAll_other": "Show {{count}} more"
+  },
+  "phoneHome": {
+    "allInvoices": "All invoices",
+    "morning": "Good morning",
+    "noon": "Good afternoon",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "overdue_one": "{{count}} invoice overdue",
+    "overdue_other": "{{count}} invoices overdue",
+    "notLate": "Nothing overdue yet"
   }
 }

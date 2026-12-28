@@ -44,7 +44,7 @@ const isBlank = (d: DraftLine) => !d.name.trim() && !d.category.trim() && !d.pri
 // A phone shows each line's fields under small captions (Jml, Satuan,
 // Harga, Pesanan): a filled-in field didn't say what it was. A computer
 // has the column headings instead (`dock:contents` drops the wrapper).
-const CAPTION = 'dock:hidden block mb-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400'
+const CAPTION = 'dock:hidden block mb-0.5 text-xs font-medium text-slate-500 dark:text-slate-400'
 
 export function KasBonForm({ kind, headers, suppliers, orders, categories, headerId: existingId, lines: initialLines, defaultSupplierId, orderId, onClose }: KasBonFormProps) {
   const { t } = useTranslation()
@@ -221,7 +221,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
               list="kasbon-ids"
             />
             <datalist id="kasbon-ids">{headers.slice(-200).map(h => <option key={h.id} value={h.id} />)}</datalist>
-            {!existing && target && <span className="text-[11px] text-amber-700 dark:text-amber-400">{t('kasBon.existsWillAdd')}</span>}
+            {!existing && target && <span className="text-xs text-amber-700 dark:text-amber-400">{t('kasBon.existsWillAdd')}</span>}
             {showErrors && !id.trim() && <span id="kasbon-id-error" className="block mt-1 text-xs font-medium text-red-600 dark:text-red-400">{t('formCheck.required', { field: t('kasBon.kasBonId') })}</span>}
           </label>
           <label className="block">
@@ -444,7 +444,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                   )}
                   {!problem && catalogue && catMatch && (
                     <>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {catMatch.composition}
                         {catMatch.widthCm != null && catMatch.rollYards != null && <> {t('ledger.rollInfo', { width: catMatch.widthCm, yards: catMatch.rollYards })}</>}
                       </p>
@@ -464,7 +464,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                         // Series") — say so, rather than silently showing
                         // nothing where the picker usually sits, which
                         // reads as broken instead of "no data yet".
-                        <p className="mt-1 text-[11px] text-slate-500 italic dark:text-slate-400">{t('ledger.noColourList')}</p>
+                        <p className="mt-1 text-xs text-slate-500 italic dark:text-slate-400">{t('ledger.noColourList')}</p>
                       )}
                     </>
                   )}

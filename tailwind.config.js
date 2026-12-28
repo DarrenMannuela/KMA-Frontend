@@ -20,9 +20,14 @@ export default {
         short: { raw: '(max-height: 499px)' },
       },
       fontFamily: {
-        display: ['"Sora"', 'sans-serif'],
-        body:    ['"Sora"', 'sans-serif'],
-        mono:    ['"DM Mono"', 'monospace'],
+        // Set in globals.css, so a printed sheet can keep its own (.paper-type).
+        display: ['var(--font-ui)'],
+        body:    ['var(--font-ui)'],
+        mono:    ['var(--font-num)'],
+      },
+      fontSize: {
+        xs: ['var(--fs-xs)', { lineHeight: 'var(--lh-xs)' }],
+        sm: ['var(--fs-sm)', { lineHeight: 'var(--lh-sm)' }],
       },
       colors: {
         navy: {
@@ -64,6 +69,8 @@ export default {
       boxShadow: {
         card:       '0 1px 2px rgba(10,15,30,0.04)',
         'card-hover': '0 2px 8px rgba(10,15,30,0.12), 0 8px 32px rgba(10,15,30,0.08)',
+        // A panel that stands on the page by its shadow, with no outline.
+        soft:       '0 1px 2px rgba(19,26,50,0.05), 0 10px 24px -10px rgba(19,26,50,0.16)',
         sidebar:    '4px 0 24px rgba(10,15,30,0.15)',
       },
     },

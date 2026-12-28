@@ -11,9 +11,9 @@
     },
     "hints": {
       "new": "No Kas Bon or delivery yet",
-      "production": "Has a Kas Bon, nothing delivered yet",
-      "delivering": "Partly delivered",
-      "billing": "All delivered, not paid in full",
+      "production": "Has a Kas Bon, no DO yet",
+      "delivering": "On a DO, not marked delivered yet",
+      "billing": "Delivered, not paid in full",
       "done": "Delivered and paid in full",
       "cancelled": "The order was cancelled"
     },
@@ -23,9 +23,9 @@
     "view": "View",
     "list": "List",
     "board": "Board",
-    "boardHint": "A card moves by itself once its Kas Bon, delivery or payment is recorded.",
+    "boardHint": "A card moves by itself once its Kas Bon, DO or payment is recorded, and once the order is marked delivered.",
     "columnEmpty": "Empty",
-    "shippedOf": "{{shipped}} of {{ordered}} shipped",
+    "shippedOf": "{{shipped}} of {{ordered}} on a DO",
     "showAllDone": "See all ({{count}})",
     "noneInStage": "No orders at this stage",
     "noneLate": "No orders past their deadline",
@@ -47,7 +47,8 @@
       "left_one": "{{count}} day left",
       "left_other": "{{count}} days left",
       "by": "Deliver {{date}}"
-    }
+    },
+    "showAs": "Show as {{view}}"
   },
   "orderContents": {
     "of": "What's in order {{id}}",
@@ -77,6 +78,77 @@
       "boxes_one": "{{count}} box",
       "boxes_other": "{{count}} boxes",
       "empty": "Nothing in it yet"
-    }
+    },
+    "printDoc": "Print {{doc}}"
+  },
+  "delivered": {
+    "mark": "Mark delivered",
+    "change": "Change the delivered date",
+    "unmark": "Not delivered yet",
+    "title": "Mark {{id}} delivered",
+    "titleEdit": "Delivery date of {{id}}",
+    "day": "Delivered on",
+    "notAllOnDo": "Only {{onDo}} of {{ordered}} pcs are on a DO. If it has all arrived, you can still mark it.",
+    "on": "Delivered {{date}}",
+    "notYet": "Not marked delivered yet",
+    "marked": "{{id}} marked delivered",
+    "unmarked": "{{id}} marked not delivered yet",
+    "packedLeft": "{{onDo}} on a DO · {{left}} left",
+    "allPacked": "all {{onDo}} on a DO",
+    "ofOrder": "Order {{id}}",
+    "redate": "Give its papers this date too",
+    "markedMoved": "{{id}} marked delivered, and its papers given the same date",
+    "label": "Delivered"
+  },
+  "deliveryDate": {
+    "change": "Change the date",
+    "changeOf": "Change the date of this {{doc}}",
+    "label": "{{doc}} date",
+    "now": "Now {{date}}",
+    "new": "New date",
+    "quick": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "dayAfter": "In 2 days"
+    },
+    "along": "Moves along, as it has the same date",
+    "mark": "The delivered date of order {{id}}",
+    "pastDeadline_one": "{{count}} day after this order's delivery deadline, {{date}}.",
+    "pastDeadline_other": "{{count}} days after this order's delivery deadline, {{date}}.",
+    "alreadyDelivered": "Order {{id}} is already marked delivered {{date}}. That mark stays as it is.",
+    "reprint": "If it has been printed, print it again: the old paper still says {{date}}.",
+    "signedOld": "There is already a photo of the signed paper, and that paper says {{date}}.",
+    "moved": "{{id}} moved to {{date}}",
+    "movedMore_one": "{{id}} and {{count}} more moved to {{date}}",
+    "movedMore_other": "{{id}} and {{count}} more moved to {{date}}",
+    "away": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "yesterday": "yesterday",
+      "in_one": "in {{count}} day",
+      "in_other": "in {{count}} days",
+      "ago_one": "{{count}} day ago",
+      "ago_other": "{{count}} days ago"
+    },
+    "notMarked": "not marked delivered",
+    "filter": "Filter by date",
+    "all": "All",
+    "when": {
+      "passed": "Date passed",
+      "today": "Today",
+      "coming": "Coming up"
+    },
+    "whenHints": {
+      "passed": "The date on the DO has passed and the order isn't marked delivered",
+      "today": "Goes out today",
+      "coming": "Goes out tomorrow or later"
+    },
+    "noneNow": "No deliveries here right now",
+    "showAll": "Show all deliveries"
+  },
+  "sectionShort": {
+    "orders": "All",
+    "items": "Items",
+    "budgets": "Budgets"
   }
 }

@@ -1,9 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Users, Plus, Printer } from 'lucide-react'
+import { ArrowLeft, Users, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { Form, FormField, UppercaseField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
+import { ActionMenu } from '@/components/ui/ActionMenu'
+import { ScrollX } from '@/components/ui/ScrollX'
+import { PhoneBar } from '@/components/layout/PhoneBar'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { niceName } from '@/utils/niceName'
+import { ClientForm } from './ClientsPage'
 import { Modal } from '@/components/ui/Modal'
 import { OrderForm } from '@/components/orders/OrderForm'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
@@ -118,6 +124,12 @@ export function ClientDetailPage() {
   const setTab = (next: 'overview' | 'contacts' | 'catalogue' | 'orders') => setSearchParams({ tab: next }, { replace: true })
   const clientOrders = useClientOrders(clientId)
   const [newOrder, setNewOrder] = useState(false)
+  const isMobile = useIsMobile()
+  // On a phone, whose list has no buttons on its rows, the client is edited
+  // and deleted here.
+  const [editClient, setEditClient] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const del = clientHooks.useDelete()
   // Loaded, and nothing in it: nothing to print yet.
   const noCatalogue = !itemsLoading && !itemsError && catalogueItems.length === 0
 
@@ -132,8 +144,39 @@ export function ClientDetailPage() {
     return <div className="p-4 md:p-6"><ErrorState what={t('clientsArea.errorWhat')} notFound back={{ to: '/clients' }} /></div>
   }
 
+  const TABS = [
+    ['overview', t('clientOverview.tab'), t('clientOverview.tab')],
+    ['orders', t('clientsArea.ordersTab', { count: clientOrders.orders.length }), t('clientsArea.tabs.orders')],
+    ['catalogue', t('clientsArea.catalogueTab', { count: catalogueItems.length }), t('clientsArea.tabs.catalogue')],
+    ['contacts', t('clientsArea.contactsTab', { count: contacts.length }), t('clientsArea.tabs.contacts')],
+  ] as const
+
   return (
-    <div className="p-4 md:p-6 space-y-5">
+    <div className={isMobile ? 'px-4 pb-8 pt-2' : 'p-4 md:p-6 space-y-5'}>
+      {isMobile ? (<>
+        <PhoneBar back={{ to: '/clients', label: t('clientsArea.backToClients') }}>
+          <button type="button" className="bar-add" onClick={() => setNewOrder(true)} aria-label={t('orders.formTitleNew')} title={t('orders.formTitleNew')}><Plus size={20} aria-hidden /></button>
+          <ActionMenu label={t('common.actions')}>
+            <button type="button" className="menu-item" onClick={() => setEditClient(true)}><Pencil aria-hidden /> {t('clientsArea.editClient')}</button>
+            {!noCatalogue && !itemsLoading && <button type="button" className="menu-item" onClick={() => setPrintYear(new Date().getFullYear())}><Printer aria-hidden /> {t('clientsArea.printPriceList')}</button>}
+            <button type="button" className="menu-item !text-red-600 dark:!text-red-400" onClick={() => setDeleting(true)}><Trash2 aria-hidden /> {t('clientsArea.deleteClient')}</button>
+          </ActionMenu>
+        </PhoneBar>
+        <h1 className="text-[1.375rem] font-semibold leading-7 text-navy-900 [overflow-wrap:anywhere] dark:text-slate-50">{niceName(client.client_name)}</h1>
+        {client.address && <p className="mt-0.5 text-sm text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{niceName(client.address)}</p>}
+        {client.notes && <p className="mt-2 text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{client.notes}</p>}
+        <ScrollX className="-mx-4 mt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div role="tablist" aria-label={niceName(client.client_name)} className="flex w-max min-w-full px-2">
+            {TABS.map(([key, full, short]) => (
+              <button key={key} type="button" role="tab" id={`client-tab-${key}`} aria-selected={tab === key} aria-controls={`client-panel-${key}`} aria-label={full} onClick={() => setTab(key)}
+                className={`relative flex min-h-[2.75rem] items-center whitespace-nowrap px-2 text-sm outline-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-400 ${
+                  tab === key ? 'font-semibold text-navy-900 after:bg-navy-900 dark:text-slate-50 dark:after:bg-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
+                {short}
+              </button>
+            ))}
+          </div>
+        </ScrollX>
+      </>) : (<>
       <div className="flex items-center justify-between flex-wrap gap-3">
         {/* Back sits level with the name on a phone, where the name can
             wrap; beside the whole block once docked. */}
@@ -181,12 +224,7 @@ export function ClientDetailPage() {
       {/* Tabs: an overview, the client's orders, their catalogue with its
           prices, and their contacts. */}
       <div role="tablist" aria-label={client.client_name} className="flex gap-1 border-b border-slate-200 dark:border-navy-700">
-        {([
-          ['overview', t('clientOverview.tab')],
-          ['orders', t('clientsArea.ordersTab', { count: clientOrders.orders.length })],
-          ['catalogue', t('clientsArea.catalogueTab', { count: catalogueItems.length })],
-          ['contacts', t('clientsArea.contactsTab', { count: contacts.length })],
-        ] as const).map(([key, label]) => (
+        {TABS.map(([key, label]) => (
           <button
             key={key}
             role="tab"
@@ -204,6 +242,8 @@ export function ClientDetailPage() {
           </button>
         ))}
       </div>
+
+      </>)}
 
       {tab === 'overview' && (
         <div role="tabpanel" id="client-panel-overview" aria-labelledby="client-tab-overview">
@@ -223,14 +263,14 @@ export function ClientDetailPage() {
           onRetry={refetchContacts}
           searchKeys={['name', 'role', 'location_label']}
           columns={[
-            { header: t('clientsArea.contact.name'), key: 'name', card: 'title', render: r => (
+            { header: t('clientsArea.contact.name'), key: 'name', card: 'title', cardRender: r => r.name, render: r => (
               <span className="font-medium text-navy-900 inline-flex items-center gap-1.5 dark:text-slate-100">
                 {r.name}
-                {r.is_primary && <span className="badge bg-amber-50 text-amber-700 text-[10px] dark:bg-amber-500/10 dark:text-amber-400">{t('clientsArea.contact.primary')}</span>}
+                {r.is_primary && <span className="badge bg-amber-50 text-amber-700 text-[11px] dark:bg-amber-500/10 dark:text-amber-400">{t('clientsArea.contact.primary')}</span>}
               </span>
             )},
             // A card leaves an empty role or phone off its line (a lone "—" there read as a value).
-            { header: t('clientsArea.contact.role'), key: 'role', card: 'meta',           cardRender: r => r.role || null, render: r => <span className="text-slate-500 dark:text-slate-400">{r.role ?? '—'}</span> },
+            { header: t('clientsArea.contact.role'), key: 'role', card: 'meta',           cardRender: r => [r.is_primary && t('clientsArea.contact.primaryContact'), niceName(r.role)].filter(Boolean).join(' · ') || null, render: r => <span className="text-slate-500 dark:text-slate-400">{r.role ?? '—'}</span> },
             // Tap to call or write (a card's tap otherwise opens the contact).
             { header: t('clientsArea.contact.phone'), key: 'phone_number', card: 'meta',    cardRender: r => r.phone_number || null, render: r => r.phone_number
                 ? <a href={`tel:${r.phone_number.replace(/[^\d+]/g, '')}`} className={contactLink} title={t('qOrders.callContact', { name: r.name })}>{r.phone_number}</a>
@@ -278,6 +318,17 @@ export function ClientDetailPage() {
         <Modal title={t('orders.formTitleNew')} onClose={() => setNewOrder(false)}>
           <OrderForm editing={null} client={client} onClose={() => setNewOrder(false)} />
         </Modal>
+      )}
+
+      {editClient && (
+        <Modal title={t('clientsArea.editClient')} onClose={() => setEditClient(false)}>
+          <ClientForm editing={client} onClose={() => setEditClient(false)} />
+        </Modal>
+      )}
+      {deleting && (
+        <ConfirmDialog message={`${t('clientsArea.deleteConfirm', { name: niceName(client.client_name) })} ${t('common.canUndoAfter')}`}
+          onConfirm={() => { setDeleting(false); navigate('/clients'); del.mutate(client.id) }}
+          onCancel={() => setDeleting(false)} />
       )}
 
       {printYear != null && (

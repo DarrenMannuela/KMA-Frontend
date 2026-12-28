@@ -1,7 +1,6 @@
 {
   "todo": {
     "title": "Perlu dikerjakan",
-    "subtitle": "Pesanan yang menunggu tindakan, menurut langkah berikutnya",
     "allClear": "Tidak ada yang menunggu: semua pesanan berjalan.",
     "openHint": "Buka pesanan untuk mengerjakan langkah berikutnya.",
     "more": "+{{count}} lagi",
@@ -11,11 +10,35 @@
       "chase_other": "pesanan dengan pembayaran lewat jatuh tempo",
       "makeInvoice_other": "pesanan perlu dibuatkan invoice",
       "makePelunasan_other": "invoice Pelunasan perlu dibuat",
-      "shipRest_other": "pesanan baru terkirim sebagian",
+      "markDelivered_other": "pesanan sudah di DO, belum ditandai terkirim",
+      "shipRest_other": "pesanan baru sebagian di DO",
       "inProduction_other": "pesanan sedang diproduksi, belum dikirim",
       "recordProduction_other": "pesanan belum dicatat produksinya",
       "addItems_other": "pesanan belum ada barangnya",
       "recurring_other": "biaya rutin bulan ini belum ditambahkan"
-    }
+    },
+    "short": {
+      "late": "Lewat tenggat kirim",
+      "dueSoon": "Kirim dalam 7 hari",
+      "chase": "Pembayaran terlambat",
+      "makeInvoice": "Perlu dibuatkan invoice",
+      "makePelunasan": "Pelunasan perlu dibuat",
+      "markDelivered": "Tandai terkirim",
+      "shipRest": "Baru sebagian di DO",
+      "inProduction": "Sedang diproduksi",
+      "recordProduction": "Produksi belum dicatat",
+      "addItems": "Belum ada barangnya",
+      "recurring": "Biaya rutin belum ditambahkan"
+    },
+    "showAll_other": "Tampilkan {{count}} lagi"
+  },
+  "phoneHome": {
+    "allInvoices": "Semua invoice",
+    "morning": "Selamat pagi",
+    "noon": "Selamat siang",
+    "afternoon": "Selamat sore",
+    "evening": "Selamat malam",
+    "overdue_other": "{{count}} invoice terlambat",
+    "notLate": "Belum ada yang terlambat"
   }
 }

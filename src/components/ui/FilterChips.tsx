@@ -1,10 +1,13 @@
 import { ScrollX } from '@/components/ui/ScrollX'
+import { PhoneSelect } from '@/components/ui/PhoneSelect'
+import { useIsMobile } from '@/hooks/useIsMobile'
 
 export interface FilterChip<V extends string> { value: V; label: string; count: number; title?: string; urgent?: boolean }
 
 /** A list's kinds with how many there are of each; picking one narrows the
- *  list to it, picking it again shows everything (`all`). On a phone the row
- *  scrolls. */
+ *  list to it, picking it again shows everything (`all`). On a phone they're
+ *  one dropdown beside the search, naming the one it's on: a row of outlined
+ *  pills was another line above every list. */
 export function FilterChips<V extends string>({ label, chips, value, all, onChange }: {
   label: string
   chips: FilterChip<V>[]
@@ -12,6 +15,8 @@ export function FilterChips<V extends string>({ label, chips, value, all, onChan
   all: V
   onChange: (v: V) => void
 }) {
+  const isMobile = useIsMobile()
+  if (isMobile) return <PhoneSelect label={label} value={value} options={chips.map(c => ({ value: c.value, label: c.label, count: c.count }))} onChange={onChange} />
   return (
     <ScrollX className="-mx-4 px-4 dock:mx-0 dock:px-0">
       <div role="group" aria-label={label} className="flex w-max gap-1.5 dock:w-auto dock:flex-wrap">

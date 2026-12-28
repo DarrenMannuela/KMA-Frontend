@@ -1,11 +1,19 @@
-/* The fonts (Sora, DM Mono) are the app's own files, declared in
-   fonts.css (imported before this file in main.tsx, so both end up in the
-   one stylesheet), with the main one preloaded from index.html. */
+/* The fonts are the app's own files, declared in fonts.css (imported before
+   this file in main.tsx, so both end up in the one stylesheet), with the main
+   one preloaded from index.html. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
+  /* One typeface for everything on screen, figures included: they're set in
+     equal widths (see .font-mono), so amounts line up without a second,
+     typewriter face beside the words. The two small sizes are a step up from
+     Tailwind's, as this face runs smaller and narrower than most. */
+  --font-ui: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-num: var(--font-ui);
+  --fs-xs: 0.8125rem;  --lh-xs: 1.125rem;
+  --fs-sm: 0.9375rem;  --lh-sm: 1.375rem;
   --sidebar-w: 240px;
   --topbar-h: 60px;
   /* What a phone's bottom bar covers (BottomNav); nothing where the sidebar is. */
@@ -40,6 +48,23 @@
   --chart-surface: #131a32;
   --chart-balance: #e2e8f0;
 }
+/* What's printed keeps the faces and sizes the documents were laid out in.
+   A print page's own controls (its toolbar, its Layout panel) go back to the
+   app's with .app-type. */
+.paper-type, .print-shell {
+  --font-ui: 'Sora', sans-serif;
+  --font-num: 'DM Mono', monospace;
+  --fs-xs: 0.75rem;   --lh-xs: 1rem;
+  --fs-sm: 0.875rem;  --lh-sm: 1.25rem;
+  font-family: var(--font-ui);
+}
+.app-type {
+  --font-ui: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-num: var(--font-ui);
+  --fs-xs: 0.8125rem;  --lh-xs: 1.125rem;
+  --fs-sm: 0.9375rem;  --lh-sm: 1.375rem;
+  font-family: var(--font-ui);
+}
 /* A field's native parts (a date's calendar icon and picker, a select's
    arrow and list) follow dark mode too: the calendar icon was black on navy. */
 .dark .field { color-scheme: dark; }
@@ -53,7 +78,7 @@
     /* A word too long for its line (a pasted link, a code with no spaces)
        wraps instead of running out of its box. */
     overflow-wrap: break-word;
-    font-family: 'Sora', sans-serif;
+    font-family: var(--font-ui);
     background: #f1f5f9;
     color: #0f172a;
     min-height: 100vh;
@@ -68,7 +93,14 @@
     color: #f8fafc;
   }
 
+  /* Figures in equal widths, so a column of amounts lines up. */
+  .font-mono { font-variant-numeric: tabular-nums; }
+
   ::selection { background: #fbbf24; color: #0a0f1e; }
+
+  /* Ticks in the app's navy, not the browser's bright blue. */
+  input[type='checkbox'], input[type='radio'] { accent-color: #3e4f8f; }
+  .dark :is(input[type='checkbox'], input[type='radio']) { accent-color: #92a3d0; }
 
   ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -100,6 +132,14 @@
   /* A button's icon keeps its size when the button is squeezed: on a phone a
      form's buttons share the row, and Delete's bin shrank to a dot. */
   :where(.btn, .btn-primary, .btn-gold, .btn-secondary, .btn-ghost, .btn-danger) > svg { flex-shrink: 0; }
+  /* An icon button in a phone's top bar. */
+  .bar-btn      { @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-navy-900 outline-none active:bg-slate-100 focus-visible:ring-2 focus-visible:ring-navy-400 dark:text-slate-100 dark:active:bg-white/10; }
+  /* The one that adds: the screen's gold button. */
+  .bar-add      { @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-500 text-navy-950 outline-none active:bg-gold-400 focus-visible:ring-2 focus-visible:ring-navy-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-navy-950; }
+  /* A quiet button beside a heading or at the end of a list: words alone. */
+  .text-btn     { @apply inline-flex min-h-[2.75rem] shrink-0 items-center gap-1 rounded-lg text-sm font-medium text-navy-600 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-navy-400 dark:text-navy-200; }
+  /* The section's name gives way to a record's number (see PhoneBar). */
+  #phone-bar-lead:not(:empty) ~ .phone-title { display: none; }
   /* A row in a dropdown menu (the print pages' Alat menu). */
   .menu-item    { @apply w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-left text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 dark:text-slate-200 dark:hover:bg-white/10; }
   /* A helper button on a printed sheet (Add note, Add attachment line):
@@ -113,6 +153,28 @@
   .card {
     @apply bg-white rounded-xl border border-slate-200/80 shadow-card dark:bg-navy-900 dark:border-navy-800;
   }
+
+  /* The dashboard's panels: solid, rounded, lifted by a shadow. No outline and
+     no lines inside, so what's in them is set apart by space and colour. */
+  .soft-card { @apply rounded-3xl bg-white shadow-soft dark:bg-navy-900 dark:shadow-none; }
+  .soft-card .kma-table :is(thead, tbody) tr, .dark .soft-card .kma-table :is(thead, tbody) tr { border-color: transparent; }
+  .soft-card .kma-table :is(th, td):first-child { padding-left: 1.25rem; }
+  /* On a computer a shade deeper than other pages, for white panels to stand
+     on without an outline. */
+  .home-glow > #main { background: #f3f5fa; }
+  .dark .home-glow > #main { background: #0a0f1e; }
+  /* A panel's way to the rest of it: a word on a gold line. */
+  .gold-link { @apply inline-flex min-h-[2.75rem] shrink-0 items-center rounded text-sm font-semibold text-navy-900 underline decoration-gold-500 decoration-2 underline-offset-[5px] outline-none hover:decoration-navy-500 focus-visible:ring-2 focus-visible:ring-navy-400 dark:text-slate-50 dark:hover:decoration-white; }
+
+  /* The panel on the sign-in and password pages: on a phone it's part of the
+     page, like every other card. */
+  .auth-page { @apply flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-navy-950; }
+  .auth-card { @apply rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card dark:border-navy-800 dark:bg-navy-900; }
+  .auth-label { @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300; }
+
+  /* A section's heading: 15px on a computer, a clear step up on a phone, where
+     it alone sets the section apart. */
+  .section-title { @apply text-sm font-semibold text-navy-900 dark:text-slate-50; }
 
   /* ── Form controls ── */
   .field {
@@ -212,11 +274,20 @@
   }
 
   /* ── ID chip ── */
-  /* A document number (order, invoice, DO/SJ): told apart by its mono face
-     and navy ink alone. A bordered box around the number on every row of
+  /* A document number (order, invoice, DO/SJ): told apart by its navy ink
+     alone. A bordered box around the number on every row of
      every list was a column of boxes competing with the data. */
   .id-chip {
     @apply font-mono text-xs whitespace-nowrap text-navy-700 dark:text-navy-200;
+  }
+
+  /* A number that is the way into its record, in a list whose rows don't open
+     on a click (Orders, Quotations): tinted, so it reads as something to press
+     without hovering over it first. */
+  .id-open {
+    @apply id-chip -ml-1.5 inline-flex items-center gap-1 rounded-md bg-navy-50 px-1.5 py-1 transition-colors
+      hover:bg-navy-100 hover:text-navy-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500
+      dark:bg-white/10 dark:hover:bg-white/20 dark:hover:text-white dark:focus-visible:outline-gold-400;
   }
 
   /* ── Currency ── */
@@ -245,7 +316,64 @@
      `border-navy-100` anywhere it's combined with .card. */
   @media (max-width: 767px), (max-height: 499px) {
     .btn-primary { @apply bg-gold-500 text-navy-950 hover:bg-gold-400; }
-    .card { @apply rounded-2xl shadow-none border-slate-200; }
+
+    /* One page, not boxes on a page. A card on a phone has no border, fill
+       or corners: its rows run the width of the screen on the same white, and
+       the space and heading above it set it apart. Its margin takes back the
+       page's own padding, so its text starts where the page's does. */
+    .card { @apply rounded-none border-0 bg-transparent shadow-none dark:bg-transparent; }
+    #main .card { margin-inline: -1rem; }
+    #main .card .card { margin-inline: 0; }
+
+    .section-title { @apply text-[1.0625rem] leading-6; }
+
+    /* The phone's dashboard and Finance: a warm light from the top corners,
+       behind the greeting and the first card, fading into the page. */
+    .home-glow, .finance-glow { background: radial-gradient(120% 15rem at 100% 0, #fcd980 0, #fdeabb 38%, transparent 100%) no-repeat, radial-gradient(90% 10rem at 0 0, #fff0c9 0, transparent 100%) no-repeat, #f6f7fb; }
+    .dark .home-glow, .dark .finance-glow { background: radial-gradient(120% 15rem at 100% 0, rgba(245, 158, 11, 0.26) 0, transparent 100%) no-repeat, #0a0f1e; }
+    :is(.home-glow, .finance-glow) > :is(header, #main), .dark :is(.home-glow, .finance-glow) > :is(header, #main) { background: transparent; }
+
+    /* One of Finance's pockets, opened: its colour (the one on its tile) from
+       the top of the screen down to its total (see PocketHead), and white
+       cards on a pale page under it. */
+    .pocket { background: #f6f7fb; }
+    .dark .pocket { background: #0a0f1e; }
+    .pocket > header, .dark .pocket > header { background: var(--pocket); }
+    .pocket > #main, .dark .pocket > #main { background: transparent; }
+    .pocket-rose   { --pocket: #fee2e2; }
+    .pocket-gold   { --pocket: #fde7ad; }
+    .pocket-navy   { --pocket: #dbe1f6; }
+    .pocket-violet { --pocket: #e9dff7; }
+    .pocket-sage   { --pocket: #d8ecdf; }
+    .pocket-sky    { --pocket: #d5ebf5; }
+    .pocket-sand   { --pocket: #ebe3d6; }
+    .dark .pocket-rose   { --pocket: #381a26; }
+    .dark .pocket-gold   { --pocket: #392c1a; }
+    .dark .pocket-navy   { --pocket: #1f2948; }
+    .dark .pocket-violet { --pocket: #241e49; }
+    .dark .pocket-sage   { --pocket: #0b3132; }
+    .dark .pocket-sky    { --pocket: #0b2d47; }
+    .dark .pocket-sand   { --pocket: #292b36; }
+    /* "Nothing here" stands on the pale page itself. */
+    .pocket .card { @apply text-slate-600 dark:text-slate-300; }
+    .pocket [data-kbd='search'] { @apply rounded-2xl bg-white shadow-soft dark:bg-white/10 dark:shadow-none; }
+
+    .auth-card { @apply rounded-none border-0 bg-transparent p-0 shadow-none dark:bg-transparent; }
+    .auth-page { @apply bg-white dark:bg-navy-950; }
+    .auth-label { @apply font-normal text-slate-600 dark:text-slate-300; }
+
+    /* Quiet controls: a tint instead of an outline, on every button that isn't
+       the screen's one gold one, and on the search and form fields. */
+    .btn, .btn-primary, .btn-gold, .btn-secondary, .btn-ghost, .btn-danger { @apply rounded-xl; }
+    .btn-secondary { @apply border-transparent bg-slate-100 text-navy-900 hover:bg-slate-200 dark:border-transparent dark:bg-white/10 dark:text-slate-100 dark:hover:bg-white/15; }
+    .field { @apply rounded-xl border-transparent bg-slate-100 placeholder:text-slate-600 dark:border-transparent dark:bg-white/10 dark:placeholder:text-slate-400; }
+    .field-label { @apply text-sm font-normal text-slate-600 dark:text-slate-300; }
+
+    /* A status is a word in its colour, without a pill round it; only what
+       needs doing something about keeps a colour. */
+    .badge, .badge-blue, .badge-green, .badge-amber, .badge-red, .badge-slate { padding: 0 !important; background-color: transparent !important; border-radius: 0; @apply text-sm font-normal; }
+    .badge-blue, .badge-slate, .badge-green { @apply text-slate-500 dark:text-slate-400; }
+    .id-chip { @apply text-sm text-slate-500 dark:text-slate-400; }
 
     /* iOS Safari zooms the whole page in on focus when an input's computed
        font-size is under 16px — every dense filter/toolbar select or

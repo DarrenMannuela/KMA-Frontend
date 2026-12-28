@@ -1,0 +1,43 @@
+{
+  "calendar": {
+    "tellClient": "Update client",
+    "view": "Calendar",
+    "open": "Calendar",
+    "previous": "Previous month",
+    "next": "Next month",
+    "today": "Today",
+    "show": "Shown on the calendar",
+    "kinds": {
+      "deadline": "Deliver by",
+      "delivery": "Delivery",
+      "due": "Invoice due"
+    },
+    "short": {
+      "deadline": "Deadline",
+      "delivery": "Ship",
+      "due": "Due"
+    },
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries",
+    "more": "+{{count}} more",
+    "nothing": "Nothing on this day.",
+    "nextOne": "Next: {{date}}",
+    "dueLate_one": "{{count}} day late",
+    "dueLate_other": "{{count}} days late",
+    "moveDeadline": "Change deadline",
+    "undated": "No deadline yet",
+    "undatedDrag": "Drag one onto a day, or click Set.",
+    "undatedHint": "Running orders with no delivery date set.",
+    "set": "Set",
+    "setFor": "Set the delivery deadline of {{id}}",
+    "allUndated_one": "Show all ({{count}})",
+    "allUndated_other": "Show all ({{count}})",
+    "fewer": "Show fewer",
+    "weeks_one": "In {{count}} week",
+    "weeks_other": "In {{count}} weeks",
+    "deadlineSet": "{{id}} deadline: {{date}}",
+    "deadlineOff": "{{id}} deadline removed",
+    "arrived": "Mark delivered",
+    "move": "Move"
+  }
+}

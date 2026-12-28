@@ -149,7 +149,7 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
 
   if (panel && !target) {
     return (
-      <div data-format-bar className="print:hidden fixed inset-x-0 bottom-0 z-30 bg-white dark:bg-navy-900 border-t border-slate-200 dark:border-navy-700 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
+      <div data-format-bar className="app-type print:hidden fixed inset-x-0 bottom-0 z-30 bg-white dark:bg-navy-900 border-t border-slate-200 dark:border-navy-700 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
         {header}
         <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><MousePointerClick size={18} className="text-navy-500 dark:text-navy-300 shrink-0" aria-hidden /> {t('invoiceFormat.tapACell')}</p>
       </div>
@@ -253,7 +253,7 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
       <div className="space-y-1.5"><p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>{body}</div>
     )
     return (
-      <div data-format-bar className="print:hidden fixed inset-x-0 bottom-0 z-30 max-h-[55vh] overflow-y-auto bg-white dark:bg-navy-900 border-t border-slate-200 dark:border-navy-700 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3 text-sm">
+      <div data-format-bar className="app-type print:hidden fixed inset-x-0 bottom-0 z-30 max-h-[55vh] overflow-y-auto bg-white dark:bg-navy-900 border-t border-slate-200 dark:border-navy-700 rounded-t-2xl shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.3)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3 text-sm">
         {header}
         {scopeSwitch}
         <div className="flex items-center justify-between gap-3">{styleButtons}{alignButtons}</div>
@@ -267,7 +267,7 @@ export function InvoiceFormatBar({ variant = 'bar', target, scope, onScope, onBo
     )
   }
   return (
-    <div data-format-bar className="print:hidden bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-700 px-6 py-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+    <div data-format-bar className="app-type print:hidden bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-700 px-6 py-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
       {header}
       {scopeSwitch}
       {styleButtons}

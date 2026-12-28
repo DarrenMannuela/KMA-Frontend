@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ShoppingBag, Building2, Eye } from 'lucide-react'
+import { ShoppingBag, Building2 } from 'lucide-react'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { CompanyCell } from '@/components/ui/CompanyCell'
+import { OpenLink } from '@/components/ui/OpenLink'
 import { OrderForm } from '@/components/orders/OrderForm'
 import { OrderBoard } from '@/components/orders/OrderBoard'
 import { OrderContents } from '@/components/orders/OrderContents'
 import { DeadlineText, StageTrack } from '@/components/orders/OrderStage'
-import { StageBar, ViewSwitch, type OrdersView } from '@/components/orders/StageBar'
+import { ShopCalendar } from '@/components/orders/ShopCalendar'
+import { StageBar, ViewSwitch } from '@/components/orders/StageBar'
 import { PresenceDots } from '@/components/presence/Presence'
-import { orderHooks, itemHooks, invoiceHooks, useOrderStandings } from '@/hooks'
+import { orderHooks, itemHooks, invoiceHooks, deliveryHooks, useOrderStandings } from '@/hooks'
+import { useCalendarKinds } from '@/hooks/useCalendarKinds'
+import { useListView } from '@/hooks/useListView'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Item, Order, UpdateOrderRequest } from '@/types'
@@ -28,7 +32,7 @@ const VIEW_KEY = 'kma-orders-view'
 
 /** Which stage the list is narrowed to. It survives opening an order and
  *  coming back; a link can ask for one (/orders?stage=late). */
-function useStageFilter() {
+function useStageFilter(onAsked: () => void) {
   const [params, setParams] = useSearchParams()
   const asked = params.get('stage')
   const [filter, setState] = useState<StageFilter>(() => {
@@ -45,8 +49,8 @@ function useStageFilter() {
   }
   useEffect(() => {
     if (!asked) return
-    if (isStageFilter(asked)) setFilter(asked)
-    setParams({}, { replace: true })
+    if (isStageFilter(asked)) { setFilter(asked); onAsked() }
+    setParams(p => { p.delete('stage'); return p }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked])
   return [filter, setFilter] as const
@@ -63,17 +67,15 @@ export function OrdersPage() {
   const update = orderHooks.useUpdate()
   const navigate = useNavigate()
   const { standings, ready } = useOrderStandings()
-  const [filter, setFilter] = useStageFilter()
-  const [view, setViewState] = useState<OrdersView>(() => {
-    try { return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list' } catch { return 'list' }
-  })
-  const setView = (v: OrdersView) => {
-    setViewState(v)
-    try { localStorage.setItem(VIEW_KEY, v) } catch { /* it just won't persist */ }
-  }
+  const [view, setView] = useListView(VIEW_KEY, ['list', 'board', 'calendar'], 'calendar')
+  // Stages narrow the list, so a link to one shows it.
+  const [filter, setFilter] = useStageFilter(() => setView('list'))
+  const { kinds, toggle: toggleKind } = useCalendarKinds()
+  const { data: deliveries = [] } = deliveryHooks.useList()
   // Columns side by side need the width: a phone has the stages above its
   // list instead.
   const board = view === 'board' && !isMobile
+  const calendar = view === 'calendar'
   // Newest first, with each order's value and where its payment stands.
   const rows = useMemo(() => [...(data ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
   const value = useMemo(() => {
@@ -120,8 +122,9 @@ export function OrdersPage() {
   }, [rows, standings])
   const matches = (r: Order, f: StageFilter) => f === 'all' || (f === 'late' ? isLate(r.id) : standings.get(r.id)?.stage === f)
   // Until the stages are worked out, the list waits rather than showing
-  // everything (or nothing) for a moment first. The board has its own columns.
-  const narrowed = !board && filter !== 'all'
+  // everything (or nothing) for a moment first. The board has its own columns,
+  // and the calendar its days.
+  const narrowed = !board && !calendar && filter !== 'all'
   const shown = narrowed ? rows.filter(r => matches(r, filter)) : rows
 
   return (
@@ -129,7 +132,7 @@ export function OrdersPage() {
       title={t('orders.title')}
       icon={ShoppingBag}
       data={shown}
-      isLoading={isLoading || ((narrowed || board) && !ready)}
+      isLoading={isLoading || ((narrowed || board || calendar) && !ready)}
       isError={isError}
       onRetry={refetch}
       // The order number too: staff look an order up by "015/KMA".
@@ -145,8 +148,10 @@ export function OrdersPage() {
         label: r => t('orderContents.of', { id: r.id }),
         render: r => <OrderContents order={r} items={inside.get(r.id) ?? []} invoices={invoices} billed={billed(r.id)} discount={discount.get(r.id) ?? 0} />,
       }}
-      filterBar={isMobile || !rows.length ? undefined : <ViewSwitch value={view} onChange={setView} />}
-      subBar={board || !rows.length ? undefined : <StageBar counts={counts} value={filter} onChange={setFilter} />}
+      switcher={!rows.length ? undefined : isMobile
+        ? <ViewSwitch compact views={['list', 'calendar']} value={calendar ? 'calendar' : 'list'} onChange={setView} />
+        : <ViewSwitch views={['list', 'board', 'calendar']} value={view} onChange={setView} />}
+      subBar={board || calendar || !rows.length ? undefined : <StageBar counts={counts} value={filter} onChange={setFilter} />}
       searchHint={query => {
         if (!narrowed) return null
         const q = query.toLowerCase()
@@ -157,13 +162,20 @@ export function OrdersPage() {
       view={board ? list => (
         <OrderBoard orders={list} standings={standings} value={billed} payment={payment}
           onShowDone={() => { setFilter('done'); setView('list') }} />
+      ) : calendar ? list => (
+        <ShopCalendar orders={list} standings={standings} kinds={kinds} onToggleKind={toggleKind} undated deliveries={deliveries} invoices={invoices} />
       ) : undefined}
+      // An order looked up by number or name is shown as a row: on the
+      // calendar it could be in any month, or have no day at all.
+      searchAsList={calendar}
       columns={[
         // The number opens the order. Its date sits under it until there's
         // room for a column of its own.
         { header: t('orders.columns.orderId'),  key: 'id', card: 'meta', cardRender: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="order" id={r.id} /></span>, render: r => <span className="block">
-            <span className="whitespace-nowrap"><Link to={`/orders/${encodeURIComponent(r.id)}`} title={t('qOrders.openOrder')} className="id-chip rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400">{r.id}</Link><PresenceDots kind="order" id={r.id} /></span>
-            {r.date && <span className="until-2xl text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{day(r.date)}</span>}
+            {/* Who has it open sits beside the number, or under it where
+                that would make the table wider than the screen. */}
+            <OpenLink to={`/orders/${encodeURIComponent(r.id)}`} title={t('qOrders.openOrder')}>{r.id}</OpenLink><wbr /><PresenceDots kind="order" id={r.id} />
+            {r.date && <span className="until-2xl mt-0.5 text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{day(r.date)}</span>}
           </span> },
         { header: t('orders.columns.company'),   key: 'company', card: 'title',     edit: { type: 'text', uppercase: true },
           // On a tablet the stage and deadline are a line under the name.
@@ -173,7 +185,7 @@ export function OrdersPage() {
           // The client link sits beside the name on desktop, where the Client
           // column is left out to keep the table on screen.
           <span className="block">
-            <CompanyCell name={r.company} clientId={isMobile ? null : r.client_id} label={t('orders.viewClientRecord')} className="min-w-[8.5rem] xl:min-w-[10rem]" />
+            <CompanyCell name={r.company} clientId={isMobile ? null : r.client_id} label={t('orders.viewClientRecord')} className="min-w-[8.5rem] xl:min-w-[10rem] [@media(min-width:1360px)_and_(max-width:1439px)]:!min-w-[8.5rem]" />
             {standings.get(r.id) && <span className="tablet-only text-xs text-slate-500 dark:text-slate-400">
               {t(`orderStage.stages.${standings.get(r.id)!.stage}`)}
               {r.deadline && standings.get(r.id)!.daysLeft != null && <> · <DeadlineText deadline={r.deadline} daysLeft={standings.get(r.id)!.daysLeft} label /></>}
@@ -198,17 +210,20 @@ export function OrdersPage() {
         // here in the table).
         { header: t('orderStage.column'), key: 'stage', card: 'meta', wideOnly: 'lg',
           sortValue: r => { const s = standings.get(r.id)?.stage; return s === 'cancelled' ? 9 : s ? STAGES.indexOf(s) : null },
-          cardRender: r => { const s = standings.get(r.id); return s ? t(`orderStage.stages.${s.stage}`) : null },
+          // One of the two: how long is left once the deadline is near, or else
+          // how far the work is.
+          cardRender: r => { const s = standings.get(r.id); return s && !r.cancelled_at && !(r.deadline && s.daysLeft != null && s.daysLeft <= 7) ? t(`orderStage.stages.${s.stage}`) : null },
           render: r => <StageTrack standing={standings.get(r.id)} /> },
         { header: t('orderStage.deadline.column'), key: 'deadline', card: 'meta', wideOnly: 'lg', sortValue: r => r.deadline ? localDay(r.deadline) : null,
           edit: { type: 'date', value: r => r.deadline ? localDay(r.deadline) : '' },
           // On a card only while it still matters: something's left to ship.
-          cardRender: r => { const left = standings.get(r.id)?.daysLeft; return r.deadline && left != null ? <DeadlineText deadline={r.deadline} daysLeft={left} label compact /> : null },
+          cardRender: r => { const left = standings.get(r.id)?.daysLeft; return r.deadline && left != null && left <= 7 ? <DeadlineText deadline={r.deadline} daysLeft={left} label compact /> : null },
           render: r => r.deadline ? <DeadlineText deadline={r.deadline} daysLeft={standings.get(r.id)?.daysLeft} stacked /> : <span className="text-slate-400 dark:text-slate-500">—</span> },
         { header: t('orders.columns.date'),      key: 'date', card: 'sheet',        wideOnly: '2xl', edit: { type: 'date', value: r => r.date ? localDay(r.date) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{day(r.date)}</span> : '—' },
-        { header: t('orders.columns.value'),     key: 'value', card: 'amount', align: 'right', sortValue: r => billed(r.id), render: r => <span className="block text-right">
+        { header: t('orders.columns.value'),     key: 'value', card: 'amount', align: 'right', sortValue: r => billed(r.id),
+          cardRender: r => value.get(r.id) ? formatRp(billed(r.id)) : <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{t('orders.noItems')}</span>, render: r => <span className="block text-right">
             {value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(billed(r.id))}</span> : <span className="font-sans font-normal text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span>}
-            {!!discount.get(r.id) && !!value.get(r.id) && <span className="block text-[10px] text-slate-500 whitespace-nowrap dark:text-slate-400">{t('orders.afterDiscount', { amount: formatRp(discount.get(r.id)!) })}</span>}
+            {!!discount.get(r.id) && !!value.get(r.id) && <span className="block text-[11px] text-slate-500 whitespace-nowrap dark:text-slate-400">{t('orders.afterDiscount', { amount: formatRp(discount.get(r.id)!) })}</span>}
             {/* The payment badge under the value, until its column fits. */}
             <span className="until-xl mt-1">{paymentBadge(r)}</span>
           </span> },
@@ -220,14 +235,6 @@ export function OrdersPage() {
       deleteMessage={r => t('orders.deleteConfirm', { id: r.id })}
       undoDeletes
       rowHref={row => `/orders/${encodeURIComponent(row.id)}`}
-      // Left out just above where the sidebar opens (a 1366px laptop): there
-      // it pushed the table past the screen, and the number opens it too.
-      rowActions={r => (
-        <button type="button" className="btn-ghost btn-sm !px-2 [@media(min-width:1360px)_and_(max-width:1439px)]:!hidden" onClick={() => navigate(`/orders/${encodeURIComponent(r.id)}`)}
-          title={t('qOrders.openOrder')} aria-label={t('qOrders.openOrder')}>
-          <Eye className="w-3.5 h-3.5" />
-        </button>
-      )}
       onCellEdit={(row, key, value) => {
         if (key === 'company' && !String(value ?? '').trim()) { toast.error(t('orders.companyRequired')); return }
         if (key === 'date') {

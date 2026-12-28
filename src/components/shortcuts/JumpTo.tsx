@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Banknote, BarChart3, Building2, CornerDownLeft, Factory, FileSignature, FileText, Keyboard, Languages, LayoutDashboard,
+  Banknote, BarChart3, Building2, CalendarDays, CornerDownLeft, Factory, FileSignature, FileText, Keyboard, Languages, LayoutDashboard,
   ListOrdered, Moon, PiggyBank, Search, ShieldCheck, ShoppingBag, Truck, Users, Wrench, X,
 } from 'lucide-react'
 import { useDialog } from '@/hooks/useDialog'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useName } from '@/hooks/useName'
 import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
+import { useAuth } from '@/contexts/auth'
 import { useTheme } from '@/contexts/theme'
+import { recentRecords, recordAt } from '@/hooks/useRecentRecords'
 import { clientHooks, deliveryHooks, invoiceHooks, orderHooks, quotationHooks } from '@/hooks'
 import { Kbd } from './Kbd'
 
@@ -24,6 +28,8 @@ interface Entry {
 }
 
 const RECORDS_PER_GROUP = 6
+/** Records opened last, shown before anything is typed. */
+const RECENT_SHOWN = 5
 
 /** Newest first: the later date, then the higher number ("025/KMA/26"
  *  before "024/KMA/26"). A copy; the cached list keeps its order. */
@@ -32,17 +38,22 @@ function newestFirst<T extends { id: string }>(list: T[], date: (r: T) => string
 }
 
 /** "Jump to" (Ctrl+K / ⌘K): type part of a page's name, an order or invoice
- *  number, a client or a company, and Enter goes there. Pages and a few
- *  actions show before anything is typed; records show once something is. */
-export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => void; onShowShortcuts: () => void; isAdmin: boolean }) {
+ *  number, a client or a company, and Enter goes there. Before anything is
+ *  typed it lists the records opened last (so Ctrl+K, Enter goes back to the
+ *  one before this), then pages and a few actions. */
+export function JumpTo({ initial = '', onClose, onShowShortcuts, isAdmin }: { initial?: string; onClose: () => void; onShowShortcuts: () => void; isAdmin: boolean }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+  const isMobile = useIsMobile()
+  const name = useName()
   const { theme, toggleTheme } = useTheme()
   const panelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   useDialog(panelRef, onClose, inputRef)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initial)
   const [active, setActive] = useState(0)
 
   const { data: orders = [] } = orderHooks.useList()
@@ -62,6 +73,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
     const list: [string, string, LucideIcon, string | undefined, string][] = [
       [t('sidebar.dashboard'), '/', LayoutDashboard, undefined, 'dasbor dashboard beranda home'],
       [t('sidebar.allOrders'), '/orders', ShoppingBag, ordersArea, 'pesanan orders po'],
+      [t('calendar.view'), '/orders?view=calendar', CalendarDays, ordersArea, 'kalender calendar jadwal schedule tenggat deadline'],
       [t('sidebar.quotations'), '/quotations', FileSignature, ordersArea, 'penawaran harga sph quotation quote offer'],
       [t('sidebar.orderItems'), '/items', ListOrdered, ordersArea, 'barang pesanan order items'],
       [t('sidebar.invoice'), '/invoice', FileText, ordersArea, 'invoice tagihan faktur piutang kwitansi'],
@@ -92,7 +104,8 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
     { key: 'new:delivery', group: t('jumpTo.actions'), label: t('dashboard.newDelivery'), icon: Truck, text: `${t('dashboard.newDelivery')} pengiriman delivery do sj surat jalan ${newWords}`.toLowerCase(), run: create('/delivery') },
     { key: 'new:production', group: t('jumpTo.actions'), label: t('dashboard.addProduction'), icon: Factory, text: `${t('dashboard.addProduction')} produksi production kas bon kasbon ${newWords}`.toLowerCase(), run: create('/production') },
     { key: 'new:client', group: t('jumpTo.actions'), label: t('clientsArea.addClient'), icon: Building2, text: `${t('clientsArea.addClient')} klien client pelanggan ${newWords}`.toLowerCase(), run: create('/clients') },
-    { key: 'act:shortcuts', group: t('jumpTo.actions'), label: t('shortcuts.title'), icon: Keyboard, text: `${t('shortcuts.title')} keyboard shortcuts ?`.toLowerCase(), run: () => { onClose(); onShowShortcuts() } },
+    // Not on a phone, which has no keys to learn.
+    ...(isMobile ? [] : [{ key: 'act:shortcuts', group: t('jumpTo.actions'), label: t('shortcuts.title'), icon: Keyboard, text: `${t('shortcuts.title')} keyboard shortcuts ?`.toLowerCase(), run: () => { onClose(); onShowShortcuts() } }]),
     { key: 'act:theme', group: t('jumpTo.actions'), label: theme === 'dark' ? t('topbar.switchToLight') : t('topbar.switchToDark'), icon: Moon, text: `${t('topbar.switchToLight')} ${t('topbar.switchToDark')} theme dark light`.toLowerCase(), run: () => { toggleTheme(); onClose() } },
     {
       key: 'act:lang', group: t('jumpTo.actions'),
@@ -117,8 +130,15 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
   // few per kind (see `records` for the order).
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const matches = (e: Entry) => words.every(w => e.text.includes(w))
+  // Opened last, less the one on screen and any since deleted.
+  const recent: Entry[] = useMemo(() => {
+    const byKey = new Map(records.map(r => [r.key, r]))
+    const here = recordAt(pathname)
+    return recentRecords(user?.id).filter(k => k !== here).flatMap(k => byKey.get(k) ?? []).slice(0, RECENT_SHOWN)
+      .map(r => ({ ...r, key: `recent:${r.key}`, group: t('jumpTo.recent') }))
+  }, [records, pathname, user?.id, t])
   const shown: Entry[] = words.length === 0
-    ? [...pages, ...actions]
+    ? [...recent, ...pages, ...actions]
     : (() => {
       const out = [...pages, ...actions].filter(matches)
       const perGroup = new Map<string, number>()
@@ -145,10 +165,10 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
 
   let lastGroup = ''
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] bg-navy-950/40 backdrop-blur-sm fade-in"
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-navy-950/40 fade-in dock:px-4 dock:pt-[12vh] dock:backdrop-blur-sm"
       onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t('jumpTo.title')} tabIndex={-1}
-        className="w-full max-w-xl bg-white rounded-2xl shadow-[0_24px_60px_-12px_rgba(15,23,42,0.35)] overflow-hidden outline-none dark:bg-navy-900 dark:ring-1 dark:ring-navy-700">
+        className="flex h-full w-full flex-col bg-white overflow-hidden outline-none dark:bg-navy-950 dock:block dock:h-auto dock:max-w-xl dock:rounded-2xl dock:shadow-[0_24px_60px_-12px_rgba(15,23,42,0.35)] dock:dark:bg-navy-900 dock:dark:ring-1 dock:dark:ring-navy-700">
         <div className="flex items-center gap-3 px-4 border-b border-slate-100 dark:border-navy-800">
           <Search size={16} className="text-slate-400 shrink-0" aria-hidden />
           <input
@@ -163,7 +183,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
             aria-autocomplete="list"
             aria-controls="jump-to-list"
             aria-activedescendant={shown[active] ? `jump-${active}` : undefined}
-            className="flex-1 py-4 bg-transparent text-[15px] text-navy-900 placeholder:text-slate-400 outline-none dark:text-slate-50"
+            className="flex-1 min-w-0 py-4 bg-transparent text-[15px] text-navy-900 placeholder:text-slate-400 outline-none dark:text-slate-50"
           />
           {/* Also a button: a phone has no Esc key. */}
           <button type="button" onClick={onClose} className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400">
@@ -173,7 +193,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
             <X className="touch-only w-5 h-5 m-2.5 text-slate-500 dark:text-slate-400" aria-hidden />
           </button>
         </div>
-        <div ref={listRef} id="jump-to-list" role="listbox" className="max-h-[min(60vh,420px)] overflow-y-auto py-2">
+        <div ref={listRef} id="jump-to-list" role="listbox" className="min-h-0 flex-1 overflow-y-auto py-2 dock:max-h-[min(60vh,420px)]">
           {shown.length === 0 && (
             <p className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">{t('jumpTo.nothing', { query: query.trim() })}</p>
           )}
@@ -183,7 +203,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
             const Icon = e.icon
             return (
               <div key={e.key}>
-                {heading && <p className="px-4 pt-2 pb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{heading}</p>}
+                {heading && <p className="px-4 pt-2 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{heading}</p>}
                 <div
                   id={`jump-${i}`}
                   data-index={i}
@@ -196,8 +216,8 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
                   <Icon size={15} className={`shrink-0 ${i === active ? 'text-navy-700 dark:text-slate-100' : 'text-slate-400'}`} aria-hidden />
                   {/* The name keeps its width; the hint (an address, a company)
                       gives way first: "KOPI KEN…" was cut to fit an address. */}
-                  <span className="text-sm text-navy-900 truncate shrink-0 max-w-[70%] dark:text-slate-100">{e.label}</span>
-                  {e.hint && <span className="min-w-0 text-xs text-slate-600 truncate dark:text-slate-400">{e.hint}</span>}
+                  <span className="text-sm text-navy-900 truncate shrink-0 max-w-[70%] dark:text-slate-100">{name(e.label)}</span>
+                  {e.hint && <span className="min-w-0 text-xs text-slate-600 truncate dark:text-slate-400">{name(e.hint)}</span>}
                   {i === active && <CornerDownLeft size={13} className="ml-auto shrink-0 text-slate-400" aria-hidden />}
                 </div>
               </div>
@@ -207,7 +227,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
             <p className="px-4 pt-2 pb-1 text-xs text-slate-500 dark:text-slate-400">{t('jumpTo.typeToFind')}</p>
           )}
         </div>
-        <div className="hidden sm:flex items-center gap-4 px-4 py-2.5 border-t border-slate-100 text-[11px] text-slate-500 dark:border-navy-800 dark:text-slate-400">
+        <div className="hidden sm:flex items-center gap-4 px-4 py-2.5 border-t border-slate-100 text-xs text-slate-500 dark:border-navy-800 dark:text-slate-400">
           <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {t('jumpTo.move')}</span>
           <span className="flex items-center gap-1"><Kbd>Enter</Kbd> {t('jumpTo.open')}</span>
         </div>

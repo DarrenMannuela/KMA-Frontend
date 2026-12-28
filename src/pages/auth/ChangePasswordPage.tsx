@@ -48,7 +48,7 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+    <div role="main" className="auth-page">
       <div className="w-full max-w-sm">
         {!isForced && (
           <button
@@ -76,10 +76,10 @@ export function ChangePasswordPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
+          className="auth-card flex flex-col gap-4"
         >
           <div>
-            <label htmlFor="current" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+            <label htmlFor="current" className="auth-label">
               {isForced ? t('auth.changePassword.temporaryPassword') : t('auth.changePassword.currentPassword')}
             </label>
             <div className="relative">
@@ -91,15 +91,14 @@ export function ChangePasswordPage() {
                 required
                 value={currentPassword}
                 onChange={e => setCurrentPassword(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 !pl-9"
                 placeholder={isForced ? t('auth.changePassword.temporaryPlaceholder') : t('auth.changePassword.currentPlaceholder')}
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="new" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+            <label htmlFor="new" className="auth-label">
               {t('auth.newPassword')}
             </label>
             <div className="relative">
@@ -111,8 +110,7 @@ export function ChangePasswordPage() {
                 required
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
-                className="w-full pl-9 pr-9 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 !pl-9 !pr-9"
                 placeholder="••••••••••••"
               />
               <button
@@ -128,7 +126,7 @@ export function ChangePasswordPage() {
           </div>
 
           <div>
-            <label htmlFor="confirm" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+            <label htmlFor="confirm" className="auth-label">
               {t('auth.changePassword.confirmNewPassword')}
             </label>
             <div className="relative">
@@ -140,8 +138,7 @@ export function ChangePasswordPage() {
                 required
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 !pl-9"
                 placeholder="••••••••••••"
               />
             </div>

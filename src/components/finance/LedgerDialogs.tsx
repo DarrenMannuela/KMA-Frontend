@@ -255,12 +255,12 @@ export function LineEditor({ row, before, suppliers, orders, categories, saving,
             )}
             {catalogue && catMatch && (
               <div className="-mt-1.5">
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {catMatch.composition}
                   {catMatch.widthCm != null && catMatch.rollYards != null && <> {t('ledger.rollInfo', { width: catMatch.widthCm, yards: catMatch.rollYards })}</>}
                 </p>
                 {catColors.length === 0 ? (
-                  <p className="mt-1 text-[11px] text-slate-500 italic dark:text-slate-400">{t('ledger.noColourList')}</p>
+                  <p className="mt-1 text-xs text-slate-500 italic dark:text-slate-400">{t('ledger.noColourList')}</p>
                 ) : (
                   <MaterialColorPicker
                     material={catMatch}

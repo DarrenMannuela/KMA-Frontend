@@ -9,6 +9,9 @@ import type { AdminUser } from '@/api/usersApi'
 import { ConfirmDialog } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
 import { PageHeader, LoadingState, ErrorState } from '@/components/ui/Page'
+import { PhoneList, PhoneRow } from '@/components/ui/phone'
+import { RowSheet } from '@/components/ui/RowSheet'
+import { PhoneBar } from '@/components/layout/PhoneBar'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useAuth } from '@/contexts/auth'
 
@@ -24,6 +27,8 @@ export function UsersPage() {
   // A failed fetch shows an error, not an empty list.
   const [loadError, setLoadError] = useState(false)
   const [showForm, setShowForm] = useState(false)
+  /** Phones: whose sheet is open (their email, and what can be done with it). */
+  const [sheetFor, setSheetFor] = useState<AdminUser | null>(null)
   // Which row has a deactivate/reactivate request in flight — disables
   // just that row's button so a fast double-click can't fire the mutation
   // twice, without blocking the rest of the table.
@@ -100,8 +105,12 @@ export function UsersPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-[1400px]">
-      <PageHeader
+    <div className={isMobile ? 'px-4 pb-6 pt-1' : 'p-4 md:p-6 space-y-5 max-w-[1400px]'}>
+      {isMobile ? (
+        <PhoneBar>
+          <button type="button" onClick={() => setShowForm(true)} className="bar-add" data-kbd="new" aria-label={t('usersAdmin.addUser')}><Plus size={22} aria-hidden /></button>
+        </PhoneBar>
+      ) : <PageHeader
         icon={ShieldCheck}
         title={t('topbar.titles.users')}
         subtitle={t('usersAdmin.subtitle')}
@@ -111,7 +120,7 @@ export function UsersPage() {
             {t('usersAdmin.addUser')}
           </button>
         }
-      />
+      />}
 
       {/* Always a popup: a short, rarely used form. */}
       {showForm && (
@@ -133,61 +142,12 @@ export function UsersPage() {
         ) : users.length === 0 ? (
           <p className="text-center text-sm text-slate-500 py-12 dark:text-slate-400">{t('usersAdmin.noUsers')}</p>
         ) : isMobile ? (
-          // One card per user, so the action buttons are never clipped.
-          <div className="divide-y divide-slate-50 dark:divide-navy-800/60">
+          <PhoneList className="!mx-0">
             {users.map(u => (
-              <div key={u.id} className="p-4">
-                <div className="font-medium text-navy-900 dark:text-slate-100">
-                  {u.name}
-                  {isMe(u) && <span className="ml-2 align-middle badge bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200">{t('qShell.users.you')}</span>}
-                </div>
-                <div className="text-sm text-slate-500 break-all dark:text-slate-400">{u.email}</div>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                    u.role === 'admin' ? 'bg-navy-50 text-navy-700 dark:bg-navy-500/20 dark:text-navy-100' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
-                  }`}>
-                    {t(`usersAdmin.roles.${u.role}`, { defaultValue: u.role })}
-                  </span>
-                  <span className={`flex items-center gap-1.5 text-xs font-medium ${u.active ? 'text-green-700 dark:text-green-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                    <Circle className={`w-2 h-2 ${u.active ? 'fill-green-400 text-green-400' : 'fill-slate-300 text-slate-300 dark:text-navy-700'}`} />
-                    {u.active ? t('usersAdmin.active') : t('usersAdmin.deactivated')}
-                  </span>
-                </div>
-                {!isMe(u) && (
-                  // 44px tall: these were bare 12px words on a phone.
-                  <div className="flex items-center gap-2 mt-1 -ml-2">
-                    {u.active ? (
-                      <button
-                        onClick={() => setConfirmDeactivate(u)}
-                        disabled={pendingId === u.id}
-                        className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-slate-600 active:bg-red-50 active:text-red-700 dark:text-slate-300 dark:active:bg-red-500/10 dark:active:text-red-400 disabled:opacity-50"
-                      >
-                        <UserX className="w-4 h-4" aria-hidden />
-                        {t('usersAdmin.deactivate')}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => handleReactivate(u)}
-                        disabled={pendingId === u.id}
-                        className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-green-700 active:bg-green-50 dark:text-green-400 dark:active:bg-green-500/10 disabled:opacity-50"
-                      >
-                        <UserCheck className="w-4 h-4" aria-hidden />
-                        {t('usersAdmin.reactivate')}
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setConfirmDelete(u)}
-                      disabled={pendingId === u.id}
-                      className="tap inline-flex items-center px-2 gap-1.5 rounded-lg text-xs font-medium text-slate-500 active:bg-red-50 active:text-red-700 dark:text-slate-400 dark:active:bg-red-500/10 disabled:opacity-50"
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden />
-                      {t('common.delete')}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <PhoneRow key={u.id} name={u.name} meta={u.email} onClick={isMe(u) ? undefined : () => setSheetFor(u)} opens="dialog"
+                badge={isMe(u) ? t('qShell.users.you') : u.active ? t(`usersAdmin.roles.${u.role}`, { defaultValue: u.role }) : t('usersAdmin.deactivated')} />
             ))}
-          </div>
+          </PhoneList>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -258,6 +218,19 @@ export function UsersPage() {
           </table>
         )}
       </div>
+
+      {sheetFor && (
+        <RowSheet title={sheetFor.name} onClose={() => setSheetFor(null)}
+          details={[
+            { label: t('usersAdmin.email'), value: sheetFor.email },
+            { label: t('usersAdmin.role'), value: t(`usersAdmin.roles.${sheetFor.role}`, { defaultValue: sheetFor.role }) },
+            { label: t('common.status'), value: sheetFor.active ? t('usersAdmin.active') : t('usersAdmin.deactivated') },
+          ]}
+          actions={sheetFor.active
+            ? <button type="button" className="btn-ghost" aria-label={t('usersAdmin.deactivate')} onClick={() => { setConfirmDeactivate(sheetFor); setSheetFor(null) }}><UserX aria-hidden /></button>
+            : <button type="button" className="btn-ghost" aria-label={t('usersAdmin.reactivate')} onClick={() => { handleReactivate(sheetFor); setSheetFor(null) }}><UserCheck aria-hidden /></button>}
+          onDelete={() => { setConfirmDelete(sheetFor); setSheetFor(null) }} />
+      )}
 
       {confirmDeactivate && (
         <ConfirmDialog

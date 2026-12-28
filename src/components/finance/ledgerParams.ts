@@ -11,12 +11,20 @@ export function periodParam(p: Pick<Period, 'mode' | 'year' | 'month'>): string 
   return `${p.year}-${String(p.month + 1).padStart(2, '0')}`
 }
 
+/** The same with a range of dates kept ("2026-11-03_2026-11-20"), so a page
+ *  opened from a figure adds up to that figure. */
+export function periodLink(p: Period): string {
+  return p.mode === 'range' ? `${p.from}_${p.to}` : periodParam(p)
+}
+
 export function filtersFromParams(params: URLSearchParams): Partial<LedgerFilters> {
   const out: Partial<LedgerFilters> = {}
   const period = params.get('period')
   if (period === 'all') out.period = currentPeriod('all')
   else if (period && /^\d{4}$/.test(period)) out.period = { ...currentPeriod('year'), year: Number(period) }
   else if (period && /^\d{4}-\d{2}$/.test(period)) out.period = { ...currentPeriod('month'), year: Number(period.slice(0, 4)), month: Number(period.slice(5)) - 1 }
+  const range = period?.match(/^(\d{4}-\d{2}-\d{2})?_(\d{4}-\d{2}-\d{2})?$/)
+  if (range) out.period = { ...currentPeriod('range'), from: range[1] ?? '', to: range[2] ?? '' }
   if (params.get('group')) out.group = params.get('group')!
   if (params.get('q')) out.q = params.get('q')!
   if (params.get('order')) out.order = params.get('order')!

@@ -1,5 +1,6 @@
 import { invoiceAmount, liveDownPayment, balanceDue } from '@/utils/invoiceAmount'
 import { CancelledStamp } from '@/components/print/CancelledStamp'
+import { MovableBullets, type BulletLine } from '@/components/print/MovableBullets'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { useParams } from 'react-router-dom'
@@ -12,6 +13,7 @@ import { invoicesApi, ordersApi } from '@/api'
 import { invoiceHooks } from '@/hooks'
 import { useScaleToFit } from '@/hooks/useScaleToFit'
 import { usePrintLightBody } from '@/hooks/usePrintLightBody'
+import { useLineOrder } from '@/hooks/useLineOrder'
 import { usePrintLayout } from '@/hooks/usePrintLayout'
 import { PrintLayoutPanel, PANEL_ROOM_CLASS } from '@/components/print/PrintLayoutPanel'
 import { PrintToolbar, ZoomButton } from '@/components/print/PrintToolbar'
@@ -53,6 +55,9 @@ const PAGE_STYLE: CSSProperties = {
   width: '210mm', minHeight: '148mm', padding: '18mm 20mm',
   fontFamily: 'Arial, sans-serif', fontSize: '13px', color: '#000',
 }
+
+// The receipt's own TERLAMPIR lines, in their usual order.
+const OWN_LINES = ['sj', 'invoice', 'dp', 'sisa'] as const
 
 // One label width for every "label : value" row, so the colons line up; it
 // grows with the text size (--kw-label, set from the layout).
@@ -292,18 +297,18 @@ export function KwitansiPrintPage() {
     setAmountWords(numberToWordsID(amt).toUpperCase())
   }, [invoice, allInvoices, amountWordsTouched, orderDiscount])
 
-  // Extra TERLAMPIR (attachment) lines, on top of the fixed ones below —
-  // for anything attached to this particular receipt that isn't already
-  // covered (e.g. a packing list, a signed PO copy). Print-only for this
-  // copy, nothing saved.
-  const [extraTerlampir, setExtraTerlampir] = useState<string[]>([])
-  const updateTerlampir = (idx: number, value: string) => {
-    setExtraTerlampir(prev => prev.map((t, i) => (i === idx ? value : t)))
+  // Extra TERLAMPIR (attachment) lines, besides the receipt's own — for
+  // anything attached to this particular receipt that isn't already covered
+  // (e.g. a packing list, a signed PO copy). Print-only for this copy,
+  // nothing saved. All of them can be moved (see `terlampir` below).
+  const lineOrder = useLineOrder('kma-kwitansi-terlampir', OWN_LINES)
+  const [extraTerlampir, setExtraTerlampir] = useState<Record<string, string>>({})
+  const added = useRef(0)
+  const addTerlampir = () => {
+    const key = `x${added.current++}`
+    setExtraTerlampir(prev => ({ ...prev, [key]: '' }))
+    lineOrder.add(key)
   }
-  const removeTerlampir = (idx: number) => {
-    setExtraTerlampir(prev => prev.filter((_, i) => i !== idx))
-  }
-  const addTerlampir = () => setExtraTerlampir(prev => [...prev, ''])
 
   if (isLoading) return <div role="main" className="print-shell p-8"><LoadingState /></div>
   // A failed fetch shows Retry rather than "not found" or a wrong payment status.
@@ -361,6 +366,51 @@ export function KwitansiPrintPage() {
         : pelunasanInvoice
           ? null
           : 'PELUNASAN BELUM DITERBITKAN'
+
+  // ── The TERLAMPIR points, in the order they were put in ──
+  const ownLine: Record<string, string | null> = {
+    sj: 'ASLI SURAT JALAN',
+    invoice: isFullInvoice
+      ? `ASLI INVOICE NO ${invoice.id}`
+      : `ASLI INVOICE NO ${dpInvoice?.id ?? '—'} (D/P) & ${pelunasanInvoice?.id ?? '—'} (PELUNASAN)`,
+    // No D/P line for a 0% DP; the Sisa line is always shown.
+    dp: isFullInvoice ? null
+      : `D/P${dpPercent != null ? ` ${dpPercent}%` : ''} : Rp ${Math.round(dpAmount).toLocaleString('id-ID')}${dpPaidLabel ? ` (${dpPaidLabel})` : ''}`,
+    sisa: `SISA YANG HARUS DI LUNASI : Rp ${Math.round(sisaAmount).toLocaleString('id-ID')}${sisaDueLabel ? ` (${sisaDueLabel})` : ''}`,
+  }
+  const terlampir = lineOrder.order.flatMap((key): BulletLine[] => {
+    const text = ownLine[key]
+    if (text === null) return []
+    if (text !== undefined) return [{ key, name: text, content: text, className: key === 'dp' || key === 'sisa' ? 'font-bold' : '' }]
+    const line = extraTerlampir[key] ?? ''
+    return [{
+      key, name: line || t('printSheet.attachmentPlaceholder'),
+      // Empty stays editable on screen but doesn't print as a bare bullet.
+      className: line.trim() === '' ? 'print:hidden' : '',
+      content: (
+        <span className="flex items-center gap-1.5">
+          <input
+            value={line}
+            onChange={e => { const text = e.target.value.toUpperCase(); setExtraTerlampir(prev => ({ ...prev, [key]: text })) }}
+            placeholder={t('printSheet.attachmentPlaceholder')}
+            aria-label={t('printSheet.attachmentPlaceholder')}
+            style={{ border: 'none', background: 'transparent', font: 'inherit', width: '100%', padding: 0 }}
+            className="placeholder:font-normal placeholder:text-slate-300"
+          />
+          <button
+            type="button"
+            onClick={() => lineOrder.remove(key)}
+            className="print:hidden"
+            title={t('printSheet.removeLine')}
+            aria-label={t('printSheet.removeLine')}
+            style={{ flexShrink: 0, width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', border: 'none', background: '#e2e8f0', color: '#64748b', fontSize: '11px', cursor: 'pointer' }}
+          >
+            ×
+          </button>
+        </span>
+      ),
+    }]
+  })
 
   return (
     <div role="main" className="print-shell">
@@ -475,57 +525,17 @@ export function KwitansiPrintPage() {
                 , TERLAMPIR:
               </div>
               )}
-              <ul className="list-disc m-0 pl-5 space-y-0.5">
-                <li>ASLI SURAT JALAN</li>
-                {isFullInvoice ? (
-                  <li>ASLI INVOICE NO {invoice.id}</li>
-                ) : (
-                  <li>
-                    ASLI INVOICE NO {dpInvoice?.id ?? '—'} (D/P) & {pelunasanInvoice?.id ?? '—'} (PELUNASAN)
-                  </li>
+              <MovableBullets lines={terlampir} onMove={(key, to) => lineOrder.move(key, to, terlampir.map(l => l.key))} />
+              <div className="print:hidden mt-1.5 flex gap-1.5">
+                <button type="button" onClick={addTerlampir} className="sheet-btn" style={{ fontSize: '11px', padding: '3px 8px' }}>
+                  {t('printSheet.addAttachment')}
+                </button>
+                {lineOrder.moved && (
+                  <button type="button" onClick={lineOrder.reset} className="sheet-btn" style={{ fontSize: '11px', padding: '3px 8px' }}>
+                    {t('printSheet.resetOrder')}
+                  </button>
                 )}
-                {/* No D/P line for a 0% DP; the Sisa line is always shown. */}
-                {!isFullInvoice && (
-                  <li className="font-bold">
-                    D/P{dpPercent != null ? ` ${dpPercent}%` : ''} : Rp {Math.round(dpAmount).toLocaleString('id-ID')}
-                    {dpPaidLabel ? ` (${dpPaidLabel})` : ''}
-                  </li>
-                )}
-                <li className="font-bold">
-                  SISA YANG HARUS DI LUNASI : Rp {Math.round(sisaAmount).toLocaleString('id-ID')}
-                  {sisaDueLabel ? ` (${sisaDueLabel})` : ''}
-                </li>
-                {extraTerlampir.map((line, idx) => (
-                  // Empty stays editable on screen but doesn't print as a bare bullet.
-                  <li key={idx} className={`flex items-center gap-1.5 ${line.trim() === '' ? 'print:hidden' : ''}`}>
-                    <input
-                      value={line}
-                      onChange={e => updateTerlampir(idx, e.target.value.toUpperCase())}
-                      placeholder={t('printSheet.attachmentPlaceholder')}
-                      style={{ border: 'none', background: 'transparent', font: 'inherit', width: '100%', padding: 0 }}
-                      className="placeholder:font-normal placeholder:text-slate-300"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeTerlampir(idx)}
-                      className="print:hidden"
-                      title={t('printSheet.removeLine')}
-                      aria-label={t('printSheet.removeLine')}
-                      style={{ flexShrink: 0, width: '16px', height: '16px', lineHeight: '16px', textAlign: 'center', borderRadius: '999px', border: 'none', background: '#e2e8f0', color: '#64748b', fontSize: '11px', cursor: 'pointer' }}
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={addTerlampir}
-                className="print:hidden sheet-btn flex items-center gap-1.5"
-                style={{ marginTop: '6px', fontSize: '11px', padding: '3px 8px' }}
-              >
-                {t('printSheet.addAttachment')}
-              </button>
+              </div>
             </div>
 
             <div className="px-4" style={{ paddingTop: `${gap(16)}px`, paddingBottom: `${gap(16)}px` }}>

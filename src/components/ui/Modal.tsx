@@ -83,14 +83,14 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
 
   const header = (
     <>
-      <h2 id={titleId} className="font-display font-semibold text-navy-900 text-base dark:text-slate-50">{title}</h2>
+      <h2 id={titleId} className={`min-w-0 font-semibold text-navy-900 dark:text-slate-50 ${isMobile ? 'text-lg leading-snug' : 'font-display text-base'}`}>{title}</h2>
       <button
         type="button"
-        className={`btn-ghost ${isMobile ? '!w-10 !h-10 !p-0 -mr-2' : '!px-2 !py-1.5'}`}
+        className={isMobile ? 'bar-btn -mr-2.5' : 'btn-ghost !px-2 !py-1.5'}
         onClick={guardedClose}
         aria-label={t('common.close')}
       >
-        <X className="w-4 h-4" />
+        <X size={isMobile ? 20 : 16} aria-hidden />
       </button>
     </>
   )
@@ -118,7 +118,7 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
   if (isMobile) {
     return createPortal(
       <div
-        className="fixed inset-0 z-50 flex items-end bg-navy-950/30 backdrop-blur-sm fade-in"
+        className="fixed inset-0 z-50 flex items-end bg-navy-950/40 fade-in"
         onClick={e => e.target === e.currentTarget && guardedClose()}
       >
         {/* Inline max-height, not a `vh` class: `vh` stays sized to the
@@ -140,7 +140,7 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
           <div ref={contentRef} className="overflow-y-auto flex-1 px-5 pb-6 short:pb-2
             [&_.form-actions]:sticky [&_.form-actions]:-bottom-6 [&_.form-actions]:z-[1] [&_.form-actions]:-mx-5 [&_.form-actions]:px-5 [&_.form-actions]:py-3 [&_.form-actions]:pb-6
             short:[&_.form-actions]:-bottom-2 short:[&_.form-actions]:py-2 short:[&_.form-actions]:pb-2
-            [&_.form-actions]:bg-white dark:[&_.form-actions]:bg-navy-900 [&_.form-actions]:border-t [&_.form-actions]:border-slate-100 dark:[&_.form-actions]:border-navy-800">{children}</div>
+            [&_.form-actions]:bg-white dark:[&_.form-actions]:bg-navy-900 [&_.form-actions]:shadow-[0_-10px_18px_-14px_rgba(19,26,50,0.28)] dark:[&_.form-actions]:shadow-none">{children}</div>
         </div>
         {discard}
       </div>,

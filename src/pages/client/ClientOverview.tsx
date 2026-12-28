@@ -13,6 +13,9 @@ import { formatRp } from '@/utils/money'
 import { isPastDue } from '@/utils/orderStatus'
 import { isOpenQuotation, newestQuotations, quotationTotal } from '@/utils/quotation'
 import { waLink } from '@/utils/whatsapp'
+import { niceName } from '@/utils/niceName'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { PhoneFact, PhoneFold, PhoneList, PhoneRow, PhoneSection } from '@/components/ui/phone'
 import type { ClientOrders } from './useClientOrders'
 
 const SHOWN = 6
@@ -30,6 +33,7 @@ export function ClientOverview({ clientId, data, contacts, onTab, onNewOrder }: 
 }) {
   const { t } = useTranslation()
   const locale = useDateLocale()
+  const isMobile = useIsMobile()
   const { standings } = useOrderStandings()
   const { data: items = [] } = itemHooks.useList()
   const { orders, value, payable, owed, credits } = data
@@ -91,6 +95,67 @@ export function ClientOverview({ clientId, data, contacts, onTab, onNewOrder }: 
       note: last?.date ? t('clientOverview.daysAgo', { count: Math.max(0, differenceInCalendarDays(new Date(), new Date(last.date))) }) : t('clientOverview.noOrders'),
     },
   ]
+
+  // A phone: how they stand in a few lines, then the same parts as rows.
+  if (isMobile) {
+    const red = 'text-red-600 dark:text-red-400'
+    return (
+      <div>
+        <PhoneList>
+          <PhoneFact label={t('clientOverview.owed')} value={!owed ? t('clientOverview.nothingOwed') : <span className={overdue.length ? red : ''}>{formatRp(owed)}
+            {overdue.length > 0 && <span className="block text-sm">{t('clientOverview.overdueOf', { late: overdue.length, count: unpaid.length })}</span>}</span>} />
+          {credit > 0 && <PhoneFact label={t('clientOverview.credit')} value={formatRp(credit)} onClick={() => onTab('orders')} />}
+          <PhoneFact label={stats[2].label} value={stats[2].value} />
+          <PhoneFact label={t('clientOverview.lastOrder')} value={last?.date ? day(last.date) : t('clientOverview.noOrders')} />
+        </PhoneList>
+        <PhoneSection title={t('clientOverview.running')} aside={orders.length > 0 && <button type="button" className="text-btn" onClick={() => onTab('orders')}>{t('clientOverview.allOrders')}</button>}>
+          {running.length ? (
+            <PhoneList>
+              {running.slice(0, SHOWN).map(o => {
+                const s = standings.get(o.id)!
+                return <PhoneRow key={o.id} name={o.id} to={`/orders/${encodeURIComponent(o.id)}`}
+                  amount={value.get(o.id) ? formatRp(value.get(o.id)!) : null} meta={t(`orderStage.stages.${s.stage}`)}
+                  badge={s.daysLeft != null && <DeadlineText deadline={o.deadline} daysLeft={s.daysLeft} compact />} />
+              })}
+            </PhoneList>
+          ) : <p className="pt-1 text-sm text-slate-500 dark:text-slate-400">{live.length ? t('clientOverview.noneRunning') : t('clientsArea.orders.none')}</p>}
+        </PhoneSection>
+        {offers.length > 0 && (
+          <PhoneSection title={t('quotations.title')}>
+            <PhoneList>
+              {offers.slice(0, SHOWN).map(q => <PhoneRow key={q.id} name={q.id} to={`/quotations/${encodeURIComponent(q.id)}`} amount={formatRp(quotationTotal(q))}
+                meta={q.valid_until ? t('quotations.validUntil', { date: day(q.valid_until) }) : day(q.date)} badge={<QuotationStatus quotation={q} />} />)}
+            </PhoneList>
+          </PhoneSection>
+        )}
+        {unpaid.length > 0 && (
+          <PhoneSection title={t('clientOverview.unpaid')}>
+            <PhoneList>
+              {unpaid.slice(0, SHOWN).map(({ invoice, left }) => {
+                const lateBy = isPastDue(invoice) ? differenceInCalendarDays(new Date(), new Date(invoice.due_date!)) : 0
+                return <PhoneRow key={invoice.id} name={invoice.id} to={`/invoice/${encodeURIComponent(invoice.id)}`} amount={formatRp(left)}
+                  meta={lateBy ? <span className={red}>{t('dashboard.overdueBy', { count: lateBy })}</span> : invoice.due_date ? t('orders.detail.payment.dueOn', { date: day(invoice.due_date) }) : t('orders.detail.payment.noDueDate')} />
+              })}
+            </PhoneList>
+            {unpaid.length > SHOWN && <p className="pt-2 text-sm text-slate-500 dark:text-slate-400">{t('todo.more', { count: unpaid.length - SHOWN })}</p>}
+          </PhoneSection>
+        )}
+        <PhoneSection title={t('clientsArea.contactsTitle')} aside={<button type="button" className="text-btn" onClick={() => onTab('contacts')}>{people.length ? t('clientOverview.allContacts') : t('clientsArea.contact.addContact')}</button>}>
+          {people.length ? <ul className="-mx-4">{people.slice(0, 3).map(c => <Person key={c.id} contact={c} phone />)}</ul>
+            : <p className="pt-1 text-sm text-slate-500 dark:text-slate-400">{t('clientOverview.noContacts')}</p>}
+        </PhoneSection>
+        {usual.length > 0 && (
+          <div className="mt-7">
+            <PhoneFold title={t('clientOverview.usual')} summary={niceName(usual[0].name)}>
+              <PhoneList>
+                {usual.slice(0, 5).map(u => <PhoneRow key={u.name} wrap name={niceName(u.name)} amount={formatRp(u.price)} meta={t('clientOverview.usualLine', { qty: groupDigits(String(u.qty)), count: u.orders.size })} />)}
+              </PhoneList>
+            </PhoneFold>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   const card = 'card overflow-hidden'
   const head = 'flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5'
@@ -234,12 +299,24 @@ export function ClientOverview({ clientId, data, contacts, onTab, onNewOrder }: 
 }
 
 /** A contact with the ways to reach them as buttons. */
-function Person({ contact: c }: { contact: ClientContact }) {
+function Person({ contact: c, phone = false }: { contact: ClientContact; phone?: boolean }) {
   const { t } = useTranslation()
   const wa = waLink(c.phone_number, '')
-  const btn = 'inline-flex h-11 w-11 dock:h-8 dock:w-8 items-center justify-center rounded-lg text-navy-600 hover:bg-slate-100 dark:text-navy-200 dark:hover:bg-white/10'
+  const btn = phone ? 'bar-btn' : 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-navy-600 hover:bg-slate-100 dark:text-navy-200 dark:hover:bg-white/10'
   // Only a plain address becomes a link (see the contacts tab).
   const mail = c.email && /^[^\s@?&#/:]+@[^\s@?&#/:]+\.[^\s@?&#/:]+$/.test(c.email.trim()) ? c.email.trim() : null
+  if (phone) {
+    return (
+      <li className="flex items-center gap-1 py-2 pl-4 pr-1.5">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-medium text-navy-900 dark:text-slate-50">{niceName(c.name)}</span>
+          {(c.role || c.phone_number) && <span className="block truncate text-sm text-slate-500 dark:text-slate-400">{[niceName(c.role), c.phone_number].filter(Boolean).join(' · ')}</span>}
+        </span>
+        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={btn} title={t('clientOverview.whatsapp', { name: c.name })} aria-label={t('clientOverview.whatsapp', { name: c.name })}><MessageCircle size={21} strokeWidth={1.75} aria-hidden /></a>}
+        {c.phone_number && <a href={`tel:${c.phone_number.replace(/[^\d+]/g, '')}`} className={btn} title={t('qOrders.callContact', { name: c.name })} aria-label={t('qOrders.callContact', { name: c.name })}><Phone size={20} strokeWidth={1.75} aria-hidden /></a>}
+      </li>
+    )
+  }
   return (
     <li className="flex items-center gap-2 border-t border-slate-100 py-1.5 pl-4 pr-2 dark:border-navy-800">
       <span className="flex-1 min-w-0 py-1">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/auth'
+import { useNoteRecent } from '@/hooks/useRecentRecords'
 import { anyDialogOpen } from '@/hooks/useDialog'
 import { isTyping } from '@/utils/isTyping'
 import { findMarked, inCell } from '@/utils/shortcuts'
@@ -25,13 +26,16 @@ export function KeyboardShortcuts() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [jumpOpen, setJumpOpen] = useState(false)
+  const [jumpFor, setJumpFor] = useState('')
   const [helpOpen, setHelpOpen] = useState(false)
   const isAdmin = user?.role === 'admin'
   const signedIn = !!user
+  useNoteRecent(user?.id)
 
   useEffect(() => {
     if (!signedIn) return
-    const openJump = () => { setHelpOpen(false); setJumpOpen(true) }
+    const openJump = (query = '') => { setHelpOpen(false); setJumpFor(query); setJumpOpen(true) }
+    const onJump = (e: Event) => openJump((e as CustomEvent<string>).detail ?? '')
     const openHelp = () => { setJumpOpen(false); setHelpOpen(true) }
 
     const onKey = (e: KeyboardEvent) => {
@@ -77,11 +81,11 @@ export function KeyboardShortcuts() {
     }
 
     window.addEventListener('keydown', onKey)
-    window.addEventListener('kma:jump-to', openJump)
+    window.addEventListener('kma:jump-to', onJump)
     window.addEventListener('kma:shortcuts-help', openHelp)
     return () => {
       window.removeEventListener('keydown', onKey)
-      window.removeEventListener('kma:jump-to', openJump)
+      window.removeEventListener('kma:jump-to', onJump)
       window.removeEventListener('kma:shortcuts-help', openHelp)
     }
   }, [signedIn, isAdmin, navigate])
@@ -89,7 +93,7 @@ export function KeyboardShortcuts() {
   if (!signedIn) return null
   return (
     <>
-      {jumpOpen && <JumpTo onClose={() => setJumpOpen(false)} onShowShortcuts={() => setHelpOpen(true)} isAdmin={isAdmin} />}
+      {jumpOpen && <JumpTo initial={jumpFor} onClose={() => setJumpOpen(false)} onShowShortcuts={() => setHelpOpen(true)} isAdmin={isAdmin} />}
       {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} isAdmin={isAdmin} />}
     </>
   )

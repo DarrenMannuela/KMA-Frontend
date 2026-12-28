@@ -57,7 +57,7 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, menu, pinn
   if (!isMobile) {
     return (
       <>
-        <div ref={barRef} data-print-toolbar className="print:hidden sticky top-0 z-10">
+        <div ref={barRef} data-print-toolbar className="app-type print:hidden sticky top-0 z-10">
         <div className="bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-700 px-6 py-3 flex items-center gap-3 flex-wrap">
           <button onClick={onBack} className="btn-secondary flex items-center gap-1.5 text-sm">
             <ArrowLeft size={14} /> {t('printToolbar.back')}
@@ -81,7 +81,7 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, menu, pinn
 
   return (
     <>
-      <div data-print-toolbar className="print:hidden sticky top-0 z-10 bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-700 px-1.5 py-1.5 flex items-center gap-1">
+      <div data-print-toolbar className="app-type print:hidden sticky top-0 z-10 bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-700 px-1.5 py-1.5 flex items-center gap-1">
         <button onClick={onBack} className="btn-ghost !px-0" aria-label={t('printToolbar.back')} title={t('printToolbar.back')}>
           <ArrowLeft size={20} />
         </button>
@@ -160,7 +160,7 @@ function ToolsSheet({ children, onClose }: { children: React.ReactNode; onClose:
   const panelRef = useRef<HTMLDivElement>(null)
   useDialog(panelRef, onClose)
   return (
-    <div className="print:hidden fixed inset-0 z-40 flex items-end bg-navy-950/30 backdrop-blur-sm fade-in" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="app-type print:hidden fixed inset-0 z-40 flex items-end bg-navy-950/40 fade-in" onClick={e => e.target === e.currentTarget && onClose()}>
       <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t('printToolbar.tools')} tabIndex={-1}
         className="w-full max-h-[75vh] overflow-y-auto bg-white dark:bg-navy-900 rounded-t-2xl shadow-2xl slide-up outline-none pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="sticky top-0 bg-white dark:bg-navy-900 flex items-center justify-between px-4 pt-3 pb-2 border-b border-slate-100 dark:border-navy-800">

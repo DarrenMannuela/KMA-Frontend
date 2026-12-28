@@ -4,8 +4,10 @@ import { useBack } from '@/hooks/useBack'
 import { useTranslation } from 'react-i18next'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useQuery } from '@tanstack/react-query'
+import { CalendarClock } from 'lucide-react'
 import { format } from 'date-fns'
 import { deliveryApi, deliveryItemApi } from '@/api'
+import { useDeliveryDate } from '@/hooks/useDeliveryDate'
 import { useScaleToFit } from '@/hooks/useScaleToFit'
 import { usePrintLightBody } from '@/hooks/usePrintLightBody'
 import { usePrintLayout } from '@/hooks/usePrintLayout'
@@ -88,6 +90,7 @@ export function DeliveryPrintPage() {
   // The DO and the SJ each have their own layout (see the Layout panel).
   const printLayout = usePrintLayout(delivery?.type === 'DO' ? 'do' : 'sj')
   const [layoutOpen, setLayoutOpen] = useState(false)
+  const moving = useDeliveryDate()
 
   if (isLoading || itemsLoading) return <div role="main" className="print-shell p-8"><LoadingState /></div>
   // A failed fetch (delivery or items) shows Retry, never an empty slip.
@@ -113,13 +116,18 @@ export function DeliveryPrintPage() {
     <div role="main" className="print-shell">
       {/* Toolbar — hidden when printing */}
       <PrintToolbar
-        // A phone's short row cut "Delivery Order — 21/KMA/DO/26" to
-        // "Delivery Order –": there the number goes first, after DO / SJ.
-        title={<>{zoom.isMobile ? (isDO ? 'DO' : 'SJ') : isDO ? 'Delivery Order' : 'Surat Jalan'} {zoom.isMobile ? '' : '— '}{delivery.id}{slips.length > 1 && !zoom.isMobile && ` · ${t(isDO ? 'delivery.boxCount' : 'delivery.packageCount', { count: slips.length })}`}</>}
+        // A phone's short row has room for the number alone, which says
+        // whether it's a DO or an SJ ("90/KMA/DO/26") by itself.
+        title={<>{!zoom.isMobile && <>{isDO ? 'Delivery Order' : 'Surat Jalan'} — </>}{delivery.id}{slips.length > 1 && !zoom.isMobile && ` · ${t(isDO ? 'delivery.boxCount' : 'delivery.packageCount', { count: slips.length })}`}</>}
         onBack={back}
         onPrint={() => window.print()}
         layout={{ state: printLayout, open: layoutOpen, onToggle: () => setLayoutOpen(o => !o) }}
+        // The day on the paper is read here, just before it's printed.
+        tools={<button type="button" data-close-tools onClick={() => moving.ask(delivery)} className={zoom.isMobile ? 'menu-item' : 'btn-secondary flex items-center gap-1.5 text-sm'}>
+          <CalendarClock size={zoom.isMobile ? 16 : 14} aria-hidden /> {t('deliveryDate.change')}
+        </button>}
       />
+      {moving.dialog}
       <PrintLayoutPanel docType={isDO ? 'do' : 'sj'} state={printLayout} open={layoutOpen} onClose={() => setLayoutOpen(false)} />
 
       {/* The sheets are a fixed physical width: they scroll (and are scaled to fit,

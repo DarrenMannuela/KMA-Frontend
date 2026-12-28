@@ -61,6 +61,12 @@
       "moveAmount": "Pindahkan {{amount}}",
       "nowhere": "Belum ada invoice lain klien ini yang menunggu dibayar: kelebihan ini bisa dipakai untuk invoice berikutnya, atau dikembalikan.",
       "how": "Memindahkannya memecah baris Bukti Kas yang membayar lebih, jadi uangnya tetap dihitung sekali, pada tanggal diterimanya. Bisa diurungkan."
+    },
+    "deleteClient": "Hapus klien",
+    "tabs": {
+      "orders": "Pesanan",
+      "catalogue": "Katalog",
+      "contacts": "Kontak"
     }
   },
   "catalogue": {
@@ -168,7 +174,12 @@
       "loading": "Memuat barang…",
       "errorWhat": "barang ini",
       "errorWhatPrices": "harga",
-      "backToCatalogue": "Kembali ke katalog"
+      "backToCatalogue": "Kembali ke katalog",
+      "noPriceYet": "Belum ada harga.",
+      "fromDay": "Berlaku {{date}}",
+      "priceOf": "Harga {{year}}",
+      "fromYear": "dari {{year}}",
+      "listedAt": "katalog {{price}}"
     },
     "add": {
       "added": "{{name}} ditambahkan",
@@ -228,7 +239,12 @@
       "replaces": "mengganti {{amount}}",
       "preview": "Harga baru per barang",
       "save_other": "Simpan {{count}} harga untuk {{year}}"
-    }
+    },
+    "from": "mulai",
+    "noPrice": "Belum ada harga",
+    "pricesOf": "Harga {{year}}, ketuk untuk mengubah",
+    "notListedShort": "Dipesan, belum di katalog",
+    "searchItems": "Cari barang"
   },
   "invoiceForm": {
     "created": "Invoice dibuat",
@@ -363,13 +379,15 @@
       "addItems": "tambahkan barang pesanan",
       "shipRest": "kirim sisa {{count}} pcs",
       "recordOrShip": "catat produksi di Kas Bon, atau langsung kirim",
-      "makeCodInvoice": "buat invoice COD"
+      "makeCodInvoice": "buat invoice COD",
+      "markDelivered": "tandai terkirim kalau barangnya sudah sampai"
     },
     "noItems": "belum ada barang",
     "cancelled": "dibatalkan {{date}}, berhenti di sini",
     "invoiceCancelled": "dibatalkan",
-    "partial": "sebagian · {{shipped}}/{{ordered}}",
-    "noKasBonShipped": "tanpa Kas Bon terhubung"
+    "partial": "sebagian di DO · {{shipped}}/{{ordered}}",
+    "noKasBonShipped": "tanpa Kas Bon terhubung",
+    "allSteps": "Semua langkah"
   },
   "priceListPrint": {
     "title": "Daftar Harga {{year}} — {{client}}",

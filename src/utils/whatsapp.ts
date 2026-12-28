@@ -1,5 +1,9 @@
 import { formatRp } from '@/utils/money'
-import type { ClientContact } from '@/types'
+import { format } from 'date-fns'
+import { id as idLocale } from 'date-fns/locale'
+import type { ClientContact, Order } from '@/types'
+import { daysFromToday, localDay } from '@/utils/MonthUtils'
+import type { OrderStanding } from '@/utils/orderJourney'
 
 /** The phone number to message for a client: the contact flagged primary,
  *  or the first contact on file with a number if none is flagged, or null
@@ -44,4 +48,23 @@ export function overdueReminderMessage({ clientName, invoiceId, orderId, daysLat
   amount: number
 }): string {
   return `Halo ${clientName}, mengingatkan kembali bahwa invoice ${invoiceId} (pesanan ${orderId}) sebesar ${formatRp(amount)} sudah jatuh tempo ${daysLate} hari. Mohon konfirmasi pembayarannya ya. Terima kasih — Kreasi Makmur Abadi`
+}
+
+/** Where a client's order stands, to tell them before they ask. In Bahasa
+ *  Indonesia like the reminder above, and with no amounts: who asks after an
+ *  order is often not who pays for it. A date that has already slipped is
+ *  left out, for whoever sends it to explain in their own words. */
+export function orderUpdateMessage(order: Order, standing: OrderStanding): string {
+  const day = (d: string) => format(new Date(`${localDay(d)}T00:00`), 'EEEE, d MMMM yyyy', { locale: idLocale })
+  const ahead = order.deadline && daysFromToday(order.deadline) >= 0 ? order.deadline : null
+  const { stage, shipped, ordered, shipDay } = standing
+  const goods = shipped > 0 && shipped < ordered ? `sebagian (${shipped} dari ${ordered} pcs) ` : ''
+  const news = order.delivered_at ? `sudah terkirim ${day(order.delivered_at)}. Kalau ada yang kurang atau perlu diperbaiki, kabari kami ya.`
+    : stage === 'delivering' && shipDay ? (
+      daysFromToday(shipDay) > 0 ? `${goods}sudah siap dan akan dikirim ${day(shipDay)}.`
+        : daysFromToday(shipDay) === 0 ? `${goods}dikirim hari ini.`
+        : `${goods}sudah dikirim ${day(shipDay)}. Mohon kabari kami kalau sudah diterima ya.`)
+    : stage === 'production' ? `sedang diproduksi${ahead ? `, rencananya dikirim paling lambat ${day(ahead)}` : ''}.`
+    : `sudah kami terima${ahead ? `, rencananya dikirim paling lambat ${day(ahead)}` : ''}.`
+  return `Halo ${order.company ?? ''}, kabar pesanan ${order.id}${order.po_number ? ` (PO ${order.po_number})` : ''}: ${news} Terima kasih — Kreasi Makmur Abadi`
 }

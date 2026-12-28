@@ -67,7 +67,8 @@
     "showMoreLeft": "Show more ({{n}} left)",
     "clearSearch": "Clear search",
     "clearFilters": "Clear filters",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "searchEverything": "Search everything for “{{query}}”"
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -242,8 +243,11 @@
         "invoiceCancelled": "Cancelled with the order",
         "neverInvoiced": "Cancelled before any invoice was made."
       },
-      "shippedLeft": "{{shipped}} shipped · {{left}} left",
-      "allShipped": "all {{shipped}} shipped"
+      "allShipped": "all {{shipped}} shipped",
+      "itemsShort": "Items",
+      "moreItems_one": "Show {{count}} more item",
+      "moreItems_other": "Show {{count}} more items",
+      "deleteOrder": "Delete order"
     },
     "itemForm": {
       "duplicatedFrom": "Duplicated from {{name}} ({{size}}) — modify as needed.",
@@ -300,7 +304,6 @@
     "formTitleEdit": "Edit Delivery",
     "deleteConfirm": "Delete delivery {{id}}?",
     "viewContents": "View contents",
-    "printDeliveryOrder": "Print delivery order",
     "columns": {
       "deliveryId": "Delivery ID",
       "company": "Company",
@@ -328,24 +331,24 @@
       "orderOptional": "Order (optional)",
       "selectOrder": "Select order…",
       "noLinkedOrder": "No linked order…",
-      "doOrderHint": "Box contents can only be picked from this order's items, up to what's left to deliver. Company, PO Number, and Client below fill in from the order — edit them directly if this delivery needs different values.",
+      "doOrderHint": "Fills in the company, PO number and client below.",
       "willAutoAdd": "Will auto-add on create:",
       "noInvoicesNoAutoAdd": "No invoices found yet for this order, and it has no PO number — nothing will be auto-added.",
-      "sjOrderHint": "Linking an order auto-adds its kwitansi, invoice, and PO copy as documents once created.",
+      "sjOrderHint": "This order's kwitansi, invoice and PO copy are added as documents.",
       "doNumber": "Delivery Order No.",
       "sjNumber": "Surat Jalan No.",
       "resetIdTitle": "Reset to suggested next number",
       "idUnverified": "Couldn't check existing delivery numbers — this ID isn't verified as unique yet. The server will still reject a duplicate on submit.",
       "idExists": "A delivery with this ID already exists — pick a different number.",
-      "idSuggested": "Auto-suggested as next {{type}} number for {{year}} — edit if needed.",
+      "idSuggested": "The next {{type}} number for {{year}}.",
       "client": "Client",
       "noLinkedClient": "No linked client (free-text company only)…",
-      "clientHintFromOrder": "Filled in from the linked order above — change it here if this delivery's client differs.",
-      "clientHint": "Linking a client ties this delivery to their record in Clients.",
+      "clientHintFromOrder": "Filled in from the order above.",
+      "clientHint": "Ties this delivery to the client's record.",
       "contactOptional": "Contact (optional)",
       "noSpecificContact": "No specific contact…",
       "primary": "Primary",
-      "contactHint": "Fills in Contact Person, Phone Number, and Delivery Address (if this contact has one saved) below — still editable, or leave unpicked to type them directly.",
+      "contactHint": "Fills in the contact, phone and address below.",
       "companyLabel": "Company (NAMA)",
       "companyPlaceholder": "e.g. The 101 Darmawangsa",
       "address": "Delivery Address",
@@ -355,8 +358,8 @@
       "contactPerson": "Contact Person",
       "contactPersonPlaceholder": "e.g. Ibu Tuti",
       "phoneNumber": "Phone Number",
-      "doNoteAfterCreate": "After creating, go to Delivery Orders to add item contents per box.",
-      "sjNoteAfterCreate": "After creating, go to Surat Jalan to list the documents included (mock ups, invoices, receipts).",
+      "doNoteAfterCreate": "Its page opens once it is created, ready for the boxes.",
+      "sjNoteAfterCreate": "Its page opens once it is created, ready for the documents.",
       "updateDelivery": "Update Delivery",
       "createDeliveryOrder": "Create Delivery Order",
       "createSuratJalan": "Create Surat Jalan",
@@ -446,12 +449,16 @@
       "addAllPartly": "Added {{added}} of {{total}} lines, then stopped: {{message}}",
       "splitTitle": "Split into another box",
       "splitFrom": "Moving part of {{name}} ({{amount}} in box {{box}}): the amount below comes off that line.",
-      "splitMax": "At most {{max}} can move; the rest stays in its box"
+      "splitMax": "At most {{max}} can move; the rest stays in its box",
+      "contents": "Contents",
+      "noneYet": "Nothing in it yet.",
+      "recapShort": "Total by item"
     },
     "boxCount_one": "{{count}} box",
     "boxCount_other": "{{count}} boxes",
     "packageCount_one": "{{count}} package",
-    "packageCount_other": "{{count}} packages"
+    "packageCount_other": "{{count}} packages",
+    "deleteDelivery": "Delete delivery"
   },
   "finance": {
     "periodPicker": {
@@ -508,8 +515,7 @@
     "invoiced": "Invoiced",
     "costs": "Costs",
     "aria": "Invoiced and costs, month by month, for the last six months",
-    "hint": "Left bar invoiced, right bar costs; the figure under each month is its profit. Hover or tap a month for the breakdown.",
-    "hintTouch": "Left bar invoiced, right bar costs; the figure under each month is its profit. Tap a month, or drag across them, for its breakdown below."
+    "hint": "Left bar invoiced, right bar costs; the figure under each month is its profit. Hover or tap a month for the breakdown."
   },
   "invoiceSheet": {
     "nameFirst": "Type the KETERANGAN first, then its size, qty and price.",
@@ -538,9 +544,7 @@
     "resetWidths": "Reset column widths",
     "rowResizeHint": "Drag to change the row's height; double-click to reset"
   },
-  "ordersTabs": {
-    "sectionTitle": "Orders section"
-  },
+  "ordersTabs": {},
   "invoiceFormat": {
     "title": "Format",
     "cell": "Cell",

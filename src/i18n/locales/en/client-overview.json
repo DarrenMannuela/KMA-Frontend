@@ -35,6 +35,7 @@
       "owed": "Unpaid",
       "lastOrder": "Last order",
       "details": "Details"
-    }
+    },
+    "credit": "Credit"
   }
 }

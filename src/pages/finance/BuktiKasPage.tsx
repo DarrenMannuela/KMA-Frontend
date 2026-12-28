@@ -5,12 +5,18 @@ import { Download, Plus, Pencil, Search, Trash2, X } from 'lucide-react'
 import { ConfirmDialog, Form, FormField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
+import { ActionMenu } from '@/components/ui/ActionMenu'
+import { PhoneList, PhoneListHeading, PhoneRow } from '@/components/ui/phone'
+import { PocketHead } from '@/components/finance/PocketHead'
+import { PhoneSearch } from '@/components/ui/PhoneSearch'
+import { PhoneBar } from '@/components/layout/PhoneBar'
+import { niceName } from '@/utils/niceName'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { buktiKasHooks, orderHooks, invoiceHooks } from '@/hooks'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { suggestNextBuktiKasId } from '@/utils/BuktiKasId'
-import { todayISODate, formatDateShort, localDay } from '@/utils/MonthUtils'
+import { todayISODate, formatDateShort, formatDay, localDay } from '@/utils/MonthUtils'
 import { inPeriod, matchesSearch, orderLabel, previousPeriod, type Period } from '@/components/finance/ledgerModel'
 import { PeriodPicker } from '@/components/finance/PeriodPicker'
 import { currentPeriod, periodLabel, periodSlug } from '@/components/finance/period'
@@ -112,35 +118,48 @@ export function BuktiKasPage() {
   if (isLoading) return <LoadingState label={t('buktiKas.loading')} />
   if (isError) return <div className="p-4 md:p-6"><div className="card"><ErrorState what="Bukti Kas" onRetry={refetch} /></div></div>
 
+  const download = () => exportLedger(`Bukti Kas ${allMonths ? 'all' : periodSlug(period)}`, [buktiKasSheet(shownRows, orders)])
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px]">
-      <div className="card divide-y divide-slate-100 dark:divide-navy-800">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
-            <span className="text-xl font-semibold text-navy-900 font-mono tabular-nums dark:text-slate-50">{formatRp(shownTotal)}</span>
-            <span className="text-sm text-slate-500 dark:text-slate-400">{t('buktiKas.summary', { count: shown.length, period: allMonths ? t('ledger.allMonths') : periodLabel(period) })}</span>
+    <div className={isMobile ? 'px-4 pb-6' : 'p-4 md:p-6 space-y-4 max-w-[1400px]'}>
+      {isMobile ? (<>
+        <PhoneBar>
+          <ActionMenu label={t('common.actions')}>
+            <button type="button" className="menu-item" disabled={!shown.length} onClick={download}><Download aria-hidden /> {t('ledger.export')}</button>
+          </ActionMenu>
+          <button type="button" className="bar-add ml-1" onClick={() => setFormFor({})} aria-label={t('common.addNew')} data-kbd="new"><Plus size={22} aria-hidden /></button>
+        </PhoneBar>
+        <PocketHead title={t('topbar.titles.buktiKas')} period={<PeriodPicker value={period} onChange={setPeriod} />} amount={formatRp(shownTotal)} note={`${shown.length} Bukti Kas`} />
+        <div className="mt-4"><PhoneSearch label={t('buktiKas.search')} value={search} onChange={setSearch} /></div>
+        {allMonths && <p role="status" className="px-1 pt-2 text-sm text-slate-600 dark:text-slate-300">{t('ledger.searchAllMonths', { period: periodLabel(period) })}</p>}
+      </>) : (
+        <div className="card divide-y divide-slate-100 dark:divide-navy-800">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <div className="flex flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0 dock:flex-initial">
+              <span className="text-xl font-semibold text-navy-900 font-mono tabular-nums dark:text-slate-50">{formatRp(shownTotal)}</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">{t('buktiKas.summary', { count: shown.length, period: allMonths ? t('ledger.allMonths') : periodLabel(period) })}</span>
+            </div>
+            <div className="flex items-center gap-2 ml-auto self-start">
+              <button className="btn-secondary btn-sm" disabled={!shown.length} title={t('ledger.exportTitle')} aria-label={t('ledger.export')}
+                onClick={download}>
+                <Download size={14} aria-hidden /> {t('ledger.export')}
+              </button>
+              <button className="btn-primary btn-sm" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
+                <Plus size={14} aria-hidden /> {t('common.addNew')}
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
-            <button className="btn-secondary dock:btn-sm" disabled={!shown.length} title={t('ledger.exportTitle')}
-              onClick={() => exportLedger(`Bukti Kas ${allMonths ? 'all' : periodSlug(period)}`, [buktiKasSheet(shownRows, orders)])}>
-              <Download size={14} aria-hidden /> {t('ledger.export')}
-            </button>
-            <button className="btn-primary dock:btn-sm flex-1 sm:flex-none justify-center" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
-              <Plus size={14} aria-hidden /> {t('common.addNew')}
-            </button>
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 dock:gap-2.5">
+            <div className="relative flex-1 min-w-[9rem] dock:min-w-[12rem]">
+              <Search size={14} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input className="field !pl-8 !py-1.5" data-kbd="search" aria-keyshortcuts="/" aria-label={t('buktiKas.search')}
+                placeholder={`${t('buktiKas.search')}   /`} value={search} onChange={e => setSearch(e.target.value)} />
+              {search && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300" onClick={() => setSearch('')} aria-label={t('ledger.clearSearch')}><X size={14} /></button>}
+            </div>
+            <PeriodPicker value={period} onChange={setPeriod} />
+            {allMonths && <p className="w-full text-xs text-slate-500 dark:text-slate-400">{t('ledger.searchAllMonths', { period: periodLabel(period) })}</p>}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
-          <div className="relative flex-1 min-w-[12rem]">
-            <Search size={14} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input className="field !pl-8 !py-1.5" data-kbd="search" aria-keyshortcuts="/" aria-label={t('buktiKas.search')}
-              placeholder={isMobile ? t('buktiKas.search') : `${t('buktiKas.search')}   /`} value={search} onChange={e => setSearch(e.target.value)} />
-            {search && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300" onClick={() => setSearch('')} aria-label={t('ledger.clearSearch')}><X size={14} /></button>}
-          </div>
-          <PeriodPicker value={period} onChange={setPeriod} />
-          {allMonths && <p className="w-full text-xs text-slate-500 dark:text-slate-400">{t('ledger.searchAllMonths', { period: periodLabel(period) })}</p>}
-        </div>
-      </div>
+      )}
 
       {headers.length === 0 ? (
         <div className="card p-10 text-center text-slate-500 text-sm dark:text-slate-400">
@@ -155,7 +174,20 @@ export function BuktiKasPage() {
             {period.mode !== 'all' && !allMonths && <button className="btn-secondary btn-sm" onClick={() => setPeriod({ ...period, mode: 'all' })}>{t('buktiKas.showAll')}</button>}
           </div>
         </div>
-      ) : (
+      ) : isMobile ? shown.map(h => (
+        <section key={h.header_id} className="soft-card mt-3 overflow-hidden px-4 py-1.5">
+          <PhoneListHeading name={niceName(h.description) || h.header_id} meta={`${h.header_id} · ${formatDay(h.date, allMonths || period.mode === 'all' || period.mode === 'range')}`}
+            amount={h.rows.length > 1 ? formatRp(h.rows.reduce((n, r) => n + r.price, 0)) : undefined}
+            add={{ label: t('buktiKas.addLineTo', { id: h.header_id }), run: () => setFormFor({ headerId: h.header_id }) }} />
+          {/* Tap a line to change it (Delete is in its form). */}
+          <PhoneList>
+            {h.rows.map(r => (
+              <PhoneRow key={r.id} name={niceName(r.item_description)} amount={formatRp(r.price)} onClick={() => setEditingRow(r)} opens="dialog"
+                meta={r.invoice_id ? pays(r).text : r.order_id ? niceName(orderLabel(orders, r.order_id)) : null} />
+            ))}
+          </PhoneList>
+        </section>
+      )) : (
         <div className="space-y-4">
           {shown.map((h, hi) => {
             const total = h.rows.reduce((n, r) => n + r.price, 0)
@@ -175,38 +207,12 @@ export function BuktiKasPage() {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="font-mono font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50">{formatRp(total)}</span>
-                    {!isMobile && (
-                      <button className="btn-ghost btn-sm" onClick={() => setFormFor({ headerId: h.header_id })} title={t('buktiKas.addLineTitle')}>
-                        <Plus size={14} aria-hidden /> {t('qFinance.buktiKas.addLine')}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {isMobile ? (
-                  <div className="divide-y divide-slate-100 dark:divide-navy-800">
-                    {h.rows.map(r => (
-                      // Tap a line to change it (Delete is in its form), as on the
-                      // Kas Bon sheet: an Ubah / Hapus row under every line made
-                      // the card twice as long.
-                      <button key={r.id} type="button" className="block w-full px-4 py-3 text-left active:bg-slate-50 dark:active:bg-white/5" onClick={() => setEditingRow(r)}>
-                        {/* A line reads under its card's heading (text-sm), not
-                            above it: at 16px a long description beside an
-                            amount in the billions ran five lines deep. */}
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 text-sm font-medium text-slate-800 break-words dark:text-slate-200">{r.item_description}</span>
-                          <span className="font-mono text-sm font-semibold shrink-0 tabular-nums text-navy-900 dark:text-slate-50">{formatRp(r.price)}</span>
-                        </span>
-                        {r.order_id && <span className="block text-xs text-slate-500 mt-1 dark:text-slate-400">{t('buktiKas.orderColon', { order: orderLabel(orders, r.order_id) })}</span>}
-                        {/* The phone left out which invoice this cash pays. */}
-                        {r.invoice_id && <span className={`block text-xs mt-0.5 font-medium ${pays(r).color}`}>{pays(r).text}</span>}
-                      </button>
-                    ))}
-                    <button className="w-full min-h-[2.75rem] flex items-center gap-1.5 px-4 text-sm font-medium text-navy-600 dark:text-navy-300" onClick={() => setFormFor({ headerId: h.header_id })} aria-label={t('buktiKas.addLineTo', { id: h.header_id })}>
+                    <button className="btn-ghost btn-sm" onClick={() => setFormFor({ headerId: h.header_id })} title={t('buktiKas.addLineTitle')}>
                       <Plus size={14} aria-hidden /> {t('qFinance.buktiKas.addLine')}
                     </button>
                   </div>
-                ) : (
+                </div>
+
                   <div className="overflow-x-auto">
                     {/* Fixed column widths (from dock up), so Order and Amount
                         sit in the same place in every Bukti Kas down the page. */}
@@ -238,7 +244,6 @@ export function BuktiKasPage() {
                       </tbody>
                     </table>
                   </div>
-                )}
               </div>
             )
           })}

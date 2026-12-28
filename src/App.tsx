@@ -13,6 +13,7 @@ import { MustChangePasswordRoute } from '@/components/auth/MustChangePasswordRou
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import i18n from '@/i18n/config'
 import { FinanceSection } from '@/components/finance/FinanceSection'
+import { financeBackdrop } from '@/components/finance/pockets'
 import { OrdersSection } from '@/components/orders/OrdersSection'
 import { KeyboardShortcuts } from '@/components/shortcuts/KeyboardShortcuts'
 import { PresenceLoop } from '@/components/presence/Presence'
@@ -190,9 +191,9 @@ function AppShell() {
       <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
       {/* min-w-0 lets this flex item shrink below its content's width, so wide
          tables scroll inside their own containers instead of the whole page. */}
-      <div className={`flex-1 flex flex-col min-h-screen min-w-0 transition-[margin] duration-200 ${sidebarCollapsed ? 'dock:ml-[72px]' : 'dock:ml-[240px]'}`}>
+      <div className={`${location.pathname === '/' ? 'home-glow' : financeBackdrop(location.pathname, location.search)} flex-1 flex flex-col min-h-screen min-w-0 transition-[margin] duration-200 ${sidebarCollapsed ? 'dock:ml-[72px]' : 'dock:ml-[240px]'}`}>
         <Topbar />
-        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto bg-slate-50 pb-[var(--bottom-nav-h)] outline-none dark:bg-navy-950">
+        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto bg-white pb-[var(--bottom-nav-h)] outline-none dock:bg-slate-50 dark:bg-navy-950">
           {/* Only routed content is behind the boundary; it resets on navigation. */}
           <ErrorBoundary resetKeys={[location.pathname]}>
           <Suspense fallback={<ContentSpinner />}>
@@ -292,14 +293,15 @@ export default function App() {
         <LiveUpdates />
 
         {/* On a phone at the top: at the bottom they covered a sheet's
-            Simpan / Batal. */}
+            Simpan / Batal. Just under the top bar, so back and ⋯ stay free. */}
         <Toaster
           containerClassName="kma-toaster"
+          containerStyle={isMobile ? { top: 'calc(4rem + env(safe-area-inset-top, 0px))' } : undefined}
           position={isMobile ? 'top-center' : 'bottom-right'}
           toastOptions={{
             style: {
-              fontFamily: "'Sora', sans-serif",
-              fontSize: '13px',
+              fontFamily: 'var(--font-ui)',
+              fontSize: '15px',
               background: '#131a32',
               color: '#f1f5f9',
               borderRadius: '10px',

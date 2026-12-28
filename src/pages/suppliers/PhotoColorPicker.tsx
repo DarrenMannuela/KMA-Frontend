@@ -211,7 +211,7 @@ export function PhotoColorPicker({ supplierId, colourLabel, onPick, onClose }: {
             )}
           </>
         )}
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">{t('photoColour.tips')}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t('photoColour.tips')}</p>
       </div>
     </Modal>
   )

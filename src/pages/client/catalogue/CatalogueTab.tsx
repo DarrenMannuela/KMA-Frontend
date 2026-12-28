@@ -3,9 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  Copy, Download, FileUp, Image as ImageIcon, Package, Plus, Search, Trash2, TrendingUp, X,
+  Copy, Download, FileUp, Image as ImageIcon, Package, Plus, Printer, Search, Trash2, TrendingUp, X,
 } from 'lucide-react'
 import { ConfirmDialog, EditableCell } from '@/components/ui'
+import { ActionMenu } from '@/components/ui/ActionMenu'
+import { PhoneFold } from '@/components/ui/phone'
+import { PhoneSelect } from '@/components/ui/PhoneSelect'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useName } from '@/hooks/useName'
 import { formatRp } from '@/utils/money'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
 import { useCatalogueBatch, undoCatalogue, useClientSales, type Sale } from '@/hooks/catalogue'
@@ -21,6 +26,7 @@ import { RaisePricesDialog } from './RaisePricesDialog'
 import { AddItemsDialog } from './AddItemsDialog'
 import { CopyFromClientDialog } from './CopyFromClientDialog'
 import { CatalogueImportDialog } from './CatalogueImportDialog'
+import { PhoneCatalogue } from './PhoneCatalogue'
 
 type Dialog =
   | { kind: 'raise'; items: ClientItem[] }
@@ -70,6 +76,8 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
   const { t } = useTranslation()
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const isMobile = useIsMobile()
+  const name = useName()
   const save = useCatalogueBatch()
   const { sales } = useClientSales(client)
   const [query, setQuery] = useState('')
@@ -177,6 +185,110 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
 
   const open = (item: ClientItem) => navigate(`/clients/${client.id}/items/${item.id}`)
   const prevYear = year - 1
+
+  const chips = (
+    <div className="flex flex-wrap gap-1.5">
+      {notListed.map(s => {
+        const k = itemKey(s[0].item, s[0].size)
+        const on = !skipped.has(k)
+        return (
+          <button key={k} title={on ? t('catalogue.leaveOut') : t('catalogue.addThisOne')} aria-pressed={on}
+            onClick={() => setSkipped(p => { const n = new Set(p); if (on) n.add(k); else n.delete(k); return n })}
+            className={isMobile ? `inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl px-3 text-left text-sm ${on ? 'bg-slate-100 text-navy-900 dark:bg-white/10 dark:text-slate-100' : 'text-slate-500 line-through dark:text-slate-400'}`
+              : `badge gap-1.5 border ${on ? 'bg-navy-50 text-navy-800 border-navy-100 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700' : 'bg-white text-slate-400 border-slate-200 line-through dark:bg-navy-900 dark:text-slate-500 dark:border-navy-700'}`}>
+            <span>{name(s[0].item)}</span>
+            <span className={s[0].size ? '' : 'opacity-80'}>({s[0].size || t('orders.itemForm.noSize')})</span>
+            <span className="opacity-70">{formatRp(s[0].price)}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+  const addListed = toAdd.length === notListed.length ? t('catalogue.addThemAll') : t('catalogue.addSome', { count: toAdd.length })
+
+  const dialogs = (<>
+      {dialog?.kind === 'raise' && (
+        <RaisePricesDialog clientId={client.id} items={dialog.items} pricesByItem={pricesByItem}
+          defaultYear={priceIn(pricesByItem[dialog.items[0]?.id], year) ? year + 1 : year} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'add' && (
+        <AddItemsDialog clientId={client.id} catalogue={items} year={year}
+          initialName={dialog.name} initialNotes={dialog.notes} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'copy' && (
+        <CopyFromClientDialog clientId={client.id} catalogue={items} allPrices={allPrices} year={year} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'import' && (
+        <CatalogueImportDialog clientId={client.id} clientName={client.client_name} catalogue={items}
+          pricesByItem={pricesByItem} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'delete' && (
+        <ConfirmDialog
+          message={dialog.items.some(i => i.photo_path)
+            ? (dialog.items.length === 1 ? t('catalogue.deleteConfirmPhotosOne', { name: itemLabel(dialog.items[0]) }) : t('catalogue.deleteConfirmPhotosMany', { count: dialog.items.length }))
+            : (dialog.items.length === 1 ? t('catalogue.deleteConfirmOne', { name: itemLabel(dialog.items[0]) }) : t('catalogue.deleteConfirmMany', { count: dialog.items.length }))}
+          onConfirm={() => { remove(dialog.items); setDialog(null) }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
+  </>)
+
+  // A phone: the year and the search on one row, the items, and everything
+  // else that's done with a whole catalogue behind the ⋯.
+  if (isMobile) {
+    return (
+      <div className="pt-3">
+        <h2 className="sr-only">{t('catalogue.catalogue')}</h2>
+        {isLoading ? <LoadingState /> : isError ? <ErrorState what={t('catalogue.errorWhat')} onRetry={onRetry} /> : !items.length ? (
+          <div className="pt-4 text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-base font-medium text-navy-900 dark:text-slate-50">{t('catalogue.noItemsYet')}</p>
+            <p>{t('catalogue.emptyHint')}</p>
+            <button type="button" data-kbd="new" className="btn-primary mt-4 w-full justify-center" onClick={() => setDialog({ kind: 'add' })}>{t('catalogue.addItem')}</button>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="btn-secondary flex-1 justify-center" onClick={() => setDialog({ kind: 'copy' })}>{t('catalogue.copyFromClient')}</button>
+              <button type="button" className="btn-secondary flex-1 justify-center" onClick={() => setDialog({ kind: 'import' })}>{t('catalogue.importButton')}</button>
+            </div>
+          </div>
+        ) : (<>
+          <div className="mb-1 flex items-center gap-1">
+            <div className="relative min-w-[6rem] flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
+              <input ref={searchRef} data-kbd="search" className="field !pl-9 !pr-3" placeholder={t('catalogue.searchItems')} aria-label={t('catalogue.searchItems')} value={query} onChange={e => setQuery(e.target.value)} />
+            </div>
+            <PhoneSelect label={t('catalogue.pricesFor')} value={String(year)} options={years.map(y => ({ value: String(y), label: String(y) }))} onChange={v => setYear(Number(v))} />
+            <ActionMenu label={t('common.actions')} className="-mr-2.5">
+              <button type="button" className="menu-item" onClick={() => setDialog({ kind: 'add' })}><Plus aria-hidden /> {t('catalogue.addItem')}</button>
+              <button type="button" className="menu-item" onClick={() => setDialog({ kind: 'raise', items })}><TrendingUp aria-hidden /> {t('catalogue.raisePrices')}</button>
+              <button type="button" className="menu-item" onClick={() => setDialog({ kind: 'copy' })}><Copy aria-hidden /> {t('catalogue.copyFromClient')}</button>
+              <button type="button" className="menu-item" onClick={() => onPrint(year)}><Printer aria-hidden /> {t('catalogue.printYearList', { year })}</button>
+              <button type="button" className="menu-item" onClick={() => setDialog({ kind: 'import' })}><FileUp aria-hidden /> {t('catalogue.importButton')}</button>
+              <button type="button" className="menu-item" onClick={exportExcel}><Download aria-hidden /> Excel</button>
+            </ActionMenu>
+          </div>
+          {missing > 0 && (
+            <button type="button" className="text-btn !text-amber-700 dark:!text-amber-400" aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>
+              {t(onlyMissing ? 'catalogue.missingPriceFiltered' : 'catalogue.missingPrice', { missing, year })}
+            </button>
+          )}
+          {shown.length ? (
+            <PhoneCatalogue groups={groups} year={year} pricesByItem={pricesByItem} sales={sales} soldText={soldText}
+              onPrice={setPrice} onOpen={open} onAddSizes={g => setDialog({ kind: 'add', name: g.name, notes: g.items[0].notes })}
+              onRaise={list => setDialog({ kind: 'raise', items: list })} onDelete={list => setDialog({ kind: 'delete', items: list })} />
+          ) : <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{t('catalogue.nothingMatches')}</p>}
+          <button type="button" data-kbd="new" className="text-btn" onClick={() => setDialog({ kind: 'add' })}><Plus size={16} aria-hidden /> {t('catalogue.addItem')}</button>
+        </>)}
+        {notListed.length > 0 && (
+          <div className="mt-4">
+            <PhoneFold title={t('catalogue.notListedShort')} summary={notListed.length}>
+              {chips}
+              <button type="button" className="btn-secondary mt-3 w-full justify-center" disabled={!toAdd.length || save.isPending} onClick={addFromOrders}>{addListed}</button>
+            </PhoneFold>
+          </div>
+        )}
+        {dialogs}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4">
@@ -308,7 +420,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                             </button>
                           </td>
                           <td className="hidden md:table-cell px-2 py-1 text-right font-mono text-slate-500 dark:text-slate-400">
-                            {before ? <>{formatRp(before.price)}{before.year !== prevYear && <span className="text-[10px] ml-1">({before.year})</span>}</> : '—'}
+                            {before ? <>{formatRp(before.price)}{before.year !== prevYear && <span className="text-[11px] ml-1">({before.year})</span>}</> : '—'}
                           </td>
                           <td className="px-1 py-0.5 text-right font-mono whitespace-nowrap">
                             <EditableCell type="number" value={now?.price ?? null} placeholder={t('catalogue.setPrice')}
@@ -356,24 +468,10 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
         <Card title={t('catalogue.notListedTitle', { count: notListed.length })}
           actions={
             <button className="btn-secondary btn-sm" disabled={!toAdd.length || save.isPending} onClick={addFromOrders}>
-              {toAdd.length === notListed.length ? t('catalogue.addThemAll') : t('catalogue.addSome', { count: toAdd.length })}
+              {addListed}
             </button>
           }>
-          <div className="flex flex-wrap gap-1.5">
-            {notListed.map(s => {
-              const k = itemKey(s[0].item, s[0].size)
-              const on = !skipped.has(k)
-              return (
-                <button key={k} title={on ? t('catalogue.leaveOut') : t('catalogue.addThisOne')} aria-pressed={on}
-                  onClick={() => setSkipped(p => { const n = new Set(p); if (on) n.add(k); else n.delete(k); return n })}
-                  className={`badge gap-1.5 border ${on ? 'bg-navy-50 text-navy-800 border-navy-100 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700' : 'bg-white text-slate-400 border-slate-200 line-through dark:bg-navy-900 dark:text-slate-500 dark:border-navy-700'}`}>
-                  <span>{s[0].item}</span>
-                  <span className={s[0].size ? '' : 'opacity-80'}>({s[0].size || t('orders.itemForm.noSize')})</span>
-                  <span className="opacity-70">{formatRp(s[0].price)}</span>
-                </button>
-              )
-            })}
-          </div>
+          {chips}
         </Card>
       )}
 
@@ -390,30 +488,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
         </div>
       )}
 
-      {dialog?.kind === 'raise' && (
-        <RaisePricesDialog clientId={client.id} items={dialog.items} pricesByItem={pricesByItem}
-          defaultYear={priceIn(pricesByItem[dialog.items[0]?.id], year) ? year + 1 : year} onClose={() => setDialog(null)} />
-      )}
-      {dialog?.kind === 'add' && (
-        <AddItemsDialog clientId={client.id} catalogue={items} year={year}
-          initialName={dialog.name} initialNotes={dialog.notes} onClose={() => setDialog(null)} />
-      )}
-      {dialog?.kind === 'copy' && (
-        <CopyFromClientDialog clientId={client.id} catalogue={items} allPrices={allPrices} year={year} onClose={() => setDialog(null)} />
-      )}
-      {dialog?.kind === 'import' && (
-        <CatalogueImportDialog clientId={client.id} clientName={client.client_name} catalogue={items}
-          pricesByItem={pricesByItem} onClose={() => setDialog(null)} />
-      )}
-      {dialog?.kind === 'delete' && (
-        <ConfirmDialog
-          message={dialog.items.some(i => i.photo_path)
-            ? (dialog.items.length === 1 ? t('catalogue.deleteConfirmPhotosOne', { name: itemLabel(dialog.items[0]) }) : t('catalogue.deleteConfirmPhotosMany', { count: dialog.items.length }))
-            : (dialog.items.length === 1 ? t('catalogue.deleteConfirmOne', { name: itemLabel(dialog.items[0]) }) : t('catalogue.deleteConfirmMany', { count: dialog.items.length }))}
-          onConfirm={() => { remove(dialog.items); setDialog(null) }}
-          onCancel={() => setDialog(null)}
-        />
-      )}
+      {dialogs}
     </div>
   )
 }

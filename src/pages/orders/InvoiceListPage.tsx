@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
+import { PhoneSelect } from '@/components/ui/PhoneSelect'
 import { formatRp } from '@/utils/money'
 import { invoiceHooks, buktiKasHooks } from '@/hooks'
 import { MarkPaidDialog } from '@/components/orders/MarkPaid'
@@ -115,8 +116,10 @@ export function InvoiceListPage() {
         if (!hidden) return null
         return { text: t('invoiceList.hiddenByFilter', { count: hidden }), action: t('invoiceList.showAll'), onAction: () => setStatusFilter('all') }
       }}
-      filterBar={
-        <div role="group" aria-label={t('qOrders.invoiceFilter')} className="flex gap-1 bg-slate-100 rounded-lg p-1 dark:bg-white/10">
+      filterBar={isMobile
+        ? <PhoneSelect label={t('qOrders.invoiceFilter')} value={statusFilter} onChange={setStatusFilter}
+            options={(['unpaid', 'paid', 'all'] as const).map(f => ({ value: f, label: t(`invoiceList.filters.${f}`) }))} />
+        : <div role="group" aria-label={t('qOrders.invoiceFilter')} className="flex gap-1 bg-slate-100 rounded-lg p-1 dark:bg-white/10">
           {(['unpaid', 'paid', 'all'] as const).map(f => (
             <button
               key={f}
@@ -162,7 +165,7 @@ export function InvoiceListPage() {
           // Being paid in instalments: what's left under it, as on a computer
           // (the card read as wholly unpaid until its ⋯ was opened).
           cardRender: r => partPaid(r)
-            ? <span className="flex flex-col items-end"><span className="font-mono">{formatRp(invoiceAmount(r, data))}</span><span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(stillOwed(r, data ?? [], byLines)) })}</span></span>
+            ? <span className="flex flex-col items-end"><span className="font-mono">{formatRp(invoiceAmount(r, data))}</span><span className="text-xs font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(stillOwed(r, data ?? [], byLines)) })}</span></span>
             : <span className="font-mono">{formatRp(invoiceAmount(r, data))}</span>,
           render: r => {
             // The unfiltered list, not filteredData: a Pelunasan's sibling DP
@@ -174,10 +177,10 @@ export function InvoiceListPage() {
                 <span className="font-mono">{formatRp(due)}</span>
                 {/* The total only when it differs from what's due (a DP or
                     Pelunasan is part of it); a full invoice's would repeat it. */}
-                {due !== r.total && <div className="text-[10px] text-slate-500 dark:text-slate-400">{t('invoiceList.ofTotal', { amount: formatRp(r.total) })}</div>}
-                {partPaid(r) && <div className="text-[10px] font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(stillOwed(r, data ?? [], byLines)) })}</div>}
+                {due !== r.total && <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('invoiceList.ofTotal', { amount: formatRp(r.total) })}</div>}
+                {partPaid(r) && <div className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(stillOwed(r, data ?? [], byLines)) })}</div>}
                 {/* Paid past its amount: the extra is the client's (their page puts it towards another invoice). */}
-                {overpaid(r, data ?? [], byLines) > 0 && <div className="text-[10px] font-medium text-green-700 dark:text-green-400">{t('invoiceList.paidOver', { amount: formatRp(overpaid(r, data ?? [], byLines)) })}</div>}
+                {overpaid(r, data ?? [], byLines) > 0 && <div className="text-[11px] font-medium text-green-700 dark:text-green-400">{t('invoiceList.paidOver', { amount: formatRp(overpaid(r, data ?? [], byLines)) })}</div>}
                 {/* Upright tablet: the status under the amount, its column left out. */}
                 <div className="tablet-only mt-1">{statusCell(r)}</div>
               </div>
@@ -216,9 +219,10 @@ export function InvoiceListPage() {
       onEditClick={row => navigate(`/orders/${encodeURIComponent(row.order_id)}`, {
         state: { openInvoiceType: row.type },
       })}
-      onAddClick={() => navigate('/orders')}
+      onAddClick={() => navigate('/orders?view=list')}
       undoDeletes
       rowHref={row => `/invoice/${encodeURIComponent(row.id)}`}
+      paperLabel={t('invoiceList.viewInvoice')}
       rowActions={row => (
         <>
           {/* Phones: marking paid named in the ⋯ sheet, first. The status
@@ -236,13 +240,16 @@ export function InvoiceListPage() {
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           )}
-          <button
-            className="btn-ghost btn-sm !px-2"
-            onClick={() => navigate(`/invoice/${encodeURIComponent(row.id)}`)}
-            title={t('invoiceList.viewInvoice')} aria-label={t('invoiceList.viewInvoice')}
-          >
-            <Eye className="w-3.5 h-3.5" />
-          </button>
+          {/* (A phone's sheet has its own button to the paper.) */}
+          {!isMobile && (
+            <button
+              className="btn-ghost btn-sm !px-2"
+              onClick={() => navigate(`/invoice/${encodeURIComponent(row.id)}`)}
+              title={t('invoiceList.viewInvoice')} aria-label={t('invoiceList.viewInvoice')}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             className="btn-ghost btn-sm !px-2"
             onClick={() => navigate(`/invoice/${encodeURIComponent(row.id)}/kwitansi`)}

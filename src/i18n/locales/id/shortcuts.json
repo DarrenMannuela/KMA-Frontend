@@ -33,6 +33,7 @@
     "fillDown": "Isi sel ini ke baris terpilih, atau ambil dari baris di atasnya"
   },
   "jumpTo": {
+    "recent": "Terakhir dibuka",
     "title": "Lompat ke",
     "button": "Lompat ke…",
     "placeholder": "Halaman, pesanan, invoice, klien atau pengiriman…",

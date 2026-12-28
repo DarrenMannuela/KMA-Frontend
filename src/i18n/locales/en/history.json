@@ -61,6 +61,7 @@
       "client": "Client",
       "client_contact": "Contact",
       "deadline": "Deliver by",
+      "delivered_at": "Delivered on",
       "cancel_reason": "Reason",
       "order_id": "Order",
       "type": "Type",

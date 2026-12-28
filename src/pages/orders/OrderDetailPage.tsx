@@ -3,7 +3,7 @@ import { itemNumbersProblem, MAX_QTY } from '@/utils/limits'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, CornerDownRight, Ban, RotateCcw, Repeat, CalendarClock, ClipboardList, FileSignature } from 'lucide-react'
+import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, CornerDownRight, Ban, RotateCcw, Repeat, CalendarClock, ClipboardList, FileSignature, MessageCircle } from 'lucide-react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
@@ -13,7 +13,7 @@ import { markSaved } from '@/utils/markSaved'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, deliveryHooks, useOrderRemainingItems, useOrderStandings, buktiKasHooks, quotationHooks, useItemPhotos } from '@/hooks'
+import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, useOrderRemainingItems, useOrderStandings, buktiKasHooks, quotationHooks, clientContactHooks, useItemPhotos } from '@/hooks'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
 import { itemsApi, invoicesApi, ordersApi } from '@/api'
 import { friendlyError } from '@/utils/friendlyError'
@@ -21,9 +21,12 @@ import { useDateLocale } from '@/i18n/dateLocale'
 import type { Item, CreateItemRequest, Invoice } from '@/types'
 import { invoiceAmount, isFullInvoice } from '@/utils/invoiceAmount'
 import { orderPaymentStatus } from '@/utils/orderStatus'
+import { orderUpdateMessage, primaryContactPhone, waLink } from '@/utils/whatsapp'
 import { GenerateInvoiceForm } from './GenerateInvoiceForm'
 import { MarkPaidDialog } from '@/components/orders/MarkPaid'
 import { useMarkPaid } from '@/hooks/useMarkPaid'
+import { useMarkDelivered } from '@/hooks/useMarkDelivered'
+import { useDeadline } from '@/hooks/useDeadline'
 import { useInvoiceState } from '@/hooks/useInvoiceState'
 import { Modal } from '@/components/ui/Modal'
 import { OrderCosts } from '@/components/finance/OrderCosts'
@@ -31,6 +34,9 @@ import { OrderJourney } from '@/components/orders/OrderJourney'
 import { OrderForm } from '@/components/orders/OrderForm'
 import { DeadlineText } from '@/components/orders/OrderStage'
 import { ItemThumb } from '@/components/orders/ItemThumb'
+import { ShippedNote } from '@/components/orders/ShippedNote'
+import { PhoneOrderBilling, PhoneOrderHead, PhoneOrderItems } from '@/components/orders/PhoneOrder'
+import { PhoneBar } from '@/components/layout/PhoneBar'
 import { ActionMenu } from '@/components/ui/ActionMenu'
 import { PhotoViewer } from '@/components/ui/PhotoViewer'
 import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
@@ -381,7 +387,7 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
 function OrderPayment({ orderId, cancelled, hasItems, delivered, dpInvoice, pelunasanInvoice, allInvoices, onOpenForm }: {
   orderId: string
   cancelled: boolean
-  /** Already shipped with no invoice yet: billing in one go (COD) comes
+  /** Already delivered with no invoice yet: billing in one go (COD) comes
    *  first, as the order's journey says; before that, a DP. */
   delivered: boolean
   /** With no items yet an invoice would be for Rp 0: the line says to add
@@ -422,7 +428,7 @@ function OrderPayment({ orderId, cancelled, hasItems, delivered, dpInvoice, pelu
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <p className="text-sm text-slate-500 flex-1 dark:text-slate-400">{hasItems ? t('orders.detail.payment.noInvoice') : t('orders.detail.payment.noItemsYet')}</p>
           {hasItems && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 [&>button]:flex-auto [&>button]:justify-center [&>button]:!px-2 [&>button]:!text-[13px] sm:[&>button]:flex-none sm:[&>button]:!px-4 sm:[&>button]:!text-sm">
               {(delivered ? ['cod', 'dp'] as const : ['dp', 'cod'] as const).map((type, i) => (
                 <button key={type} className={i === 0 ? 'btn-primary' : 'btn-secondary'} onClick={() => onOpenForm(type)}>
                   <FileText size={14} aria-hidden /> {t(type === 'dp' ? 'orders.detail.generateDpInvoice' : 'orders.detail.generateCodInvoice')}
@@ -468,11 +474,12 @@ export function OrderDetailPage() {
   // item cards too: the table left the name one word wide there, eleven
   // lines per item, with Hapus scrolled out of reach.
   const cardItems = useMediaQuery('(max-width: 1023px)') || isMobile
+  // Four buttons beside the order's details need more room than that.
+  const menuActions = useMediaQuery('(max-width: 1279px)') || isMobile
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
 
   const { data: order, isLoading: orderLoading, isError: orderError, error: orderFetchError, refetch: refetchOrder } = orderHooks.useGet(orderId)
-  const { data: deliveries = [] } = deliveryHooks.useList()
   // Once something has shipped, each line says how much of it has and
   // what's left (only the order's total "kirim sisa 30 pcs" said so before).
   const remainingItems = useOrderRemainingItems(orderId || null)
@@ -491,11 +498,11 @@ export function OrderDetailPage() {
       shipped += Math.min(r.delivered, r.amount)
       left += r.remaining
     }
-    if (!found) return null
+    // On a phone, only while some of it is still to go: the bar at the top
+    // says the rest.
+    if (!found || (isMobile && !left)) return null
     return (
-      <span className={`block text-xs ${left ? 'text-slate-500 dark:text-slate-400' : 'text-green-700 dark:text-green-400'}`}>
-        {left ? t('orders.detail.shippedLeft', { shipped: qty(shipped), left: qty(left) }) : t('orders.detail.allShipped', { shipped: qty(shipped) })}
-      </span>
+      <ShippedNote shipped={shipped} left={left} delivered={!!order?.delivered_at} />
     )
   }
   const {
@@ -529,6 +536,9 @@ export function OrderDetailPage() {
   const dpIsFullPayment = !!dpInvoice && (dpInvoice.down_payment ?? 0) === 0
 
   const del = itemHooks.useDelete()
+  // On a phone, whose list has no buttons on its rows, the order is deleted here.
+  const delOrder = orderHooks.useDelete()
+  const [confirmDeleteOrder, setConfirmDeleteOrder] = useState(false)
   // Cancelling keeps the order (and what was paid and spent on it) but
   // takes its unpaid invoices out of what's owed; it can be reactivated.
   const qc = useQueryClient()
@@ -549,6 +559,8 @@ export function OrderDetailPage() {
   })
   const [orderForm, setOrderForm] = useState<'edit' | 'repeat' | null>(null)
   const { standings } = useOrderStandings()
+  const deadline = useDeadline()
+  const { data: contacts = [] } = clientContactHooks.useByClient(order?.client_id ?? undefined)
   // The price offer it came from, if it did.
   const { data: quotations = [] } = quotationHooks.useList()
   const quotation = quotations.find(q => q.order_id === orderId)
@@ -563,6 +575,7 @@ export function OrderDetailPage() {
   // The journey's "Mark as paid" for the invoice being waited on.
   const markPaid = useMarkPaid()
   const [payFor, setPayFor] = useState<Invoice | null>(null)
+  const delivered = useMarkDelivered()
 
   // Coming from the invoice list's pencil opens that invoice's form once.
   useEffect(() => {
@@ -678,12 +691,174 @@ export function OrderDetailPage() {
   }
   if (!order) return <div className="p-4 md:p-6"><ErrorState what={t('orders.detail.errorWhat')} notFound back={{ to: '/orders' }} /></div>
 
+  // Word on the order for the client, ready to read over and send. With no
+  // number on file, WhatsApp asks who it's for.
+  const standing = standings.get(order.id)
+  const tellClient = (() => {
+    if (!standing || order.cancelled_at || !orderItems.length) return null
+    const text = orderUpdateMessage(order, standing)
+    return { text, href: waLink(primaryContactPhone(order.client_id, contacts), text) ?? `https://wa.me/?text=${encodeURIComponent(text)}` }
+  })()
+
+  // What can be done with the order as a whole, behind one ⋯.
+  const menu = (<>
+    <button type="button" className="menu-item min-h-[2.75rem]" onClick={() => setOrderForm('edit')}><Pencil size={16} aria-hidden /> {t('orders.formTitleEdit')}</button>
+    {tellClient && <a href={tellClient.href} title={tellClient.text} target="_blank" rel="noopener noreferrer" className="menu-item min-h-[2.75rem]"><MessageCircle size={16} aria-hidden /> {t('calendar.tellClient')}</a>}
+    {cardItems && orderItems.length > 0 && <button type="button" className="menu-item min-h-[2.75rem]" onClick={openSpk}><ClipboardList size={16} aria-hidden /> {t('spk.print')}</button>}
+    {orderItems.length > 0 && <button type="button" className="menu-item min-h-[2.75rem]" onClick={() => setOrderForm('repeat')}><Repeat size={16} aria-hidden /> {t('repeatOrder.button')}</button>}
+    {!order.cancelled_at && <button type="button" className="menu-item min-h-[2.75rem] !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}><Ban size={16} aria-hidden /> {t('orders.detail.cancel.button')}</button>}
+    {isMobile && <button type="button" className="menu-item !text-red-600 dark:!text-red-400" onClick={() => setConfirmDeleteOrder(true)}><Trash2 size={16} aria-hidden /> {t('orders.detail.deleteOrder')}</button>}
+  </>)
+
+  const journey = (
+    <OrderJourney
+      cancelledAt={order.cancelled_at ?? null}
+      deliveredAt={order.delivered_at ?? null}
+      orderId={order.id}
+      orderDate={order.date}
+      itemCount={orderItems.length}
+      dpInvoice={dpInvoice}
+      pelunasanInvoice={pelunasanInvoice}
+      onAddItems={addFromJourney}
+      onOpenInvoice={setInvoiceFormType}
+      onMarkPaid={setPayFor}
+      onMarkDelivered={() => delivered.ask(order)}
+    />
+  )
+
+  const itemForm = (
+    <ItemForm
+      orderId={orderId}
+      clientId={order.client_id}
+      orderYear={order.date ? new Date(order.date).getFullYear() : new Date().getFullYear()}
+      editing={editing}
+      prefill={duplicating ?? undefined}
+      orderItems={orderItems}
+      paidInvoice={paidItemsInvoice}
+      onClose={closeForm}
+    />
+  )
+
+  // Everything that opens over the page, on a phone and a computer alike.
+  const dialogs = (<>
+      {orderForm && (
+        <Modal title={orderForm === 'edit' ? t('orders.formTitleEdit') : t('repeatOrder.title', { id: order.id })} onClose={() => setOrderForm(null)}>
+          <OrderForm
+            editing={orderForm === 'edit' ? order : null}
+            repeat={orderForm === 'repeat' ? { order, items: orderItems } : null}
+            onClose={() => setOrderForm(null)}
+            // Its number can be changed here: the page follows it.
+            onSaved={saved => { if (saved.id !== order.id) navigate(`/orders/${encodeURIComponent(saved.id)}`, { replace: true }) }}
+          />
+        </Modal>
+      )}
+
+      {delivered.dialog}
+      {deadline.dialog}
+      {viewing && <PhotoViewer photos={photos} start={Math.max(0, photos.findIndex(p => p.id === viewing))} onClose={() => setViewing(null)} />}
+      {payFor && (
+        <MarkPaidDialog invoice={payFor} saving={markPaid.isPending}
+          onConfirm={date => { markPaid.paid(payFor, date); setPayFor(null) }}
+          onClose={() => setPayFor(null)} />
+      )}
+
+      {invoiceFormType && (
+        <Modal
+          title={
+            invoiceFormType === 'cod'
+              ? t('orders.detail.generateCodInvoice')
+              : invoiceFormType === 'dp'
+                ? (!dpInvoice ? t('orders.detail.generateDpInvoice') : dpIsFullPayment ? t('orders.detail.updateInvoice') : t('orders.detail.updateDpInvoice'))
+                : (pelunasanInvoice ? t('orders.detail.updatePelunasanInvoice') : t('orders.detail.generatePelunasanInvoice'))
+          }
+          onClose={() => setInvoiceFormType(null)}
+          size="lg"
+        >
+          <GenerateInvoiceForm
+            order={order}
+            items={orderItems}
+            forcedType={invoiceFormType}
+            // COD is saved as a 'dp' invoice too.
+            existingInvoice={invoiceFormType === 'pelunasan' ? pelunasanInvoice : dpInvoice}
+            prefillFrom={invoiceFormType === 'pelunasan' ? dpInvoice : null}
+            clientId={order.client_id}
+            onClose={() => setInvoiceFormType(null)}
+          />
+        </Modal>
+      )}
+
+      {cancelOpen && (
+        <Modal title={t('orders.detail.cancel.title', { id: order.id })} onClose={() => setCancelOpen(false)}>
+          <div className="space-y-4">
+            <ul className="text-sm text-slate-600 list-disc pl-5 space-y-1 dark:text-slate-300">
+              <li>{t('orders.detail.cancel.effectUnpaid')}</li>
+              <li>{t('orders.detail.cancel.effectPaid')}</li>
+              <li>{t('orders.detail.cancel.effectUndo')}</li>
+            </ul>
+            <FormField label={t('orders.detail.cancel.reasonLabel')}>
+              <input className="field" value={cancelReason} maxLength={200} onChange={e => setCancelReason(e.target.value)} placeholder={t('orders.detail.cancel.reasonPlaceholder')} />
+            </FormField>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button className="btn-primary !bg-red-600 !border-red-600 hover:!bg-red-700 !text-white" disabled={setCancelled.isPending} onClick={() => setCancelled.mutate(true)}>
+                <Ban size={14} aria-hidden /> {setCancelled.isPending ? t('common.saving') : t('orders.detail.cancel.confirm')}
+              </button>
+              <button className="btn-secondary" onClick={() => setCancelOpen(false)}>{t('orders.detail.cancel.keep')}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {confirmDeleteItem && (
+        <ConfirmDialog
+          message={`${t('orders.detail.deleteConfirm', { name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}` })}${paidItemsInvoice ? ` ${t('orders.itemForm.changesPaidInvoice', { id: paidItemsInvoice.id })}` : ''}`}
+          onConfirm={() => { del.mutate(confirmDeleteItem.id); setConfirmDeleteItem(null) }}
+          onCancel={() => setConfirmDeleteItem(null)}
+        />
+      )}
+      {confirmDeleteOrder && (
+        <ConfirmDialog
+          message={`${t('orders.deleteConfirm', { id: order.id })} ${t('common.canUndoAfter')}`}
+          onConfirm={() => { setConfirmDeleteOrder(false); navigate('/orders'); delOrder.mutate(order.id) }}
+          onCancel={() => setConfirmDeleteOrder(false)}
+        />
+      )}
+  </>)
+
+  if (isMobile) {
+    return (
+      <div className="px-4 pb-8 pt-2">
+        <PhoneBar title={order.id} back={{ to: '/orders', label: t('orders.backToOrders') }}>
+          <ActionMenu label={t('common.actions')}>{menu}</ActionMenu>
+        </PhoneBar>
+        <PhoneOrderHead order={order} daysLeft={standing?.daysLeft} quotation={quotation} onDeadline={() => deadline.ask(order)} />
+        <PresenceNotice kind="order" id={order.id} className="pt-2" />
+        {order.cancelled_at && (
+          <div role="status" className="pt-4 text-sm text-slate-600 dark:text-slate-300">
+            <p className="text-base font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.cancel.banner', { date: format(new Date(order.cancelled_at), 'd MMMM yyyy', { locale: dateLocale }) })}</p>
+            <p>{order.cancel_reason ? t('orders.detail.cancel.reasonIs', { reason: order.cancel_reason }) : t('orders.detail.cancel.noReason')} {t('orders.detail.cancel.bannerEffect')}</p>
+            <button className="btn-secondary mt-3" disabled={setCancelled.isPending} onClick={() => setCancelled.mutate(false)}><RotateCcw size={16} aria-hidden /> {t('orders.detail.cancel.reactivate')}</button>
+          </div>
+        )}
+        {journey}
+        <PhoneOrderItems groups={itemGroups} total={total} locked={locked} thumb={thumb} shipped={shippedNote}
+          onAdd={openAdd} onEdit={openEdit} onCopy={openDuplicate} onDelete={setConfirmDeleteItem} />
+        <PhoneOrderBilling orderId={order.id} cancelled={!!order.cancelled_at} hasItems={orderItems.length > 0} delivered={!!order.delivered_at}
+          full={dpIsFullPayment} dpInvoice={dpInvoice} pelunasanInvoice={pelunasanInvoice} allInvoices={allInvoices} onOpenForm={setInvoiceFormType} onMarkPaid={setPayFor} />
+        <div className="mt-7">
+          {orderItems.length > 0 && <OrderCosts orderId={order.id} value={total} />}
+          <HistoryPanel kind="order" id={order.id} />
+        </div>
+        {showForm && (
+          <Modal title={editing ? t('items.formTitleEdit') : duplicating ? t('orders.detail.duplicateItemTitle') : t('orders.detail.addItem')} onClose={closeForm}>
+            {itemForm}
+          </Modal>
+        )}
+        {dialogs}
+      </div>
+    )
+  }
+
   return (
     <div className="p-4 md:p-6 space-y-5">
-      {/* A phone puts back · number · Batalkan on one row and the details on
-          the full width under them (squeezed between the two buttons they
-          wrapped onto three ragged lines); from dock up the details sit
-          under the number, between the buttons. */}
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 fade-up">
         <button onClick={() => navigate('/orders')} className="btn-secondary !px-2.5 shrink-0 row-start-1 dock:row-span-2" title={t('orders.backToOrders')} aria-label={t('orders.backToOrders')}>
           <ArrowLeft size={14} />
@@ -695,12 +870,14 @@ export function OrderDetailPage() {
               with a "·" (.meta-line). */}
           <div className="meta-line row-start-2 col-span-3 dock:col-span-1 dock:col-start-2 dock:self-start text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">
             <p>
-              <span className="meta-own-line">{order.company}</span>
+              <span className="meta-own-line">
+                {order.company}
+              </span>
               <span className="whitespace-nowrap">{order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</span>
               {/* The day it's wanted by, and how long that leaves; a tap changes it. */}
               {!order.cancelled_at && (
                 <span className="whitespace-nowrap">
-                  <button type="button" onClick={() => setOrderForm('edit')} title={t(order.deadline ? 'orderStage.deadline.change' : 'orderStage.deadline.set')}
+                  <button type="button" onClick={() => deadline.ask(order)} title={t(order.deadline ? 'orderStage.deadline.change' : 'orderStage.deadline.set')}
                     className={`tap hover:underline ${order.deadline ? 'text-navy-900 dark:text-slate-100' : 'text-navy-600 dark:text-navy-200'}`}>
                     <span><CalendarClock size={12} aria-hidden className="inline -mt-0.5 mr-1" />
                       {order.deadline ? <DeadlineText deadline={order.deadline} daysLeft={standings.get(order.id)?.daysLeft} label /> : t('orderStage.deadline.set')}</span>
@@ -729,15 +906,10 @@ export function OrderDetailPage() {
             </p>
           </div>
         {/* What can be done with the order as a whole; behind one button
-            where there isn't room for all three beside its details. Cancel
+            where there isn't room for them all beside its details. Cancel
             stays grey until pointed at: it still asks first. */}
-        {cardItems ? (
-          <ActionMenu label={t('common.actions')} className="col-start-3 row-start-1 dock:row-span-2">
-            <button type="button" className="menu-item min-h-[2.75rem]" onClick={() => setOrderForm('edit')}><Pencil size={16} aria-hidden /> {t('orders.formTitleEdit')}</button>
-            {orderItems.length > 0 && <button type="button" className="menu-item min-h-[2.75rem]" onClick={openSpk}><ClipboardList size={16} aria-hidden /> {t('spk.print')}</button>}
-            {orderItems.length > 0 && <button type="button" className="menu-item min-h-[2.75rem]" onClick={() => setOrderForm('repeat')}><Repeat size={16} aria-hidden /> {t('repeatOrder.button')}</button>}
-            {!order.cancelled_at && <button type="button" className="menu-item min-h-[2.75rem] !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}><Ban size={16} aria-hidden /> {t('orders.detail.cancel.button')}</button>}
-          </ActionMenu>
+        {menuActions ? (
+          <ActionMenu label={t('common.actions')} className="col-start-3 row-start-1 dock:row-span-2">{menu}</ActionMenu>
         ) : (
           <div className="col-start-3 row-start-1 row-span-2 flex items-center gap-2 shrink-0">
             {!order.cancelled_at && (
@@ -745,24 +917,13 @@ export function OrderDetailPage() {
                 <Ban size={14} aria-hidden /> {t('orders.detail.cancel.button')}
               </button>
             )}
+            {tellClient && <a href={tellClient.href} title={tellClient.text} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={14} aria-hidden /> {t('calendar.tellClient')}</a>}
             {orderItems.length > 0 && <button type="button" className="btn-secondary" onClick={() => setOrderForm('repeat')}><Repeat size={14} aria-hidden /> {t('repeatOrder.button')}</button>}
             <button type="button" className="btn-secondary" onClick={() => setOrderForm('edit')}><Pencil size={14} aria-hidden /> {t('orders.formTitleEdit')}</button>
           </div>
         )}
         <PresenceNotice kind="order" id={order.id} className="row-start-3 col-span-3 dock:col-start-2 dock:col-span-1 pt-1" />
       </div>
-
-      {orderForm && (
-        <Modal title={orderForm === 'edit' ? t('orders.formTitleEdit') : t('repeatOrder.title', { id: order.id })} onClose={() => setOrderForm(null)}>
-          <OrderForm
-            editing={orderForm === 'edit' ? order : null}
-            repeat={orderForm === 'repeat' ? { order, items: orderItems } : null}
-            onClose={() => setOrderForm(null)}
-            // Its number can be changed here: the page follows it.
-            onSaved={saved => { if (saved.id !== order.id) navigate(`/orders/${encodeURIComponent(saved.id)}`, { replace: true }) }}
-          />
-        </Modal>
-      )}
 
       {order.cancelled_at && (
         <div role="status" className="card p-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-slate-300 bg-slate-50 dark:bg-white/5 dark:border-navy-600">
@@ -779,29 +940,13 @@ export function OrderDetailPage() {
         </div>
       )}
 
-      <OrderJourney
-        cancelledAt={order.cancelled_at ?? null}
-        orderId={order.id}
-        orderDate={order.date}
-        itemCount={orderItems.length}
-        dpInvoice={dpInvoice}
-        pelunasanInvoice={pelunasanInvoice}
-        onAddItems={addFromJourney}
-        onOpenInvoice={setInvoiceFormType}
-        onMarkPaid={setPayFor}
-      />
-      {viewing && <PhotoViewer photos={photos} start={Math.max(0, photos.findIndex(p => p.id === viewing))} onClose={() => setViewing(null)} />}
-      {payFor && (
-        <MarkPaidDialog invoice={payFor} saving={markPaid.isPending}
-          onConfirm={date => { markPaid.paid(payFor, date); setPayFor(null) }}
-          onClose={() => setPayFor(null)} />
-      )}
+      {journey}
 
       <OrderPayment
         cancelled={!!order.cancelled_at}
         orderId={order.id}
         hasItems={orderItems.length > 0}
-        delivered={deliveries.some(d => d.order_id === order.id)}
+        delivered={!!order.delivered_at}
         dpInvoice={dpInvoice}
         pelunasanInvoice={pelunasanInvoice}
         allInvoices={allInvoices}
@@ -809,51 +954,22 @@ export function OrderDetailPage() {
       />
 
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between gap-2 p-4 border-b border-slate-100 flex-wrap dark:border-navy-800">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 flex-wrap sm:py-4 dark:border-navy-800">
           <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.orderItems', { count: orderItems.length })}</h2>
           <div className="flex items-center gap-2">
             {orderItems.length > 0 && !cardItems && (
               <button type="button" className="btn-secondary" title={t('spk.hint')} onClick={openSpk}><ClipboardList size={14} aria-hidden /> {t('spk.print')}</button>
             )}
             {!locked && (
-              <button ref={addItemRef} className="btn-primary flex items-center gap-1" onClick={openAdd}>
+              <button ref={addItemRef} className="btn-primary flex items-center gap-1 !px-3 sm:!px-4" onClick={openAdd}>
                 <Plus size={14} /> {t('orders.detail.addItem')}
               </button>
             )}
           </div>
         </div>
 
-        {/* On phones the item form opens as a popup instead of pushing the list down. */}
-        {showForm && isMobile && (
-          <Modal
-            title={editing ? t('items.formTitleEdit') : duplicating ? t('orders.detail.duplicateItemTitle') : t('orders.detail.addItem')}
-            onClose={closeForm}
-          >
-            <ItemForm
-              orderId={orderId}
-              clientId={order.client_id}
-              orderYear={order.date ? new Date(order.date).getFullYear() : new Date().getFullYear()}
-              editing={editing}
-              prefill={duplicating ?? undefined}
-              orderItems={orderItems}
-              paidInvoice={paidItemsInvoice}
-              onClose={closeForm}
-            />
-          </Modal>
-        )}
-        {showForm && !isMobile && (
-          <div id="order-item-form" ref={inlineFormRef} className="p-4 border-b border-slate-100 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
-            <ItemForm
-              orderId={orderId}
-              clientId={order.client_id}
-              orderYear={order.date ? new Date(order.date).getFullYear() : new Date().getFullYear()}
-              editing={editing}
-              prefill={duplicating ?? undefined}
-              orderItems={orderItems}
-              paidInvoice={paidItemsInvoice}
-              onClose={closeForm}
-            />
-          </div>
+        {showForm && (
+          <div id="order-item-form" ref={inlineFormRef} className="p-4 border-b border-slate-100 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">{itemForm}</div>
         )}
         {/* The list scrolls inside a fixed height so Total stays in view. */}
         {cardItems ? (
@@ -1052,58 +1168,7 @@ export function OrderDetailPage() {
 
       <HistoryPanel kind="order" id={order.id} />
 
-      {invoiceFormType && (
-        <Modal
-          title={
-            invoiceFormType === 'cod'
-              ? t('orders.detail.generateCodInvoice')
-              : invoiceFormType === 'dp'
-                ? (!dpInvoice ? t('orders.detail.generateDpInvoice') : dpIsFullPayment ? t('orders.detail.updateInvoice') : t('orders.detail.updateDpInvoice'))
-                : (pelunasanInvoice ? t('orders.detail.updatePelunasanInvoice') : t('orders.detail.generatePelunasanInvoice'))
-          }
-          onClose={() => setInvoiceFormType(null)}
-          size="lg"
-        >
-          <GenerateInvoiceForm
-            order={order}
-            items={orderItems}
-            forcedType={invoiceFormType}
-            // COD is saved as a 'dp' invoice too.
-            existingInvoice={invoiceFormType === 'pelunasan' ? pelunasanInvoice : dpInvoice}
-            prefillFrom={invoiceFormType === 'pelunasan' ? dpInvoice : null}
-            clientId={order.client_id}
-            onClose={() => setInvoiceFormType(null)}
-          />
-        </Modal>
-      )}
-
-      {cancelOpen && (
-        <Modal title={t('orders.detail.cancel.title', { id: order.id })} onClose={() => setCancelOpen(false)}>
-          <div className="space-y-4">
-            <ul className="text-sm text-slate-600 list-disc pl-5 space-y-1 dark:text-slate-300">
-              <li>{t('orders.detail.cancel.effectUnpaid')}</li>
-              <li>{t('orders.detail.cancel.effectPaid')}</li>
-              <li>{t('orders.detail.cancel.effectUndo')}</li>
-            </ul>
-            <FormField label={t('orders.detail.cancel.reasonLabel')}>
-              <input className="field" value={cancelReason} maxLength={200} onChange={e => setCancelReason(e.target.value)} placeholder={t('orders.detail.cancel.reasonPlaceholder')} />
-            </FormField>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button className="btn-primary !bg-red-600 !border-red-600 hover:!bg-red-700 !text-white" disabled={setCancelled.isPending} onClick={() => setCancelled.mutate(true)}>
-                <Ban size={14} aria-hidden /> {setCancelled.isPending ? t('common.saving') : t('orders.detail.cancel.confirm')}
-              </button>
-              <button className="btn-secondary" onClick={() => setCancelOpen(false)}>{t('orders.detail.cancel.keep')}</button>
-            </div>
-          </div>
-        </Modal>
-      )}
-      {confirmDeleteItem && (
-        <ConfirmDialog
-          message={`${t('orders.detail.deleteConfirm', { name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}` })}${paidItemsInvoice ? ` ${t('orders.itemForm.changesPaidInvoice', { id: paidItemsInvoice.id })}` : ''}`}
-          onConfirm={() => { del.mutate(confirmDeleteItem.id); setConfirmDeleteItem(null) }}
-          onCancel={() => setConfirmDeleteItem(null)}
-        />
-      )}
+      {dialogs}
     </div>
   )
 }

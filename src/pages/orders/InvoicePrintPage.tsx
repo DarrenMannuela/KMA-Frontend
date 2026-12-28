@@ -1662,7 +1662,7 @@ export function InvoicePrintPage({ invoiceList }: {
         menu={!isMobile && desktopMenu}
         pinned={!isMobile && formatBar}
         below={<>{groupNames.length > 1 ? (
-        <div className={`print:hidden flex items-center gap-1.5 flex-wrap border-slate-200 dark:border-navy-700 ${isMobile ? 'mt-1 border-t px-3 pt-3' : 'bg-white border-b px-6 py-2 dark:bg-navy-900'} ${sideListOpen ? 'dock:pl-[19.5rem]' : ''}`}>
+        <div className={`app-type print:hidden flex items-center gap-1.5 flex-wrap border-slate-200 dark:border-navy-700 ${isMobile ? 'mt-1 border-t px-3 pt-3' : 'bg-white border-b px-6 py-2 dark:bg-navy-900'} ${sideListOpen ? 'dock:pl-[19.5rem]' : ''}`}>
           <span className="text-xs text-slate-500 mr-0.5 dark:text-slate-400">{t('invoicePage.newPageBefore')}</span>
           {groupNames.map(name => (
             <button
@@ -1700,7 +1700,7 @@ export function InvoicePrintPage({ invoiceList }: {
           old Add Row button; Add Row is now under Alat). */}
       {showAddItemPanel && !isMobile && (
         <div
-          className="print:hidden fixed right-6 top-[calc(var(--print-toolbar-h,4rem)+0.5rem)] z-30 w-[28rem] max-h-[calc(100vh-var(--print-toolbar-h,4rem)-1.5rem)] overflow-y-auto space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-lg dark:border-navy-700 dark:bg-navy-900"
+          className="app-type print:hidden fixed right-6 top-[calc(var(--print-toolbar-h,4rem)+0.5rem)] z-30 w-[28rem] max-h-[calc(100vh-var(--print-toolbar-h,4rem)-1.5rem)] overflow-y-auto space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-lg dark:border-navy-700 dark:bg-navy-900"
         >
           <div className="flex justify-between items-center">
             <h2 className="text-base font-semibold text-slate-700 dark:text-slate-100">{t('invoicePage.addRow')}</h2>

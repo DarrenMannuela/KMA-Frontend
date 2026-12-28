@@ -116,7 +116,7 @@ export function AddItemsDialog({ clientId, catalogue, year, initialName = '', in
                   onPaste={onAmountPaste(d => setOwn(p => ({ ...p, [s]: d.slice(0, 10) })))}
                   aria-invalid={tooBig(own[s]) || undefined}
                   onBlur={() => setOwn(p => { const n = { ...p }; if (!n[s]) delete n[s]; return n })} />
-                {existing.has(exact(name, s)) && <span className="badge-amber text-[10px]">{t('catalogue.add.alreadyThere')}</span>}
+                {existing.has(exact(name, s)) && <span className="badge-amber text-[11px]">{t('catalogue.add.alreadyThere')}</span>}
                 <button type="button" className="btn-ghost !p-1" title={t('catalogue.add.leaveOut')} aria-label={`${t('catalogue.add.leaveOut')}: ${s}`} onClick={() => toggle(s)}><X size={13} aria-hidden /></button>
               </div>
             ))}

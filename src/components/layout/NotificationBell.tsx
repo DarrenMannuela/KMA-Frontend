@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Bell, CalendarClock, CheckCheck, Clock, FileSignature, FileWarning, FilePlus2, Repeat, Scale, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useName } from '@/hooks/useName'
 import { useDialog } from '@/hooks/useDialog'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 
@@ -33,6 +34,7 @@ const ORDER: Record<AppNotification['tone'], number> = { danger: 0, warning: 1, 
 export function NotificationBell() {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
+  const nameOf = useName()
   const navigate = useNavigate()
   const { list, unread, isRead, markRead } = useNotifications()
   const [open, setOpen] = useState(false)
@@ -57,8 +59,8 @@ export function NotificationBell() {
       {/* One line even on a phone: the count is a small pill by the title
           and "Mark all as read" doesn't wrap (both used to fold onto two
           lines each). */}
-      <div className="flex items-center gap-2 pl-4 pr-2 py-1.5 min-h-[3.25rem] border-b border-slate-100 dark:border-navy-800">
-        <h2 className="text-sm font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50">{t('notifications.title')}</h2>
+      <div className={`flex items-center gap-2 pr-2 py-1.5 min-h-[3.25rem] ${isMobile ? 'pl-5 pt-2.5' : 'pl-4 border-b border-slate-100 dark:border-navy-800'}`}>
+        <h2 className={`font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50 ${isMobile ? 'text-lg' : 'text-sm'}`}>{t('notifications.title')}</h2>
         {count > 0 && (
           <span className="rounded-full bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-red-700 dark:bg-red-500/10 dark:text-red-300" title={t('notifications.unreadCount', { count })}>
             <span aria-hidden>{count}</span><span className="sr-only">{t('notifications.unreadCount', { count })}</span>
@@ -66,11 +68,11 @@ export function NotificationBell() {
         )}
         {count > 0 && (
           <button type="button" onClick={() => markRead(unread.map(n => n.id))}
-            className="tap ml-auto inline-flex items-center gap-1 px-2 rounded-lg whitespace-nowrap text-xs font-medium text-navy-600 hover:text-navy-800 hover:bg-slate-50 dark:text-navy-300 dark:hover:text-slate-100 dark:hover:bg-white/5">
-            <CheckCheck size={14} aria-hidden /> {t('notifications.markAllRead')}
+            className="tap ml-auto inline-flex items-center gap-1 px-2 rounded-lg whitespace-nowrap text-xs font-medium text-navy-600 hover:text-navy-800 hover:bg-slate-50 dark:text-navy-200 dark:hover:text-slate-100 dark:hover:bg-white/5">
+            {!isMobile && <CheckCheck size={14} aria-hidden />} {t('notifications.markAllRead')}
           </button>
         )}
-        {isMobile && <button type="button" onClick={() => setOpen(false)} className={`btn-ghost !px-0 shrink-0 ${count > 0 ? '' : 'ml-auto'}`} aria-label={t('common.close')}><X size={18} /></button>}
+        {isMobile && <button type="button" onClick={() => setOpen(false)} className={`bar-btn ${count > 0 ? '' : 'ml-auto'}`} aria-label={t('common.close')}><X size={20} aria-hidden /></button>}
       </div>
       {sorted.length === 0 ? (
         <div className="px-6 py-10 text-center">
@@ -79,20 +81,21 @@ export function NotificationBell() {
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{t('notifications.allClearHint')}</p>
         </div>
       ) : (
-        <ul className="py-1">
+        <ul className={isMobile ? '' : 'py-1'}>
           {sorted.map(n => {
             const Icon = ICONS[n.kind]
             const seen = isRead(n.id)
             return (
               <li key={n.id}>
                 <button type="button" onClick={() => go(n)}
-                  className={`w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-slate-50 focus-visible:bg-slate-50 outline-none dark:hover:bg-white/5 dark:focus-visible:bg-white/5 ${seen ? 'opacity-60' : ''}`}>
-                  <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${TONE[n.tone]}`} />
+                  className={`w-full flex items-start gap-3 ${isMobile ? 'px-5 py-3' : 'px-4 py-2.5'} text-left hover:bg-slate-50 focus-visible:bg-slate-50 outline-none dark:hover:bg-white/5 dark:focus-visible:bg-white/5 ${seen ? 'opacity-60' : ''}`}>
+                  {/* On a phone the words say it; a column of icons said it twice. */}
+                  {!isMobile && <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${TONE[n.tone]}`} />}
                   <span className="flex-1 min-w-0">
-                    <span className={`block text-sm leading-snug text-navy-900 dark:text-slate-50 ${seen ? '' : 'font-medium'}`}>{n.title}</span>
+                    <span className={`block leading-snug text-navy-900 dark:text-slate-50 ${isMobile ? 'text-base' : 'text-sm'} ${seen ? '' : 'font-medium'}`}>{n.title}</span>
                     {(n.detail || n.amount) && (
-                      <span className="flex gap-1 text-xs text-slate-500 dark:text-slate-400">
-                        {n.detail && <span className="truncate min-w-0">{n.detail}</span>}
+                      <span className={`flex gap-1 text-slate-500 dark:text-slate-400 ${isMobile ? 'mt-0.5 text-sm' : 'text-xs'}`}>
+                        {n.detail && <span className="truncate min-w-0">{nameOf(n.detail)}</span>}
                         {n.amount && <span className="shrink-0 whitespace-nowrap">{n.detail ? '· ' : ''}{n.amount}</span>}
                       </span>
                     )}
@@ -146,9 +149,9 @@ function NotificationSheet({ children, onClose }: { children: React.ReactNode; o
   const ref = useRef<HTMLDivElement>(null)
   useDialog(ref, onClose)
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-navy-950/30 backdrop-blur-sm fade-in" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end bg-navy-950/40 fade-in" onClick={e => e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={t('notifications.title')} tabIndex={-1}
-        className="w-full max-h-[80vh] overflow-y-auto bg-white rounded-t-2xl shadow-2xl slide-up outline-none pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:bg-navy-900">
+        className="w-full max-h-[80vh] overflow-y-auto bg-white rounded-t-3xl shadow-2xl slide-up outline-none pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:bg-navy-900">
         {children}
       </div>
     </div>

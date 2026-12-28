@@ -1,17 +1,21 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { format } from 'date-fns'
-import { ArrowRight, ClipboardList } from 'lucide-react'
+import { ArrowRight, ClipboardList, PackageCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ItemThumb } from '@/components/orders/ItemThumb'
+import { ShippedNote } from '@/components/orders/ShippedNote'
 import { PhotoViewer } from '@/components/ui/PhotoViewer'
 import { buktiKasHooks, deliveryHooks, deliveryItemHooks, useItemPhotos } from '@/hooks'
+import { useDeliveryDate } from '@/hooks/useDeliveryDate'
 import { useInvoiceState } from '@/hooks/useInvoiceState'
+import { useMarkDelivered } from '@/hooks/useMarkDelivered'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Invoice, Item, Order } from '@/types'
 import { invoiceAmount, isFullInvoice } from '@/utils/invoiceAmount'
 import { formatRp } from '@/utils/money'
 import { groupDigits } from '@/utils/NumberFormat'
+import { docName } from '@/utils/deliveryDoc'
 import { contentDeliveries, contentGroups } from '@/utils/orderContents'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
 
@@ -41,6 +45,8 @@ export function OrderContents({ order, items, invoices, billed, discount }: {
   const { data: buktiKas = [] } = buktiKasHooks.useList()
   const photoOf = useItemPhotos(order.client_id)
   const stateOf = useInvoiceState()
+  const delivered = useMarkDelivered()
+  const moving = useDeliveryDate()
   const [viewing, setViewing] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
 
@@ -71,11 +77,7 @@ export function OrderContents({ order, items, invoices, billed, discount }: {
                     <div className="min-w-0">
                       {i === 0 && <p className="text-sm font-medium break-words text-navy-900 dark:text-slate-50">{g.name}</p>}
                       {i === 0 && anyShipped && (
-                        <p className={`text-xs ${g.shipped < g.ordered ? 'text-slate-500 dark:text-slate-400' : 'text-green-700 dark:text-green-400'}`}>
-                          {g.shipped < g.ordered
-                            ? t('orders.detail.shippedLeft', { shipped: qty(g.shipped), left: qty(g.ordered - g.shipped) })
-                            : t('orders.detail.allShipped', { shipped: qty(g.shipped) })}
-                        </p>
+                        <ShippedNote shipped={g.shipped} left={g.ordered - g.shipped} delivered={!!order.delivered_at} />
                       )}
                     </div>
                     <p className="col-span-2 row-start-2 mt-1 flex min-w-0 flex-wrap gap-x-3.5 gap-y-0.5 text-sm text-slate-600 empty:hidden lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mt-0 dark:text-slate-300">
@@ -151,10 +153,25 @@ export function OrderContents({ order, items, invoices, billed, discount }: {
                     <Link to={`/delivery/${encodeURIComponent(d.id)}`} className={`${link} min-w-0 break-words`} title={t('orderContents.openDelivery')}>{d.id}</Link>
                     <span className="text-sm tabular-nums whitespace-nowrap text-navy-900 dark:text-slate-50">{pcs ? t('delivery.list.pcs', { qty: qty(pcs) }) : t('delivery.list.empty')}</span>
                   </div>
-                  <p className={muted}>{format(new Date(d.date), 'dd MMM yyyy', { locale })}</p>
+                  <p className={`${muted} flex items-center gap-x-2`}>
+                    {format(new Date(d.date), 'dd MMM yyyy', { locale })}
+                    {!order.cancelled_at && (
+                      <button type="button" onClick={() => moving.ask(d)} aria-label={`${t('deliveryDate.changeOf', { doc: docName(d.type) })} ${d.id}`}
+                        className="tap -my-3 px-1 font-medium text-navy-600 hover:underline dock:my-0 dark:text-navy-200">{t('deliveryDate.change')}</button>
+                    )}
+                  </p>
                 </li>
               ))}
             </ul>
+          )}
+          {/* Delivered is staff's own mark, whatever the papers say. */}
+          {order.delivered_at ? (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-green-700 dark:text-green-400">
+              <span className="inline-flex items-center gap-1.5"><PackageCheck size={14} aria-hidden /> {t('delivered.on', { date: format(new Date(order.delivered_at), 'd MMM yyyy', { locale }) })}</span>
+              {!order.cancelled_at && <button type="button" onClick={() => delivered.ask(order)} aria-label={t('delivered.change')} className="tap text-xs font-medium text-navy-600 hover:underline dark:text-navy-200">{t('common.edit')}</button>}
+            </p>
+          ) : !order.cancelled_at && items.length > 0 && (
+            <button type="button" onClick={() => delivered.ask(order)} className="btn-secondary btn-sm mt-3"><PackageCheck size={14} aria-hidden /> {t('delivered.mark')}</button>
           )}
         </div>
       </div>
@@ -163,6 +180,8 @@ export function OrderContents({ order, items, invoices, billed, discount }: {
         <Link to={page} className="btn-secondary btn-sm">{t('qOrders.openOrder')} <ArrowRight size={14} aria-hidden /></Link>
         <Link to={`${page}/spk`} className="btn-ghost btn-sm" title={t('spk.hint')}><ClipboardList size={14} aria-hidden /> {t('spk.print')}</Link>
       </div>
+      {delivered.dialog}
+      {moving.dialog}
       {viewing && <PhotoViewer photos={photos} start={Math.max(0, photos.findIndex(p => p.id === viewing))} onClose={() => setViewing(null)} />}
     </div>
   )

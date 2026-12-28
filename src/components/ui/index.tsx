@@ -113,7 +113,7 @@ export function ConfirmDialog({ message, onConfirm, onCancel, confirmLabel, focu
   if (isMobile) {
     return createPortal(
       <div
-        className="fixed inset-0 z-[60] flex items-end bg-navy-950/30 backdrop-blur-sm fade-in"
+        className="fixed inset-0 z-[60] flex items-end bg-navy-950/40 fade-in"
         onClick={e => e.target === e.currentTarget && onCancel()}
       >
         <div {...panelProps} className="bg-white w-full rounded-t-3xl shadow-2xl slide-up outline-none dark:bg-navy-900">

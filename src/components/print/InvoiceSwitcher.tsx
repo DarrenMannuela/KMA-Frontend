@@ -94,7 +94,7 @@ export function InvoiceSwitcher({ variant, invoices, currentId, onPick, onClose 
         return (
           <div key={inv.id}>
             {heading && (
-              <div className="sticky top-0 z-[1] bg-white dark:bg-navy-900 px-4 pt-3 pb-1 text-[11px] font-semibold text-slate-400">
+              <div className="sticky top-0 z-[1] bg-white dark:bg-navy-900 px-4 pt-3 pb-1 text-xs font-semibold text-slate-400">
                 {heading}
               </div>
             )}
@@ -112,7 +112,7 @@ export function InvoiceSwitcher({ variant, invoices, currentId, onPick, onClose 
               {current && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-navy-700 dark:bg-navy-300" />}
               <span className="flex items-center gap-2">
                 <span className={`flex-1 min-w-0 truncate text-sm tabular-nums ${current ? 'font-semibold text-navy-900 dark:text-slate-50' : 'font-medium text-slate-800 dark:text-slate-100'}`}>{inv.id}</span>
-                <span className={`shrink-0 rounded px-1.5 py-px text-[10px] font-medium ${invoiceTypeTag(inv.type)}`}>{typeLabel}</span>
+                <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium ${invoiceTypeTag(inv.type)}`}>{typeLabel}</span>
               </span>
               <span className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span className="flex-1 min-w-0 truncate">{inv.kepada_yth || '—'}</span>
@@ -146,7 +146,7 @@ export function InvoiceSwitcher({ variant, invoices, currentId, onPick, onClose 
     return (
       <aside
         aria-label={t('invoiceSwitcher.title')}
-        className="print:hidden fixed left-0 bottom-0 z-[9] w-72 bg-white dark:bg-navy-900 border-r border-slate-200 dark:border-navy-700 flex flex-col"
+        className="app-type print:hidden fixed left-0 bottom-0 z-[9] w-72 bg-white dark:bg-navy-900 border-r border-slate-200 dark:border-navy-700 flex flex-col"
         style={{ top: 'var(--print-toolbar-h, 57px)' }}
       >
         <div className="flex items-center gap-2 pl-4 pr-2 pt-3 pb-2">
@@ -177,7 +177,7 @@ function PhoneSheet({ onClose, title, closeLabel, children }: {
   useDialog(panelRef, onClose)
   return (
     <div ref={panelRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
-      className="print:hidden fixed inset-0 z-40 bg-white dark:bg-navy-900 flex flex-col slide-up outline-none pb-[env(safe-area-inset-bottom)]">
+      className="app-type print:hidden fixed inset-0 z-40 bg-white dark:bg-navy-900 flex flex-col slide-up outline-none pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
         <h2 className="text-base font-semibold text-navy-900 dark:text-slate-50">{title}</h2>
         <button type="button" onClick={onClose} className="btn-ghost !px-0" aria-label={closeLabel}><X size={20} /></button>

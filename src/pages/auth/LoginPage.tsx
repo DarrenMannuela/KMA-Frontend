@@ -99,7 +99,7 @@ export function LoginPage() {
 
   if (awaitingMfa) {
     return (
-      <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+      <div role="main" className="auth-page">
         <div className="w-full max-w-sm">
           <div className="text-center mb-8">
             <div className="w-12 h-12 rounded-xl bg-navy-900 flex items-center justify-center mx-auto mb-4 dark:bg-navy-800 dark:ring-1 dark:ring-white/10">
@@ -113,10 +113,10 @@ export function LoginPage() {
 
           <form
             onSubmit={handleMfaSubmit}
-            className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
+            className="auth-card flex flex-col gap-4"
           >
             <div>
-              <label htmlFor="mfa-code" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+              <label htmlFor="mfa-code" className="auth-label">
                 {useRecoveryCode ? t('auth.login.recoveryCode') : t('auth.login.code')}
               </label>
               <input
@@ -128,8 +128,7 @@ export function LoginPage() {
                 required
                 value={mfaCode}
                 onChange={e => setMfaCode(useRecoveryCode ? e.target.value.toUpperCase() : e.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900 text-center tracking-[0.3em] font-mono
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 text-center font-mono tracking-[0.3em]"
                 placeholder={useRecoveryCode ? 'XXXX-XXXX' : '000000'}
               />
             </div>
@@ -169,7 +168,7 @@ export function LoginPage() {
   }
 
   return (
-    <div role="main" className="min-h-screen flex items-center justify-center bg-slate-50 px-4 dark:bg-navy-950">
+    <div role="main" className="auth-page">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <img src="/logo-192.png" alt="" width={56} height={56} className="w-14 h-14 rounded-2xl object-contain mx-auto mb-4 bg-white ring-1 ring-slate-200/80 dark:ring-white/10" />
@@ -184,10 +183,10 @@ export function LoginPage() {
         )}
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-col gap-4 dark:bg-navy-900 dark:border-navy-800"
+          className="auth-card flex flex-col gap-4"
         >
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+            <label htmlFor="email" className="auth-label">
               {t('auth.login.email')}
             </label>
             <div className="relative">
@@ -199,15 +198,14 @@ export function LoginPage() {
                 required
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 !pl-9"
                 placeholder={t('auth.login.emailPlaceholder')}
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300">
+            <label htmlFor="password" className="auth-label">
               {t('auth.password')}
             </label>
             <div className="relative">
@@ -219,8 +217,7 @@ export function LoginPage() {
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                className="w-full pl-9 pr-9 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-navy-900
-                           focus:outline-none focus:ring-2 focus:ring-navy-900/10 focus:border-navy-300 transition-colors dark:bg-navy-900 dark:border-navy-700 dark:text-slate-50"
+                className="field !py-2.5 !pl-9 !pr-9"
                 placeholder="••••••••••••"
               />
               <button

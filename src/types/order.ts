@@ -11,6 +11,9 @@ export interface Order {
   date: string        // ISO date string
   /** The day the client needs it delivered by, if one was agreed. */
   deadline?: string | null
+  /** The day it was delivered, marked by hand (null/absent = not yet).
+   *  Making a DO or Surat Jalan doesn't set it. */
+  delivered_at?: string | null
   /** Set while the order is cancelled (null/absent = active), with the
    *  reason given, if any. Its unpaid invoices are "cancelled" with it. */
   cancelled_at?: string | null

@@ -5,8 +5,9 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(
 /** The modifier key's name as it's written on this computer's keyboard. */
 export const MOD = isMac ? '⌘' : 'Ctrl'
 
-/** Asks the app to open the "Jump to" box (from a button, say). */
-export const openJumpTo = () => window.dispatchEvent(new Event('kma:jump-to'))
+/** Asks the app to open the "Jump to" box (from a button, say), with these
+ *  words already typed if there are any. */
+export const openJumpTo = (query = '') => window.dispatchEvent(new CustomEvent<string>('kma:jump-to', { detail: query }))
 /** Asks the app to show the list of keyboard shortcuts. */
 export const openShortcutsHelp = () => window.dispatchEvent(new Event('kma:shortcuts-help'))
 

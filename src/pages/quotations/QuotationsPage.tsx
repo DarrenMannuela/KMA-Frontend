@@ -6,10 +6,12 @@ import { FileSignature, Printer } from 'lucide-react'
 import { QuotationForm } from '@/components/quotations/QuotationForm'
 import { QuotationStatus } from '@/components/quotations/QuotationStatus'
 import { CompanyCell } from '@/components/ui/CompanyCell'
+import { OpenLink } from '@/components/ui/OpenLink'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { FilterChips } from '@/components/ui/FilterChips'
 import { quotationHooks } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import type { Quotation } from '@/types'
 import { formatRp } from '@/utils/money'
 import { isOpenQuotation, newestQuotations, quotationDaysLeft, quotationState, quotationTotal } from '@/utils/quotation'
@@ -24,6 +26,7 @@ const matches = (q: Quotation, f: Filter) =>
 /** The price offers sent to clients, and what became of each. */
 export function QuotationsPage() {
   const { t } = useTranslation()
+  const isMobile = useIsMobile()
   const locale = useDateLocale()
   const navigate = useNavigate()
   const { data, isLoading, isError, refetch } = quotationHooks.useList()
@@ -70,7 +73,7 @@ export function QuotationsPage() {
       }}
       columns={[
         { header: t('quotations.columns.number'), key: 'id', card: 'meta', cardRender: r => <span className="id-chip">{r.id}</span>, render: r => <>
-          <Link to={open(r.id)} className="id-chip whitespace-nowrap rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400">{r.id}</Link>
+          <OpenLink to={open(r.id)} title={t('quotations.openPaper')}>{r.id}</OpenLink>
           {r.date && <span className="until-xl whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{day(r.date)}</span>}
         </> },
         { header: t('orders.columns.company'), key: 'company', card: 'title', cardRender: r => r.company, render: r => (
@@ -110,7 +113,8 @@ export function QuotationsPage() {
       deleteMessage={r => t('quotations.deleteConfirm', { id: r.id })}
       undoDeletes
       rowHref={r => open(r.id)}
-      rowActions={r => (
+      paperLabel={t('quotations.openPaper')}
+      rowActions={isMobile ? undefined : r => (
         <button className="btn-ghost btn-sm !px-2" onClick={() => navigate(open(r.id))} title={t('quotations.openPaper')} aria-label={t('quotations.openPaper')}><Printer className="w-3.5 h-3.5" /></button>
       )}
     />

@@ -1,0 +1,39 @@
+{
+  "calendar": {
+    "tellClient": "Kabari klien",
+    "view": "Kalender",
+    "open": "Kalender",
+    "previous": "Bulan sebelumnya",
+    "next": "Bulan berikutnya",
+    "today": "Hari ini",
+    "show": "Yang ditampilkan di kalender",
+    "kinds": {
+      "deadline": "Tenggat kirim",
+      "delivery": "Pengiriman",
+      "due": "Jatuh tempo"
+    },
+    "short": {
+      "deadline": "Tenggat",
+      "delivery": "Kirim",
+      "due": "Tagihan"
+    },
+    "count_other": "{{count}} jadwal",
+    "more": "+{{count}} lagi",
+    "nothing": "Tidak ada jadwal di tanggal ini.",
+    "nextOne": "Berikutnya {{date}}",
+    "dueLate_other": "terlambat {{count}} hari",
+    "moveDeadline": "Ubah tenggat",
+    "undated": "Belum ada tenggat",
+    "undatedDrag": "Seret ke sebuah tanggal, atau klik Atur.",
+    "undatedHint": "Pesanan berjalan yang tanggal kirimnya belum diatur.",
+    "set": "Atur",
+    "setFor": "Atur tenggat kirim {{id}}",
+    "allUndated_other": "Tampilkan semua ({{count}})",
+    "fewer": "Tampilkan lebih sedikit",
+    "weeks_other": "{{count}} minggu lagi",
+    "deadlineSet": "Tenggat {{id}}: {{date}}",
+    "deadlineOff": "Tenggat {{id}} dihapus",
+    "arrived": "Tandai terkirim",
+    "move": "Pindahkan"
+  }
+}

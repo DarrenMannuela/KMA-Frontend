@@ -4,6 +4,7 @@ import { ScrollX } from '@/components/ui/ScrollX'
 import { formatRp } from '@/utils/money'
 import { COLORS, shortRp } from './chartParts'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useName } from '@/hooks/useName'
 
 /** Where a chart's tooltip sits over point x: from its left on the left half,
  *  from the chart's right edge on the right half, so a wide one (billions
@@ -226,6 +227,7 @@ export function RankBars({ items, onSelect, empty }: {
   empty?: string
 }) {
   const { t } = useTranslation()
+  const nameOf = useName()
   const max = Math.max(1, ...items.map(i => i.value))
   const total = items.reduce((n, i) => n + i.value, 0) || 1
   if (!items.length) return <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{empty ?? t('financeCharts.nothingInPeriod')}</p>
@@ -238,7 +240,7 @@ export function RankBars({ items, onSelect, empty }: {
               {i.color && <span className="w-2 h-2 rounded-full shrink-0 self-center" style={{ background: i.color }} />}
               {/* Up to two lines: beside an amount in the billions a phone
                   had room for "PT. TEKSTIL…" alone. */}
-              <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] text-slate-700 group-hover:text-navy-900 dark:text-slate-300 dark:group-hover:text-slate-50" title={i.label}>{i.label}</span>
+              <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] text-slate-700 group-hover:text-navy-900 dark:text-slate-300 dark:group-hover:text-slate-50" title={i.label}>{nameOf(i.label)}</span>
               {i.sub && <span className="text-xs text-slate-500 truncate dark:text-slate-400">{i.sub}</span>}
               <span className="ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatRp(i.value)}</span>
               <span className="w-10 shrink-0 text-right text-xs text-slate-500 tabular-nums dark:text-slate-400">{Math.round((i.value / total) * 100)}%</span>
@@ -381,7 +383,7 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
             const isCurrent = i === current
             const profitLabel = invoiced[i] || costs[i] ? `${p > 0 ? '+' : ''}${shortRp(p)}` : '–'
             // Drawn without its inner space ("-6,1jt"), and small enough to
-            // leave a clear gap to the next month (DM Mono is ~0.6em a
+            // leave a clear gap to the next month (~0.6em a
             // character): with the space, the gap between two months'
             // figures was no wider than the one inside each, and on a phone
             // "-6,1 jt -9,3 jt" read as one run.
@@ -407,7 +409,7 @@ export function MonthsChart({ data }: { data: MonthMoney[] }) {
                 {stack(cx(i) - bw - 1.5, d.paid, d.unpaid, 'var(--chart-invoiced)', 'url(#unpaid-stripes)')}
                 {stack(cx(i) + 1.5, d.production, d.operations, 'var(--chart-production)', 'var(--chart-operations)')}
                 <text x={cx(i)} y={height - 23} textAnchor="middle" fontSize="11" fill="var(--chart-text)" fontWeight={isCurrent ? 700 : 400}>{d.label}</text>
-                <text x={cx(i)} y={height - 8} textAnchor="middle" fontSize={profitSize} fontFamily="DM Mono, monospace"
+                <text x={cx(i)} y={height - 8} textAnchor="middle" fontSize={profitSize} style={{ fontFamily: 'var(--font-num)' }}
                   className={p < 0 ? 'fill-red-600 dark:fill-red-400' : 'fill-slate-500 dark:fill-slate-400'}>
                   {profitText}
                 </text>

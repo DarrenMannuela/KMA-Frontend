@@ -54,6 +54,11 @@
   },
   "printSheet": {
     "addAttachment": "+ Add attachment line",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "dragLine": "Drag to move",
+    "movedTo": "{{name}}: {{n}} of {{count}}",
+    "resetOrder": "Usual order",
     "removeLine": "Remove this line",
     "attachmentPlaceholder": "Attachment…",
     "thisInvoice": "this invoice",

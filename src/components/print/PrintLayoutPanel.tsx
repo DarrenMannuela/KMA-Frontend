@@ -125,7 +125,7 @@ export function PrintLayoutPanel({ docType, state, open, onClose }: {
 
   return (
     <aside
-      className="print:hidden fixed z-20 bg-white dark:bg-navy-900 border-slate-200 dark:border-navy-700 flex flex-col shadow-[0_8px_30px_rgba(15,23,42,0.12)]
+      className="app-type print:hidden fixed z-20 bg-white dark:bg-navy-900 border-slate-200 dark:border-navy-700 flex flex-col shadow-[0_8px_30px_rgba(15,23,42,0.12)]
         inset-x-0 bottom-0 max-h-[55vh] rounded-t-2xl border-t
         lg:inset-x-auto lg:right-0 lg:top-[var(--pl-top)] lg:bottom-0 lg:max-h-none lg:w-[336px] lg:rounded-none lg:border-t-0 lg:border-l"
       style={{ '--pl-top': `${top}px` } as React.CSSProperties}

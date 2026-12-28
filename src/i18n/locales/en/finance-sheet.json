@@ -245,8 +245,7 @@
   },
   "financeTabs": {
     "overview": "Overview",
-    "budgets": "Budgets & recurring",
-    "sectionTitle": "Finance section"
+    "budgets": "Budgets & recurring"
   },
   "orderCosts": {
     "title": "Costs & margin",
@@ -254,6 +253,18 @@
     "operationLines": "Operation lines",
     "orderValue": "Order value",
     "linkedCosts": "Linked costs",
-    "empty": "No Kas Bon lines are linked to this order yet. In Production or Operations, fill the Order column of a line (or select lines and use Order) to see what this order really cost."
+    "empty": "No Kas Bon lines are linked to this order yet. In Production or Operations, fill the Order column of a line (or select lines and use Order) to see what this order really cost.",
+    "profitIs": "Profit {{amount}}",
+    "lossIs": "Loss {{amount}}",
+    "noneYet": "No Kas Bon linked yet"
+  },
+  "ledgerPhone": {
+    "selectLines": "Select lines",
+    "summary_one": "{{count}} line · {{kasBon}} Kas Bon",
+    "summary_other": "{{count}} lines · {{kasBon}} Kas Bon",
+    "ofBudget": "{{percent}}% of {{amount}}",
+    "tapLines": "Tap the lines to select",
+    "show_one": "Show {{count}} line",
+    "show_other": "Show {{count}} lines"
   }
 }

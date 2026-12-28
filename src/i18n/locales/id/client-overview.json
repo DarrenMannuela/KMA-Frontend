@@ -27,6 +27,7 @@
       "owed": "Belum dibayar",
       "lastOrder": "Pesanan terakhir",
       "details": "Detail"
-    }
+    },
+    "credit": "Kelebihan bayar"
   }
 }

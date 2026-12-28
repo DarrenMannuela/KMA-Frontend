@@ -10,3 +10,9 @@ export function fullOrderId(typed: string, orders: { id: string }[]) {
   const thisYear = hits.filter(o => o.id.endsWith(yy))
   return thisYear.length === 1 ? thisYear[0].id : v
 }
+
+/** A client's PO number with what it is in front, unless it says so itself
+ *  ("PO-0007" isn't "PO PO-0007"). */
+export function poName(po: string): string {
+  return /^p\.?o\b/i.test(po.trim()) ? po : `PO ${po}`
+}

@@ -11,9 +11,9 @@
     },
     "hints": {
       "new": "Belum ada Kas Bon atau pengiriman",
-      "production": "Ada Kas Bon, belum ada yang dikirim",
-      "delivering": "Sudah dikirim sebagian",
-      "billing": "Sudah dikirim semua, belum lunas",
+      "production": "Ada Kas Bon, belum ada DO",
+      "delivering": "Sudah ada DO, belum ditandai terkirim",
+      "billing": "Sudah terkirim, belum lunas",
       "done": "Sudah dikirim dan lunas",
       "cancelled": "Pesanan dibatalkan"
     },
@@ -23,9 +23,9 @@
     "view": "Tampilan",
     "list": "Daftar",
     "board": "Papan",
-    "boardHint": "Kartu pindah sendiri begitu Kas Bon, pengiriman, atau pembayarannya dicatat.",
+    "boardHint": "Kartu pindah sendiri begitu Kas Bon, DO, atau pembayarannya dicatat, dan begitu pesanannya ditandai terkirim.",
     "columnEmpty": "Kosong",
-    "shippedOf": "{{shipped}} dari {{ordered}} terkirim",
+    "shippedOf": "{{shipped}} dari {{ordered}} di DO",
     "showAllDone": "Lihat semua ({{count}})",
     "noneInStage": "Tidak ada pesanan di tahap ini",
     "noneLate": "Tidak ada pesanan yang lewat tenggat",
@@ -44,7 +44,8 @@
       "tomorrow": "besok",
       "left_other": "{{count}} hari lagi",
       "by": "Kirim {{date}}"
-    }
+    },
+    "showAs": "Tampilkan sebagai {{view}}"
   },
   "orderContents": {
     "of": "Isi pesanan {{id}}",
@@ -69,8 +70,75 @@
       "order": "Pesanan",
       "contents": "Isi",
       "pcs": "{{qty}} pcs",
-      "boxes_other": "{{count}} box",
+      "boxes_other": "{{count}} dus",
       "empty": "Belum ada isinya"
-    }
+    },
+    "printDoc": "Cetak {{doc}}"
+  },
+  "delivered": {
+    "mark": "Tandai terkirim",
+    "change": "Ubah tanggal terkirim",
+    "unmark": "Belum terkirim",
+    "title": "Tandai {{id}} terkirim",
+    "titleEdit": "Tanggal terkirim {{id}}",
+    "day": "Tanggal terkirim",
+    "notAllOnDo": "Baru {{onDo}} dari {{ordered}} pcs yang ada di DO. Kalau semuanya memang sudah sampai, tetap bisa ditandai.",
+    "on": "Terkirim {{date}}",
+    "notYet": "Belum ditandai terkirim",
+    "marked": "{{id}} ditandai terkirim",
+    "unmarked": "{{id}} ditandai belum terkirim",
+    "packedLeft": "{{onDo}} di DO · sisa {{left}}",
+    "allPacked": "semua {{onDo}} di DO",
+    "ofOrder": "Pesanan {{id}}",
+    "redate": "Samakan juga tanggal suratnya",
+    "markedMoved": "{{id}} ditandai terkirim, tanggal suratnya disamakan",
+    "label": "Terkirim"
+  },
+  "deliveryDate": {
+    "change": "Ubah tanggal",
+    "changeOf": "Ubah tanggal {{doc}}",
+    "label": "Tanggal {{doc}}",
+    "now": "Sekarang {{date}}",
+    "new": "Tanggal baru",
+    "quick": {
+      "today": "Hari ini",
+      "tomorrow": "Besok",
+      "dayAfter": "Lusa"
+    },
+    "along": "Ikut dipindah, karena tanggalnya sama",
+    "mark": "Tanggal terkirim pesanan {{id}}",
+    "pastDeadline_other": "{{count}} hari setelah tenggat kirim pesanan ini, {{date}}.",
+    "alreadyDelivered": "Pesanan {{id}} sudah ditandai terkirim {{date}}. Tanda itu tidak ikut berubah.",
+    "reprint": "Kalau sudah dicetak, cetak lagi: kertas yang lama masih bertanggal {{date}}.",
+    "signedOld": "Sudah ada foto surat yang ditandatangani, dan kertas itu bertanggal {{date}}.",
+    "moved": "{{id}} dipindah ke {{date}}",
+    "movedMore_other": "{{id}} dan {{count}} lainnya dipindah ke {{date}}",
+    "away": {
+      "today": "hari ini",
+      "tomorrow": "besok",
+      "yesterday": "kemarin",
+      "in_other": "{{count}} hari lagi",
+      "ago_other": "{{count}} hari lalu"
+    },
+    "notMarked": "belum ditandai terkirim",
+    "filter": "Saring menurut tanggal",
+    "all": "Semua",
+    "when": {
+      "passed": "Lewat tanggal",
+      "today": "Hari ini",
+      "coming": "Mendatang"
+    },
+    "whenHints": {
+      "passed": "Tanggal DO-nya sudah lewat, pesanannya belum ditandai terkirim",
+      "today": "Dikirim hari ini",
+      "coming": "Dikirim besok atau setelahnya"
+    },
+    "noneNow": "Tidak ada pengiriman di sini sekarang",
+    "showAll": "Tampilkan semua pengiriman"
+  },
+  "sectionShort": {
+    "orders": "Semua",
+    "items": "Barang",
+    "budgets": "Anggaran"
   }
 }

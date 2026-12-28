@@ -494,7 +494,7 @@ export function SupplierCatalogueModal({ supplier, onClose }: { supplier: Suppli
             <>
               {/* Computer: the columns are named once, like the sheet's own
                   headings, instead of only by a placeholder in an empty cell. */}
-              <div aria-hidden className="hidden dock:grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_7rem_1.5rem] gap-2 px-1 py-1.5 sticky top-0 z-[1] bg-slate-50 border-b border-slate-100 text-[11px] font-semibold text-slate-500 dark:bg-navy-950 dark:border-navy-800 dark:text-slate-400">
+              <div aria-hidden className="hidden dock:grid grid-cols-[1.25rem_minmax(0,1.6fr)_minmax(0,1fr)_7rem_1.5rem] gap-2 px-1 py-1.5 sticky top-0 z-[1] bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-500 dark:bg-navy-950 dark:border-navy-800 dark:text-slate-400">
                 <span />
                 <span className="px-2.5">{t('qFinance.suppliers.materialColumns.name')}</span>
                 <span className="px-2.5">{t('qFinance.suppliers.materialColumns.brand')}</span>

@@ -17,7 +17,7 @@ export function StageTrack({ standing }: { standing: OrderStanding | undefined }
     <span className="block" title={t(`orderStage.hints.${stage}`)}>
       <span className={`block whitespace-nowrap ${stage === 'cancelled' ? 'text-slate-500 dark:text-slate-400' : stage === 'done' ? 'text-green-700 dark:text-green-400' : 'text-navy-900 dark:text-slate-100'}`}>
         {t(`orderStage.stages.${stage}`)}
-        {stage === 'delivering' && <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400"> {groupDigits(String(shipped))}/{groupDigits(String(ordered))}</span>}
+        {stage === 'delivering' && shipped > 0 && shipped < ordered && <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400"> {groupDigits(String(shipped))}/{groupDigits(String(ordered))}</span>}
       </span>
       {stage !== 'cancelled' && (
         <span aria-hidden className="mt-1 flex gap-0.5 w-[4.5rem]">

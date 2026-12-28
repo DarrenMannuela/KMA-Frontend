@@ -1,5 +1,6 @@
 {
   "serverErrors": {
+    "badDeliveryDay": "Tanggal pengiriman harus tanggal yang benar, antara 2000 dan 2100",
     "orderExists": "Nomor pesanan ini sudah dipakai",
     "invoiceExists": "Nomor invoice ini sudah dipakai",
     "deliveryExists": "Nomor pengiriman ini sudah dipakai",

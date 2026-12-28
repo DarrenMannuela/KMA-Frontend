@@ -154,7 +154,7 @@ export function CatalogueImportDialog({ clientId, clientName, catalogue, pricesB
                   <tr key={itemKey(p.name, p.size)}>
                     <td className="px-3 py-1.5 align-top">
                       {p.name}{p.size && <span className="text-slate-500 dark:text-slate-400"> ({p.size})</span>}
-                      {p.isNew && <span className="ml-2 badge-green text-[10px]">{t('catalogue.import.newBadge')}</span>}
+                      {p.isNew && <span className="ml-2 badge-green text-[11px]">{t('catalogue.import.newBadge')}</span>}
                     </td>
                     <td className="px-3 py-1.5 text-xs font-mono">
                       {p.changes.map(c => (

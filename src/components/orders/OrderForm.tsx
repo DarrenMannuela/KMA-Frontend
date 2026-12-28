@@ -235,7 +235,7 @@ export function OrderForm({ editing, repeat = null, quotation = null, client, on
             {t('orders.idRenaming', { id: editing!.id })}
           </p>
         ) : !editing ? (
-          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
+          <p className="hidden text-xs text-slate-500 mt-1 dock:block dark:text-slate-400">
             {t('orders.idSuggested', { year: new Date().getFullYear() })}
           </p>
         ) : null}
@@ -245,7 +245,7 @@ export function OrderForm({ editing, repeat = null, quotation = null, client, on
           <option value="">{t('orders.noLinkedClient')}</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
         </select>
-        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
+        <p className="hidden text-xs text-slate-500 mt-1 dock:block dark:text-slate-400">
           {t('orders.clientHint')}
         </p>
       </FormField>
@@ -265,7 +265,7 @@ export function OrderForm({ editing, repeat = null, quotation = null, client, on
         {form.deadline && form.date && form.deadline < form.date ? (
           <p role="status" className="text-xs text-amber-700 mt-1 dark:text-amber-400">{t('orderStage.deadline.beforeOrder')}</p>
         ) : (
-          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">{t('orderStage.deadline.hint')}</p>
+          <p className="hidden text-xs text-slate-500 mt-1 dock:block dark:text-slate-400">{t('orderStage.deadline.hint')}</p>
         )}
       </FormField>
       {/* Save stays clickable while a required field is empty: the save

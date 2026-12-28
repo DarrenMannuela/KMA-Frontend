@@ -61,6 +61,7 @@
       "client": "Klien",
       "client_contact": "Kontak",
       "deadline": "Tenggat kirim",
+      "delivered_at": "Tanggal terkirim",
       "cancel_reason": "Alasan",
       "order_id": "Pesanan",
       "type": "Jenis",

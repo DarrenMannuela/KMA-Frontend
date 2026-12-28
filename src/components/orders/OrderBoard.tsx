@@ -20,8 +20,8 @@ const PAY_TONE: Partial<Record<OrderStatus['tone'], string>> = {
 }
 
 /** The running orders, a column per stage, soonest deadline first. Nothing
- *  is dragged: a card moves when its Kas Bon, delivery or payment is
- *  recorded, so the board can't disagree with the books. */
+ *  is dragged: a card moves when its Kas Bon, DO or payment is recorded or
+ *  it's marked delivered, so the board can't disagree with the books. */
 export function OrderBoard({ orders, standings, value, payment, onShowDone }: {
   orders: Order[]
   standings: Map<string, OrderStanding>
@@ -87,11 +87,14 @@ function BoardCard({ order, standing, value, payment }: { order: Order; standing
       className="block rounded-lg border border-slate-200/80 bg-white px-3 py-2.5 transition-colors hover:border-navy-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:border-navy-800 dark:bg-navy-900 dark:hover:border-navy-600 dark:focus-visible:outline-gold-400">
       <span className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="id-chip">{order.id}</span>
-        {/* Once it has all shipped, the deadline has done its job. */}
+        {/* Once it's delivered, the deadline has done its job. */}
         {daysLeft != null && <span className="text-xs text-slate-600 dark:text-slate-300"><DeadlineText deadline={order.deadline} daysLeft={daysLeft} compact /></span>}
       </span>
       <span className="mt-1 block text-sm font-medium leading-snug text-navy-900 line-clamp-2 dark:text-slate-50" title={order.company ?? undefined}>{order.company ?? '—'}</span>
-      {stage === 'delivering' && (
+      {stage === 'delivering' && (shipped >= ordered || !shipped) && (
+        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{t('delivered.notYet')}</span>
+      )}
+      {stage === 'delivering' && shipped > 0 && shipped < ordered && (
         <span className="mt-2 block">
           <span className="block h-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" aria-hidden>
             <span className="block h-full rounded-full bg-navy-600 dark:bg-navy-300" style={{ width: `${Math.round((shipped / ordered) * 100)}%` }} />

@@ -33,6 +33,7 @@
     "fillDown": "Fill this cell into the selected lines, or take the line above's"
   },
   "jumpTo": {
+    "recent": "Opened last",
     "title": "Jump to",
     "button": "Jump to…",
     "placeholder": "Page, order, invoice, client or delivery…",

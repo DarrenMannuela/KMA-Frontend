@@ -1,18 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Pencil, Plus, Repeat, Scale, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { Form, FormField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
+import { PhoneList, PhoneRow } from '@/components/ui/phone'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { niceName } from '@/utils/niceName'
 import {
   useBudgets, useSetBudget, useRecurringCosts, useSaveRecurringCost, useDeleteRecurringCost, usePostRecurringMonth, useFinanceHeaders,
 } from '@/hooks'
 import { suggestNextKasBonId } from '@/utils/KasBonId'
-import { monthLabel } from '@/utils/MonthUtils'
+import { localDay, monthLabel } from '@/utils/MonthUtils'
 import type { RecurringCost } from '@/types'
 import { Meter } from './FinanceCharts'
-import { budgetLabel, budgetUsage, monthKey } from './financeStats'
+import { budgetLabel, budgetTotal, budgetUsage, monthKey } from './financeStats'
+import { PocketBudget, PocketHead } from './PocketHead'
 import type { LedgerRow } from './ledgerModel'
 import { onAmountPaste } from '@/utils/NumberFormat'
 
@@ -37,15 +41,67 @@ function EmptyPanel({ icon: Icon, title, body, action, onAction }: {
   )
 }
 
+/** One of the page's two cards on a phone. */
+function PhoneCard({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="soft-card mt-4 overflow-hidden px-4 pb-3 pt-2">
+      <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+        <h2 id={id} className="text-lg font-bold tracking-[-0.01em] text-navy-900 dark:text-white">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** The same on a phone, under its heading: a sentence and a quiet button. */
+function PhoneEmpty({ body, action, onAction }: { body: string; action: string; onAction: () => void }) {
+  return (
+    <>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{body}</p>
+      <button type="button" className="btn-secondary mb-1 mt-3 w-full justify-center" onClick={onAction}>{action}</button>
+    </>
+  )
+}
+
 /** This month's spending against the budgets set for it. */
-export function BudgetPanel({ year, month, costs, categories }: { year: number; month: number; costs: LedgerRow[]; categories: string[] }) {
+export function BudgetPanel({ year, month, costs, categories, picker }: {
+  year: number; month: number; costs: LedgerRow[]; categories: string[]
+  /** The month's picker, for the top of a phone's page. */
+  picker: React.ReactNode
+}) {
   const { t } = useTranslation()
+  const isMobile = useIsMobile()
   const { data: budgets = [] } = useBudgets()
   const [editing, setEditing] = useState(false)
   // A whole-scope budget (no category) is named in the app's language, as the
   // notifications and the Finance overview name it.
-  const lines = useMemo(() => budgetUsage(budgets, costs, monthKey(year, month)).map(u => ({ b: u.budget, label: budgetLabel(u.budget, t), spent: u.spent })), [budgets, costs, year, month, t])
+  const uses = useMemo(() => budgetUsage(budgets, costs, monthKey(year, month)), [budgets, costs, year, month])
+  const lines = useMemo(() => uses.map(u => ({ b: u.budget, label: budgetLabel(u.budget, t), spent: u.spent })), [uses, t])
 
+  if (isMobile) {
+    const all = budgetTotal(uses)
+    const inMonth = costs.filter(c => localDay(c.date).slice(0, 7) === monthKey(year, month)).reduce((n, c) => n + c.total, 0)
+    return (<>
+      <PocketHead title={t('sectionShort.budgets')} period={picker} amount={formatRp(all.budget ? all.spent : inMonth)} note={t('financePhone.spentIn', { month: monthLabel(year, month) })}>
+        {all.budget > 0 && <PocketBudget spent={all.spent} budget={all.budget} text={t('ledgerPhone.ofBudget', { percent: Math.round((all.spent / all.budget) * 100), amount: formatRp(all.budget) })} />}
+      </PocketHead>
+      <PhoneCard title={t('financePhone.limits')} aside={lines.length > 0 && <button type="button" className="gold-link" onClick={() => setEditing(true)}>{t('common.edit')}</button>}>
+        {!lines.length ? <PhoneEmpty body={t('qFinance.budgets.noBudgetsBody')} action={t('finance.budgets.setBudgets')} onAction={() => setEditing(true)} /> : (
+          <PhoneList>
+            {lines.map(({ b, label, spent: s }) => (
+              <PhoneRow key={b.id} name={niceName(label)} meta={`${formatRp(s)} / ${formatRp(b.amount)}`}
+                amount={<span className={s > b.amount ? 'text-red-600 dark:text-red-400' : ''}>{Math.round((s / b.amount) * 100)}%</span>}>
+                <div className="mt-2"><Meter value={s} max={b.amount} /></div>
+              </PhoneRow>
+            ))}
+          </PhoneList>
+        )}
+      </PhoneCard>
+      {editing && <BudgetEditor categories={categories} onClose={() => setEditing(false)} />}
+    </>)
+  }
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -151,6 +207,7 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
 /** Costs that come back every month, and a button to add this month's. */
 export function RecurringPanel({ categories }: { categories: string[] }) {
   const { t } = useTranslation()
+  const isMobile = useIsMobile()
   const { data: costs = [] } = useRecurringCosts()
   const { data: headers = [] } = useFinanceHeaders()
   const save = useSaveRecurringCost()
@@ -174,6 +231,35 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
   })
 
   const startNew = () => setEditing({ active: true, category: '', description: '', price: 0, last_posted: '' })
+  const editor = editing && (
+      <RecurringEditor value={editing} categories={categories}
+        onSave={v => save.mutate(v as RecurringCost, { onSuccess: () => setEditing(null) })}
+        onDelete={editing.id ? () => remove.mutate(editing.id!, { onSuccess: () => setEditing(null) }) : undefined}
+        onClose={() => setEditing(null)} />
+  )
+  if (isMobile) {
+    const month = monthLabel(now.getFullYear(), now.getMonth())
+    return (
+      <PhoneCard title={t('finance.budgets.recurringCosts')} aside={costs.length > 0 && <button type="button" className="gold-link" onClick={startNew}>{t('finance.budgets.add')}</button>}>
+        {!costs.length ? <PhoneEmpty body={t('finance.budgets.noRecurringYet')} action={t('qFinance.budgets.addRecurring')} onAction={startNew} /> : (<>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t('finance.budgets.aMonth', { amount: formatRp(monthlyTotal) })}</p>
+          <PhoneList>
+            {costs.map(c => (
+              <PhoneRow key={c.id} name={niceName(c.description || c.category)} amount={formatRp(c.price)} onClick={() => setEditing(c)} opens="dialog"
+                meta={[c.description && niceName(c.category), !c.active ? t('finance.budgets.paused') : c.last_posted && postedLabel(c.last_posted)].filter(Boolean).join(' · ')}
+                lead={<input type="checkbox" className="h-5 w-5" checked={c.active} aria-label={t('qFinance.budgets.includeEachMonth', { name: c.description || c.category })} onChange={e => save.mutate({ ...c, active: e.target.checked })} />} />
+            ))}
+          </PhoneList>
+          {due.length ? (
+            <button type="button" className="btn-primary mt-4 w-full justify-center" onClick={postMonth} disabled={post.isPending}>
+              {t('finance.budgets.addMonthCosts', { month, count: due.length, total: formatRp(dueTotal).replace(' ', '\u00a0') })}
+            </button>
+          ) : <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{t('finance.budgets.allAddedFor', { month })}</p>}
+        </>)}
+        {editor}
+      </PhoneCard>
+    )
+  }
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -214,12 +300,7 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
           )}
         </div>
       )}
-      {editing && (
-        <RecurringEditor value={editing} categories={categories}
-          onSave={v => save.mutate(v as RecurringCost, { onSuccess: () => setEditing(null) })}
-          onDelete={editing.id ? () => remove.mutate(editing.id!, { onSuccess: () => setEditing(null) }) : undefined}
-          onClose={() => setEditing(null)} />
-      )}
+      {editor}
     </div>
   )
 }

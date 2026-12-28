@@ -10,7 +10,8 @@ const TABS: SectionTab[] = [
   { to: '/suppliers', labelKey: 'topbar.titles.suppliers', icon: Users },
 ]
 
-/** The finance pages under one tab bar. */
+/** The finance pages under one tab bar. On a phone the overview's pockets
+ *  lead to them instead (six names ran off the screen's edge). */
 export function FinanceSection() {
-  return <SectionTabs tabs={TABS} labelKey="sidebar.financeGroup" sheetTitleKey="financeTabs.sectionTitle" />
+  return <SectionTabs tabs={TABS} labelKey="sidebar.financeGroup" onPhone={false} />
 }

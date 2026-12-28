@@ -227,8 +227,7 @@
   },
   "financeTabs": {
     "overview": "Ringkasan",
-    "budgets": "Anggaran & rutin",
-    "sectionTitle": "Bagian keuangan"
+    "budgets": "Anggaran & rutin"
   },
   "orderCosts": {
     "title": "Biaya & margin",
@@ -236,6 +235,16 @@
     "operationLines": "Baris operasional",
     "orderValue": "Nilai pesanan",
     "linkedCosts": "Biaya tertaut",
-    "empty": "Belum ada baris Kas Bon yang tertaut ke pesanan ini. Di Produksi atau Operasional, isi kolom Pesanan pada sebuah baris (atau pilih beberapa baris lalu gunakan Pesanan) untuk melihat biaya sebenarnya pesanan ini."
+    "empty": "Belum ada baris Kas Bon yang tertaut ke pesanan ini. Di Produksi atau Operasional, isi kolom Pesanan pada sebuah baris (atau pilih beberapa baris lalu gunakan Pesanan) untuk melihat biaya sebenarnya pesanan ini.",
+    "profitIs": "Untung {{amount}}",
+    "lossIs": "Rugi {{amount}}",
+    "noneYet": "Belum ada Kas Bon"
+  },
+  "ledgerPhone": {
+    "selectLines": "Pilih baris",
+    "summary_other": "{{count}} baris · {{kasBon}} Kas Bon",
+    "ofBudget": "{{percent}}% dari {{amount}}",
+    "tapLines": "Ketuk baris yang mau dipilih",
+    "show_other": "Lihat {{count}} baris"
   }
 }

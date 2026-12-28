@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Users, BookOpen } from 'lucide-react'
 import { CrudPage } from '@/components/ui/CrudPage'
+import { PocketHead } from '@/components/finance/PocketHead'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { initialsOf } from '@/utils/niceName'
 import { Form, FormField, UppercaseField } from '@/components/ui'
 import { productionHooks, supplierHooks } from '@/hooks'
 import { lineTotal } from '@/hooks/finance'
@@ -80,6 +83,7 @@ type SupplierRow = Supplier & { category_label: string; bought: number; last: st
 
 export function SuppliersPage() {
   const { t, i18n } = useTranslation()
+  const isMobile = useIsMobile()
   const { data: suppliers, isLoading, isError, refetch } = supplierHooks.useList()
   // What was bought from each this year, and when last (any year), from the
   // Kas Bon lines.
@@ -123,6 +127,11 @@ export function SuppliersPage() {
       onRetry={refetch}
       searchKeys={['supplier_name', 'category_label', 'supplier_category']}
       undoDeletes
+      phoneHead={isMobile && data ? (
+        <PocketHead title={t('topbar.titles.suppliers')} amount={formatRp(data.reduce((n, s) => n + s.bought, 0))}
+          note={`${t('suppliersArea.boughtIn', { year })} · ${t('financePhone.suppliers', { count: data.length })}`} />
+      ) : null}
+      phoneLead={r => <span aria-hidden className={`grid h-10 w-10 place-items-center rounded-full text-sm font-semibold ${CATEGORY_BADGE[r.supplier_category] ?? CATEGORY_BADGE.general_supplier}`}>{initialsOf(r.supplier_name)}</span>}
       rowActions={r => (
         <button onClick={() => setCatalogueFor(r)} className="btn-ghost btn-sm !px-2" title={t('suppliersArea.catalogueButton')} aria-label={t('suppliersArea.catalogueButton')}>
           <BookOpen className="w-4 h-4" />
@@ -133,19 +142,20 @@ export function SuppliersPage() {
         // means nothing to anyone and took the first column of the table.
         { header: t('suppliersArea.name'), key: 'supplier_name', card: 'title',     primary: true, edit: { type: 'text', uppercase: true },
           render: r => <span className="font-medium text-navy-900 dark:text-slate-100">{r.supplier_name}</span> },
-        { header: t('suppliersArea.category'), key: 'supplier_category', card: 'badge', sortValue: r => CATEGORY_LABELS[r.supplier_category], edit: { type: 'select', options: SUPPLIER_CATEGORIES.map(c => ({ value: c, label: CATEGORY_LABELS[c] })) },
+        { header: t('suppliersArea.category'), key: 'supplier_category', card: 'meta', cardRender: r => CATEGORY_LABELS[r.supplier_category] ?? r.supplier_category, sortValue: r => CATEGORY_LABELS[r.supplier_category], edit: { type: 'select', options: SUPPLIER_CATEGORIES.map(c => ({ value: c, label: CATEGORY_LABELS[c] })) },
           render: r => (
           <span className={`badge ${CATEGORY_BADGE[r.supplier_category] ?? 'badge-slate'}`}>
             {CATEGORY_LABELS[r.supplier_category] ?? r.supplier_category}
           </span>
         )},
-        { header: t('suppliersArea.boughtIn', { year }), key: 'bought', align: 'right', card: 'amount', sortValue: r => r.bought,
-          cardRender: r => (r.bought ? formatRp(r.bought) : null),
+        { header: t('suppliersArea.boughtIn', { year }), key: 'bought', align: 'right', card: 'badge', sortValue: r => r.bought,
+          // On the second line: beside the name it cut most of them short.
+          cardRender: r => (r.bought ? <span className="font-mono font-medium text-navy-900 dark:text-slate-50">{formatRp(r.bought)}</span> : null),
           render: r => (r.bought ? (
             <Link to={`/production?${new URLSearchParams(sheetParams({ group: String(r.id), period: String(year) })).toString()}`} title={t('suppliersArea.openLines', { name: r.supplier_name })}
               className="tap justify-end font-mono tabular-nums text-navy-900 underline decoration-slate-300 underline-offset-2 hover:decoration-navy-600 dark:text-slate-50 dark:decoration-navy-600 dark:hover:decoration-slate-200">{formatRp(r.bought)}</Link>
           ) : <span className="text-slate-500 dark:text-slate-400">—</span>) },
-        { header: t('suppliersArea.lastBought'), key: 'last', align: 'right', card: 'meta', wideOnly: 'lg', sortValue: r => r.last || null,
+        { header: t('suppliersArea.lastBought'), key: 'last', align: 'right', card: 'sheet', wideOnly: 'lg', sortValue: r => r.last || null,
           cardRender: r => (r.last ? t('suppliersArea.lastBoughtOn', { date: formatDateShort(r.last) }) : null),
           render: r => (r.last ? <span className="whitespace-nowrap text-slate-600 dark:text-slate-300">{formatDateShort(r.last)}</span> : <span className="text-slate-500 dark:text-slate-400">—</span>) },
       ]}
