@@ -3,8 +3,8 @@ import { itemNumbersProblem, MAX_QTY } from '@/utils/limits'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, CornerDownRight, Ban, RotateCcw } from 'lucide-react'
-import { format, differenceInCalendarDays } from 'date-fns'
+import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, CornerDownRight, Ban, RotateCcw, Repeat, CalendarClock, ClipboardList, FileSignature } from 'lucide-react'
+import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
@@ -13,20 +13,26 @@ import { markSaved } from '@/utils/markSaved'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, deliveryHooks, useOrderRemainingItems, buktiKasHooks } from '@/hooks'
+import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, deliveryHooks, useOrderRemainingItems, useOrderStandings, buktiKasHooks, quotationHooks, useItemPhotos } from '@/hooks'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
 import { itemsApi, invoicesApi, ordersApi } from '@/api'
 import { friendlyError } from '@/utils/friendlyError'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Item, CreateItemRequest, Invoice } from '@/types'
 import { invoiceAmount, isFullInvoice } from '@/utils/invoiceAmount'
-import { orderPaymentStatus, isPastDue } from '@/utils/orderStatus'
+import { orderPaymentStatus } from '@/utils/orderStatus'
 import { GenerateInvoiceForm } from './GenerateInvoiceForm'
 import { MarkPaidDialog } from '@/components/orders/MarkPaid'
 import { useMarkPaid } from '@/hooks/useMarkPaid'
+import { useInvoiceState } from '@/hooks/useInvoiceState'
 import { Modal } from '@/components/ui/Modal'
 import { OrderCosts } from '@/components/finance/OrderCosts'
 import { OrderJourney } from '@/components/orders/OrderJourney'
+import { OrderForm } from '@/components/orders/OrderForm'
+import { DeadlineText } from '@/components/orders/OrderStage'
+import { ItemThumb } from '@/components/orders/ItemThumb'
+import { ActionMenu } from '@/components/ui/ActionMenu'
+import { PhotoViewer } from '@/components/ui/PhotoViewer'
 import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { priceForYear } from '@/utils/PriceHistory'
 import { changedFields } from '@/utils/changedFields'
@@ -318,26 +324,13 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
-  const dateLocale = useDateLocale()
-  const fmt = (d: string) => format(new Date(d), 'dd MMM yyyy', { locale: dateLocale })
+  const stateOf = useInvoiceState()
   // Instalments paid through Bukti Kas so far, on an invoice not yet paid.
   const { data: lines = [] } = buktiKasHooks.useList()
   const left = invoice && invoice.status === 'unpaid' ? stillOwed(invoice, allInvoices, paidByLines(lines)) : null
   const inParts = invoice != null && left != null && left < invoiceAmount(invoice, allInvoices)
 
-  let state: { text: string; className: string } | null = null
-  if (invoice) {
-    if (invoice.status === 'cancelled') {
-      state = { text: t('orders.detail.cancel.invoiceCancelled'), className: 'text-slate-500 dark:text-slate-400' }
-    } else if (invoice.status === 'paid') {
-      state = { text: invoice.paid_date ? t('orders.detail.payment.paidOn', { date: fmt(invoice.paid_date) }) : t('common.paid'), className: 'text-green-700 dark:text-green-400' }
-    } else if (isPastDue(invoice)) {
-      const days = differenceInCalendarDays(new Date(), new Date(invoice.due_date!))
-      state = { text: `${t('dashboard.overdueBy', { count: days })} · ${fmt(invoice.due_date!)}`, className: 'text-red-600 font-semibold dark:text-red-400' }
-    } else {
-      state = { text: invoice.due_date ? t('orders.detail.payment.dueOn', { date: fmt(invoice.due_date) }) : t('orders.detail.payment.noDueDate'), className: 'text-slate-500 dark:text-slate-400' }
-    }
-  }
+  const state = invoice ? stateOf(invoice) : null
 
   return (
     // No box of its own: the Payment card already is one, and a box inside
@@ -554,6 +547,13 @@ export function OrderDetailPage() {
     },
     onError: (e: Error) => toast.error(friendlyError(e)),
   })
+  const [orderForm, setOrderForm] = useState<'edit' | 'repeat' | null>(null)
+  const { standings } = useOrderStandings()
+  // The price offer it came from, if it did.
+  const { data: quotations = [] } = quotationHooks.useList()
+  const quotation = quotations.find(q => q.order_id === orderId)
+  const photoOf = useItemPhotos(order?.client_id)
+  const [viewing, setViewing] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Item | null>(null)
   const [duplicating, setDuplicating] = useState<Item | null>(null)
@@ -592,6 +592,13 @@ export function OrderDetailPage() {
   // When some items fold (a ▸ before the name), a one-size item's name is
   // set in by the same width, so the names line up in one column.
   const nameInset = itemGroups.some(g => g.items.length > 1)
+
+  // Photos before the names once the client's catalogue has one for any of
+  // them; without, no empty column.
+  const withPhotos = itemGroups.some(g => photoOf(g.name))
+  const photos = itemGroups.flatMap(g => { const src = photoOf(g.name); return src ? [{ id: g.name, src, title: g.name }] : [] })
+  const thumb = (name: string) => withPhotos && <ItemThumb src={photoOf(name)} name={name} onOpen={() => setViewing(name)} />
+  const openSpk = () => navigate(`/orders/${encodeURIComponent(orderId)}/spk`)
 
   // Collapsed by default — expanding is opt-in per group, keyed by
   // item_name. Only matters for groups with 2+ items; single-item groups
@@ -690,30 +697,72 @@ export function OrderDetailPage() {
             <p>
               <span className="meta-own-line">{order.company}</span>
               <span className="whitespace-nowrap">{order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</span>
+              {/* The day it's wanted by, and how long that leaves; a tap changes it. */}
+              {!order.cancelled_at && (
+                <span className="whitespace-nowrap">
+                  <button type="button" onClick={() => setOrderForm('edit')} title={t(order.deadline ? 'orderStage.deadline.change' : 'orderStage.deadline.set')}
+                    className={`tap hover:underline ${order.deadline ? 'text-navy-900 dark:text-slate-100' : 'text-navy-600 dark:text-navy-200'}`}>
+                    <span><CalendarClock size={12} aria-hidden className="inline -mt-0.5 mr-1" />
+                      {order.deadline ? <DeadlineText deadline={order.deadline} daysLeft={standings.get(order.id)?.daysLeft} label /> : t('orderStage.deadline.set')}</span>
+                  </button>
+                </span>
+              )}
               {/* "PO" stays with its number when the line wraps. */}
               {order.po_number && <span>PO <span className="font-mono">{order.po_number}</span></span>}
+              {quotation && (
+                <span className="whitespace-nowrap">
+                  <button type="button" className="tap text-navy-600 hover:underline dark:text-navy-200" title={t('quotations.from')} onClick={() => navigate(`/quotations/${encodeURIComponent(quotation.id)}`)}>
+                    <span><FileSignature size={12} aria-hidden className="inline -mt-0.5 mr-1" />{t('quotations.one')} <span className="font-mono">{quotation.id}</span></span>
+                  </button>
+                </span>
+              )}
               {order.client_id && (
                 <span className="whitespace-nowrap">
                   <button
-                    className="tap inline-flex items-center gap-1 text-navy-600 hover:underline dark:text-navy-200"
+                    className="tap text-navy-600 hover:underline dark:text-navy-200"
                     onClick={() => navigate(`/clients/${order.client_id}`)}
                   >
-                    <Building2 size={11} aria-hidden /> {t('common.clientRecord')}
+                    <span><Building2 size={11} aria-hidden className="inline -mt-0.5 mr-1" />{t('common.clientRecord')}</span>
                   </button>
                 </span>
               )}
             </p>
           </div>
-        {/* Grey until pointed at or focused, like the other ways to remove
-            something: solid red at the top of every order, it was the
-            loudest thing on the page. It still asks before cancelling. */}
-        {!order.cancelled_at && (
-          <button className="btn-ghost col-start-3 row-start-1 dock:row-span-2 shrink-0 !text-slate-500 hover:!text-red-600 focus-visible:!text-red-600 dark:!text-slate-400 dark:hover:!text-red-400 dark:focus-visible:!text-red-400" onClick={() => setCancelOpen(true)}>
-            <Ban size={14} aria-hidden /> <span className="hidden sm:inline">{t('orders.detail.cancel.button')}</span><span className="sm:hidden">{t('orders.detail.cancel.buttonShort')}</span>
-          </button>
+        {/* What can be done with the order as a whole; behind one button
+            where there isn't room for all three beside its details. Cancel
+            stays grey until pointed at: it still asks first. */}
+        {cardItems ? (
+          <ActionMenu label={t('common.actions')} className="col-start-3 row-start-1 dock:row-span-2">
+            <button type="button" className="menu-item min-h-[2.75rem]" onClick={() => setOrderForm('edit')}><Pencil size={16} aria-hidden /> {t('orders.formTitleEdit')}</button>
+            {orderItems.length > 0 && <button type="button" className="menu-item min-h-[2.75rem]" onClick={openSpk}><ClipboardList size={16} aria-hidden /> {t('spk.print')}</button>}
+            {orderItems.length > 0 && <button type="button" className="menu-item min-h-[2.75rem]" onClick={() => setOrderForm('repeat')}><Repeat size={16} aria-hidden /> {t('repeatOrder.button')}</button>}
+            {!order.cancelled_at && <button type="button" className="menu-item min-h-[2.75rem] !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}><Ban size={16} aria-hidden /> {t('orders.detail.cancel.button')}</button>}
+          </ActionMenu>
+        ) : (
+          <div className="col-start-3 row-start-1 row-span-2 flex items-center gap-2 shrink-0">
+            {!order.cancelled_at && (
+              <button className="btn-ghost !text-slate-500 hover:!text-red-600 focus-visible:!text-red-600 dark:!text-slate-400 dark:hover:!text-red-400 dark:focus-visible:!text-red-400" onClick={() => setCancelOpen(true)}>
+                <Ban size={14} aria-hidden /> {t('orders.detail.cancel.button')}
+              </button>
+            )}
+            {orderItems.length > 0 && <button type="button" className="btn-secondary" onClick={() => setOrderForm('repeat')}><Repeat size={14} aria-hidden /> {t('repeatOrder.button')}</button>}
+            <button type="button" className="btn-secondary" onClick={() => setOrderForm('edit')}><Pencil size={14} aria-hidden /> {t('orders.formTitleEdit')}</button>
+          </div>
         )}
         <PresenceNotice kind="order" id={order.id} className="row-start-3 col-span-3 dock:col-start-2 dock:col-span-1 pt-1" />
       </div>
+
+      {orderForm && (
+        <Modal title={orderForm === 'edit' ? t('orders.formTitleEdit') : t('repeatOrder.title', { id: order.id })} onClose={() => setOrderForm(null)}>
+          <OrderForm
+            editing={orderForm === 'edit' ? order : null}
+            repeat={orderForm === 'repeat' ? { order, items: orderItems } : null}
+            onClose={() => setOrderForm(null)}
+            // Its number can be changed here: the page follows it.
+            onSaved={saved => { if (saved.id !== order.id) navigate(`/orders/${encodeURIComponent(saved.id)}`, { replace: true }) }}
+          />
+        </Modal>
+      )}
 
       {order.cancelled_at && (
         <div role="status" className="card p-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-slate-300 bg-slate-50 dark:bg-white/5 dark:border-navy-600">
@@ -741,6 +790,7 @@ export function OrderDetailPage() {
         onOpenInvoice={setInvoiceFormType}
         onMarkPaid={setPayFor}
       />
+      {viewing && <PhotoViewer photos={photos} start={Math.max(0, photos.findIndex(p => p.id === viewing))} onClose={() => setViewing(null)} />}
       {payFor && (
         <MarkPaidDialog invoice={payFor} saving={markPaid.isPending}
           onConfirm={date => { markPaid.paid(payFor, date); setPayFor(null) }}
@@ -758,14 +808,19 @@ export function OrderDetailPage() {
         onOpenForm={setInvoiceFormType}
       />
 
-      <div className="card">
+      <div className="card overflow-hidden">
         <div className="flex items-center justify-between gap-2 p-4 border-b border-slate-100 flex-wrap dark:border-navy-800">
           <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.orderItems', { count: orderItems.length })}</h2>
-{!locked && (
-          <button ref={addItemRef} className="btn-primary flex items-center gap-1" onClick={openAdd}>
-            <Plus size={14} /> {t('orders.detail.addItem')}
-          </button>
-          )}
+          <div className="flex items-center gap-2">
+            {orderItems.length > 0 && !cardItems && (
+              <button type="button" className="btn-secondary" title={t('spk.hint')} onClick={openSpk}><ClipboardList size={14} aria-hidden /> {t('spk.print')}</button>
+            )}
+            {!locked && (
+              <button ref={addItemRef} className="btn-primary flex items-center gap-1" onClick={openAdd}>
+                <Plus size={14} /> {t('orders.detail.addItem')}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* On phones the item form opens as a popup instead of pushing the list down. */}
@@ -814,9 +869,11 @@ export function OrderDetailPage() {
               if (group.items.length === 1) {
                 const item = group.items[0]
                 return (
-                  <div key={item.id} className="p-4">
+                  <div key={item.id} className="p-4 flex items-start gap-3">
+                    {thumb(item.item_name)}
+                    <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`font-medium ${nameInset ? 'pl-5' : ''}`}>{item.item_name}{item.size ? ` · ${item.size}` : ''}</span>
+                      <span className={`font-medium min-w-0 break-words ${nameInset ? 'pl-5' : ''}`}>{item.item_name}{item.size ? ` · ${item.size}` : ''}</span>
                       <span className="font-mono font-semibold shrink-0">{formatRp(item.sub_total)}</span>
                     </div>
                     <div className={`text-xs text-slate-500 mt-0.5 dark:text-slate-400 ${nameInset ? 'pl-5' : ''}`}>
@@ -824,6 +881,7 @@ export function OrderDetailPage() {
                       {shippedNote(item)}
                     </div>
                     <div className={nameInset ? 'pl-5' : ''}>{rowActions(item)}</div>
+                    </div>
                   </div>
                 )
               }
@@ -835,10 +893,12 @@ export function OrderDetailPage() {
 
               return (
                 <div key={group.name}>
+                  <div className="flex items-start">
+                  {withPhotos && <span className="shrink-0 pl-4 pt-4">{thumb(group.name)}</span>}
                   <button
                     type="button"
                     aria-expanded={expanded}
-                    className="w-full text-left p-4 flex items-start justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5"
+                    className={`flex-1 min-w-0 text-left p-4 ${withPhotos ? 'pl-3' : ''} flex items-start justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5`}
                     onClick={() => toggleGroup(group.name)}
                   >
                     {/* The name wraps, with the size count under it: on one
@@ -858,6 +918,7 @@ export function OrderDetailPage() {
                       </div>
                     </span>
                   </button>
+                  </div>
                   {expanded && group.items.map(item => (
                     <div key={item.id} className="px-4 pb-3 pl-9 bg-slate-50/60 dark:bg-white/5">
                       <div className="flex items-center justify-between gap-2">
@@ -899,7 +960,7 @@ export function OrderDetailPage() {
                   const item = group.items[0]
                   return (
                     <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50 dark:border-navy-800/60 dark:hover:bg-white/5">
-                      <td className={`p-4 font-medium ${nameInset ? 'pl-9' : ''}`}>{item.item_name}</td>
+                      <td className={`p-4 font-medium ${withPhotos ? '!py-2' : ''}`}><span className="flex items-center gap-3">{thumb(item.item_name)}<span className={nameInset ? 'pl-5' : ''}>{item.item_name}</span></span></td>
                       <td className="p-4">{item.size ?? '—'}</td>
                       <td className="p-4 text-right">{qty(item.amount)}{shippedNote(item)}</td>
                       <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
@@ -925,15 +986,18 @@ export function OrderDetailPage() {
                       className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer dark:border-navy-800/60 dark:hover:bg-white/5"
                       onClick={() => toggleGroup(group.name)}
                     >
-                      <td className="p-4 font-medium">
+                      <td className={`p-4 font-medium ${withPhotos ? '!py-2' : ''}`}>
                         {/* The row toggles on a click anywhere; this button is
                             how a keyboard (and a screen reader) gets at it. */}
+                        <span className="flex items-center gap-3">
+                        {thumb(group.name)}
                         <button type="button" aria-expanded={expanded}
                           onClick={e => { e.stopPropagation(); toggleGroup(group.name) }}
                           className="flex items-center gap-1.5 text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-400">
                           {expanded ? <ChevronDown size={14} aria-hidden className="text-slate-500 shrink-0 dark:text-slate-400" /> : <ChevronRight size={14} aria-hidden className="text-slate-500 shrink-0 dark:text-slate-400" />}
                           {group.name}
                         </button>
+                        </span>
                       </td>
                       <td className="p-4 text-slate-500 text-xs dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</td>
                       <td className="p-4 text-right">{qty(groupQty)}</td>

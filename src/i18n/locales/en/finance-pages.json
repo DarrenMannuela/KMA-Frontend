@@ -94,7 +94,6 @@
   },
   "buktiKas": {
     "loading": "Loading Bukti Kas…",
-    "subtitle": "Cash received · {{total}} total",
     "empty": "No Bukti Kas yet — click Add New to record cash received.",
     "addLineTitle": "Add another line to this Bukti Kas",
     "orderColon": "Order: {{order}}",
@@ -122,7 +121,13 @@
     "paysPart": "An instalment on {{id}}: {{rest}} is still owed after this. The invoice stays unpaid until the rest is recorded on another line for it.",
     "paysOver": "{{over}} more than is left on {{id}}. Saving marks it paid; all of this amount counts as cash in, and the extra shows on the client's page as paid over, to put towards their next invoice.",
     "creditLine": "Overpayment on {{from}} for {{to}}",
-    "paysInvoiceOver": "pays {{id}} · {{extra}} over"
+    "paysInvoiceOver": "pays {{id}} · {{extra}} over",
+    "summary_one": "{{count}} Bukti Kas · {{period}}",
+    "summary_other": "{{count}} Bukti Kas · {{period}}",
+    "search": "Search Bukti Kas…",
+    "nothingMatches": "No Bukti Kas matches “{{query}}”.",
+    "noneInPeriod": "No Bukti Kas in {{period}} yet.",
+    "showAll": "Show all"
   },
   "finance": {
     "budgets": {
@@ -213,6 +218,16 @@
     "type": "Type",
     "daysLate": "Days late",
     "supplierType": "Supplier type",
-    "financeFile": "Finance {{period}}"
+    "financeFile": "Finance {{period}}",
+    "costsByMonthSheet": "Costs by month {{year}}"
+  },
+  "monthTable": {
+    "chart": "Chart",
+    "table": "Table",
+    "hint": "Click a month for its details, a figure for its lines",
+    "margin": "Margin",
+    "cashLeft": "Cash in − out",
+    "openSheet": "Open the {{sheet}} lines · {{month}}",
+    "details": "Details of {{month}}"
   }
 }

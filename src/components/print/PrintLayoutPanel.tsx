@@ -184,6 +184,14 @@ export function PrintLayoutPanel({ docType, state, open, onClose }: {
         <Slider id="pl-spacing" label={t('printLayout.spacing')} hint={t('printLayout.spacingHint')} value={layout.spacing}
           display={`${Math.round(layout.spacing * 100)}%`} limits={PRINT_LIMITS.spacing} onChange={v => change({ spacing: v })} />
 
+        {docType === 'spk' && (
+          <div>
+            <label htmlFor="pl-steps" className="text-sm text-slate-700 dark:text-slate-200">{t('spk.steps.label')}</label>
+            <textarea id="pl-steps" className="field mt-1" rows={2} maxLength={300} value={layout.steps ?? ''} onChange={e => change({ steps: e.target.value.toUpperCase() })} />
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('spk.steps.hint')}</p>
+          </div>
+        )}
+
         {/* Back to how the document printed before any layout (still needs Save). */}
         <button type="button" onClick={state.resetToDefaults} disabled={state.isDefault}
           className="text-xs text-slate-500 dark:text-slate-400 hover:text-navy-900 dark:hover:text-white underline underline-offset-2 disabled:no-underline disabled:opacity-40 disabled:cursor-not-allowed">

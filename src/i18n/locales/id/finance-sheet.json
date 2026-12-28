@@ -143,7 +143,16 @@
       "currentPrice": "Harga baris ini sekarang: {{price}}",
       "pickFrom": "Pilih dari katalog {{supplier}}"
     },
-    "filters": "Filter"
+    "filters": "Filter",
+    "priceUp": "Naik {{change}} dari {{price}} ({{date}}, {{id}})",
+    "priceDown": "Turun {{change}} dari {{price}} ({{date}}, {{id}})",
+    "foldMonths": "Ciutkan bulan",
+    "unfoldMonths": "Buka semua bulan",
+    "selectionHint": "Ctrl+C menyalin baris terpilih untuk Excel · Ctrl+D mengisi nilai sel ini ke semua baris terpilih · Delete menghapus · Esc membatalkan pilihan",
+    "copiedToClipboard_other": "{{count}} baris disalin. Tempel di Excel dengan Ctrl+V.",
+    "filledLines_other": "{{column}} diisi ke {{count}} baris",
+    "fillSame_other": "Isinya sudah sama di {{count}} baris terpilih.",
+    "pasteNoFit": "\"{{value}}\" tidak cocok untuk kolom {{column}}."
   },
   "kasBon": {
     "restoreDraft": "Pulihkan Kas Bon yang sedang Anda isi sebelumnya?",
@@ -169,7 +178,9 @@
     "hint": "Enter pindah ke baris berikutnya · tempel baris dari Excel ke baris mana pun · Ctrl+Enter menyimpan",
     "addAtLeastOne": "Tambahkan minimal satu baris.",
     "saveLines_other": "Simpan {{n}} baris",
-    "farFromListPrice": "Harga pemasok untuk ini {{price}}. Periksa lagi angkanya."
+    "farFromListPrice": "Harga pemasok untuk ini {{price}}. Periksa lagi angkanya.",
+    "lastPrice": "Terakhir {{price}} ({{date}}, {{id}}).",
+    "useLastPrice": "Pakai harga ini"
   },
   "financeImport": {
     "noRows": "Tidak ada baris ditemukan",

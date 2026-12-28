@@ -60,6 +60,7 @@
       "date": "Tanggal",
       "client": "Klien",
       "client_contact": "Kontak",
+      "deadline": "Tenggat kirim",
       "cancel_reason": "Alasan",
       "order_id": "Pesanan",
       "type": "Jenis",

@@ -43,6 +43,8 @@ export function ShortcutsHelp({ onClose, isAdmin }: { onClose: () => void; isAdm
       title: t('shortcuts.kasBon'),
       rows: [
         { keys: [['Shift', 'Space']], label: t('shortcuts.selectRow') },
+        { keys: [[MOD, 'C']], label: t('shortcuts.copyLines') },
+        { keys: [[MOD, 'D']], label: t('shortcuts.fillDown') },
         { keys: [['Delete']], label: t('shortcuts.deleteSelected') },
         { keys: [[MOD, 'Enter']], label: t('shortcuts.saveForm') },
       ],

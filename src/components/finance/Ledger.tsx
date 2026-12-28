@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
 import {
-  ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Download, FileUp, Link2, Plus, Printer, Rows2, Rows3, Search, Trash2, X,
+  ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, Link2, Plus, Printer, Rows2, Rows3, Search, Trash2, X,
   ArrowRightLeft, Tag, Copy, CheckSquare, BookOpen, Images, SlidersHorizontal, MoreHorizontal,
 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -21,7 +21,7 @@ import {
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { SI_UNITS } from '@/utils/Units'
 import { formatDateShort, shortMonthLabel as monthShort, monthLabel, localDay } from '@/utils/MonthUtils'
-import { parseDelimited } from '@/utils/tableText'
+import { cellText, parseDate, parseDelimited, parseNumber } from '@/utils/tableText'
 import { CATEGORY_COLORS } from '@/constants/supplierCategories'
 import { colorFromText, catalogueForSupplier, materialFromText, materialLabel, colorCodeFromText } from '@/data/materialCatalogue'
 import type { CatalogueMaterial, CatalogueColor, SupplierCatalogue } from '@/data/materialCatalogue'
@@ -41,10 +41,13 @@ import { ImportDialog } from './ImportDialog'
 import { MoveDialog, SetFieldDialog, LineEditor } from './LedgerDialogs'
 import { ledgerSheet, exportLedger } from './ledgerExport'
 import { guessColumns, readRows } from './columnGuess'
+import { kasBonOrder, priceHistory, priceMoveText } from './priceHistory'
+import { putLinesOnClipboard } from './copyLines'
 import type { Grid } from '@/utils/tableText'
 import { isTyping } from '@/utils/isTyping'
 import { useCreateOnArrival } from '@/hooks/useCreateOnArrival'
 import { useRovingCells } from '@/hooks/useRovingCells'
+import { anyDialogOpen } from '@/hooks/useDialog'
 
 type GroupBy = 'kasbon' | 'group' | 'order' | 'none'
 type SortKey = 'header_id' | 'date' | 'name' | 'group' | 'qty' | 'price' | 'total' | 'order_id'
@@ -63,6 +66,10 @@ interface LedgerCol {
   render?: (r: LedgerRow) => React.ReactNode
 }
 
+/** One month of the year view, above its first Kas Bon. */
+interface MonthHead { key: string; label: string; range: string; rows: LedgerRow[]; total: number }
+
+
 // Plain numbers in the sheet's cells: the column header says "(Rp)" once,
 // the way their Excel sheet does, instead of every cell repeating it.
 const amount = (v: number) => v.toLocaleString('id-ID')
@@ -76,17 +83,34 @@ interface LineActions {
   toggle: (id: number, shift: boolean) => void
   edit: (r: LedgerRow, field: EditField, value: unknown) => void
   move: (rowId: number, col: number, dRow: number, dCol: number) => void
+  fill: (rowId: number, col: number, typed?: unknown) => void
   confirmDelete: (r: LedgerRow) => void
   cellRef: (key: string) => (el: HTMLElement | null) => void
 }
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
 
+/** ▲ or ▼ beside a price that isn't what the same Bahan cost last time;
+ *  what it was, and when, on hover. */
+function PriceMove({ price, before }: { price: number; before: LedgerRow }) {
+  const { t } = useTranslation()
+  const up = price > before.price
+  const text = priceMoveText(price, before, t)
+  return (
+    <span title={text} className={`shrink-0 text-[10px] leading-none ${up ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+      <span aria-hidden>{up ? '▲' : '▼'}</span>
+      <span className="sr-only">{text}</span>
+    </span>
+  )
+}
+
 /** One sheet line. Memoised: a save, a keystroke in the search box or a
  *  selection elsewhere re-renders only the lines whose data, columns or
  *  selection actually changed, not every line of the month. */
-const LedgerLine = React.memo(function LedgerLine({ r, columns, isSelected, actions }: {
+const LedgerLine = React.memo(function LedgerLine({ r, before, columns, isSelected, actions }: {
   r: LedgerRow
+  /** The purchase before this one, when its price was another. */
+  before?: LedgerRow
   columns: LedgerCol[]
   isSelected: boolean
   actions: LineActions
@@ -115,6 +139,9 @@ const LedgerLine = React.memo(function LedgerLine({ r, columns, isSelected, acti
               // td's ellipsis never showed; a long Uraian was cut off mid-letter.
               // The whole text is on hover.
               format={() => {
+                if (c.key === 'price' && before) {
+                  return <span className="flex items-center justify-end gap-1.5"><PriceMove price={r.price} before={before} />{c.render!(r)}</span>
+                }
                 if (c.render) return c.render(r)
                 const v = c.value(r)
                 const text = v == null ? '' : String(v)
@@ -124,9 +151,10 @@ const LedgerLine = React.memo(function LedgerLine({ r, columns, isSelected, acti
               cellRef={actions.cellRef(`${r.id}:${ci}`)}
               tabIndex={-1}
               onNavigate={(dr, dc) => actions.move(r.id, ci, dr, dc)}
+              onFill={v => actions.fill(r.id, ci, v)}
             />
           ) : (
-            <div ref={actions.cellRef(`${r.id}:${ci}`)} tabIndex={-1} className="px-2.5 py-1.5 min-h-[2rem] flex items-center focus:outline-none focus:bg-navy-50/50 rounded-sm"
+            <div ref={actions.cellRef(`${r.id}:${ci}`)} tabIndex={-1} className={`px-2.5 py-1.5 min-h-[2rem] border border-transparent flex items-center focus:outline-none focus:border-navy-400 focus:bg-navy-50/50 dark:focus:bg-navy-800/50 ${c.align === 'right' ? 'justify-end' : ''}`}
               onKeyDown={e => {
                 const d = ARROWS[e.key]
                 if (d) { e.preventDefault(); actions.move(r.id, ci, d[0], d[1]) }
@@ -161,12 +189,6 @@ export interface LedgerFilters {
 
 const PAGE = 400
 const DENSITY_KEY = 'kma.ledger.density'
-
-/** "05/KB/26" sorts after "04/KB/26" and after "99/KB/25". */
-function kasBonOrder(id: string): number {
-  const m = id.match(/^(\d+)\/KB\/(\d+)$/)
-  return m ? Number(m[2]) * 100000 + Number(m[1]) : -1
-}
 
 const prefKey = (kind: Kind) => `kma.ledger.${kind}`
 function loadPrefs(kind: Kind): Partial<LedgerFilters> {
@@ -225,6 +247,8 @@ export function Ledger({ kind, initial, title }: {
   const [sort, setSort] = useState<Sort>({ key: 'date', dir: 'desc' })
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // Year view: months folded down to their heading and total.
+  const [foldedMonths, setFoldedMonths] = useState<Set<string>>(new Set())
   const [form, setForm] = useState<{ headerId?: string; lines?: DraftLine[]; orderId?: string } | null>(null)
   // From an order's next step: a new Kas Bon whose first line is for that order.
   useCreateOnArrival(a => setForm(a.order ? { orderId: a.order } : {}))
@@ -379,54 +403,60 @@ export function Ledger({ kind, initial, title }: {
     return list
   }, [sorted, filters.groupBy, kind])
 
-  // Viewing a whole year, grouped by Kas Bon, would otherwise just be every
-  // single Kas Bon of the year listed flat — a lot to scroll past with no
-  // sense of "what month am I looking at". A plain, non-editable divider
-  // row before each month's first Kas Bon — "January 2026 · 01/KB/26 –
-  // 25/KB/26" — gives that same "a few Kas Bon a month" shape the paper/
-  // Excel process already has, without turning this into a second level of
-  // real grouping (collapsing, selection, etc. all stay exactly Kas-Bon-
-  // scoped; this is purely a label inserted between them at render time).
-  const monthDividers = useMemo(() => {
-    const result = new Map<string, string>() // group.key -> label shown above it
-    if (filters.period.mode !== 'year' || filters.groupBy !== 'kasbon') return result
-    const idsByMonth = new Map<string, string[]>()
+  // A year of Kas Bons, listed flat, gave no sense of which month you were
+  // in: each month's first Kas Bon has the month above it, with its Kas Bon
+  // numbers and what it came to. A month folds down to that one line, so a
+  // year can be read as twelve totals. Only while the sheet runs by date:
+  // sorted by anything else the months are mixed.
+  const { monthHeads, monthOf } = useMemo(() => {
+    const monthHeads = new Map<string, MonthHead>() // by its first group's key
     const monthOf = new Map<string, string>()
+    if (searchPeriod.mode === 'month' || filters.groupBy !== 'kasbon' || sort.key !== 'date') return { monthHeads, monthOf }
+    const heads = new Map<string, MonthHead & { ids: string[] }>()
     for (const g of groups) {
-      const first = g.rows[0]
-      if (!first) continue
-      const d = new Date(first.date)
-      if (isNaN(d.getTime())) continue
-      const mk = `${d.getFullYear()}-${d.getMonth()}`
+      const mk = localDay(g.rows[0]?.date ?? '').slice(0, 7)
+      if (!mk) continue
       monthOf.set(g.key, mk)
-      if (!idsByMonth.has(mk)) idsByMonth.set(mk, [])
-      idsByMonth.get(mk)!.push(g.key)
+      let head = heads.get(mk)
+      if (!head) {
+        head = { key: mk, label: monthLabel(Number(mk.slice(0, 4)), Number(mk.slice(5)) - 1), range: '', rows: [], total: 0, ids: [] }
+        heads.set(mk, head)
+        monthHeads.set(g.key, head)
+      }
+      head.ids.push(g.key)
+      head.rows.push(...g.rows)
     }
-    let lastMonth: string | null = null
-    for (const g of groups) {
-      const mk = monthOf.get(g.key)
-      if (mk == null || mk === lastMonth) continue
-      lastMonth = mk
-      const [y, m] = mk.split('-').map(Number)
-      const ids = [...(idsByMonth.get(mk) ?? [])].sort((a, b) => kasBonOrder(a) - kasBonOrder(b))
-      const range = ids.length > 1 ? `${ids[0]} – ${ids[ids.length - 1]}` : ids[0]
-      result.set(g.key, `${monthLabel(y, m)} · ${range}`)
+    for (const head of heads.values()) {
+      const ids = head.ids.sort((a, b) => kasBonOrder(a) - kasBonOrder(b))
+      head.range = ids.length > 1 ? `${ids[0]} – ${ids[ids.length - 1]}` : ids[0]
+      head.total = head.rows.reduce((n, r) => n + r.total, 0)
     }
-    return result
-  }, [groups, filters.period.mode, filters.groupBy])
+    return { monthHeads, monthOf }
+  }, [groups, searchPeriod.mode, filters.groupBy, sort.key])
+  const monthKeys = useMemo(() => [...monthHeads.values()].map(h => h.key), [monthHeads])
+  const allFolded = monthKeys.length > 0 && monthKeys.every(k => foldedMonths.has(k))
+  const foldAllMonths = () => setFoldedMonths(allFolded ? new Set() : new Set(monthKeys))
+  const foldMonth = (key: string) => setFoldedMonths(f => { const n = new Set(f); if (n.has(key)) n.delete(key); else n.add(key); return n })
+  // A search opens every month: what it found would be hidden in a folded one.
+  const isFolded = useCallback((groupKey: string) => !q.trim() && foldedMonths.has(monthOf.get(groupKey) ?? ''), [q, foldedMonths, monthOf])
 
   // What's actually on screen, in order (for range selection and paging).
   const shown = useMemo(() => {
-    const out: { group: typeof groups[number]; rows: LedgerRow[] }[] = []
+    const out: { group: typeof groups[number]; rows: LedgerRow[]; folded: boolean }[] = []
     let n = 0
     for (const g of groups) {
       if (n >= limit) break
+      if (isFolded(g.key)) {
+        // Just the month's own line, from its first Kas Bon.
+        if (monthHeads.has(g.key)) out.push({ group: g, rows: [], folded: true })
+        continue
+      }
       const rows = collapsed.has(g.key) ? [] : g.rows.slice(0, limit - n)
       n += rows.length || 1
-      out.push({ group: g, rows })
+      out.push({ group: g, rows, folded: false })
     }
     return out
-  }, [groups, collapsed, limit])
+  }, [groups, collapsed, limit, isFolded, monthHeads])
   const flatShown = useMemo(() => shown.flatMap(s => s.rows), [shown])
 
   const total = visible.reduce((n, r) => n + r.total, 0)
@@ -528,6 +558,12 @@ export function Ledger({ kind, initial, title }: {
     if (isTyping(e.target)) return
     const text = e.clipboardData.getData('text/plain')
     if (!text.trim()) return
+    // One value onto a cell goes in that cell, as in Excel.
+    const cell = cellAt(e.target)
+    if (cell && !/[\t\n]/.test(text.trim())) {
+      e.preventDefault()
+      return putInCell(cell.row, cell.col, text)
+    }
     const grid = parseDelimited(text, text.includes('\t') ? '\t' : undefined)
     if (!grid.length) return
     e.preventDefault()
@@ -566,15 +602,96 @@ export function Ledger({ kind, initial, title }: {
   // ── Cell navigation (arrow keys between cells, like Excel) ─────────────────
   const cellRefs = useRef(new Map<string, HTMLElement>())
   const onGridFocus = useRovingCells(cellRefs)
-  const onGridKey = (e: React.KeyboardEvent) => {
-    if (e.key !== ' ' || !e.shiftKey || e.defaultPrevented) return
+  /** The line and column of the cell this element is, if it is one. */
+  const cellAt = (target: EventTarget | null): { row: LedgerRow; col: LedgerCol; index: number } | null => {
     for (const [key, el] of cellRefs.current) {
-      if (el !== e.target) continue
-      e.preventDefault()
-      toggle(Number(key.split(':')[0]), false)
+      if (el !== target) continue
+      const [id, index] = key.split(':').map(Number)
+      const row = allRows.find(r => r.id === id)
+      return row && columns[index] ? { row, col: columns[index], index } : null
+    }
+    return null
+  }
+  const onGridKey = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented) return
+    const fill = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'd'
+    if (!fill && !(e.key === ' ' && e.shiftKey)) return
+    const cell = cellAt(e.target)
+    if (!cell) return
+    e.preventDefault()
+    if (fill) fillFrom(cell.row.id, cell.index)
+    else toggle(cell.row.id, false)
+  }
+
+  // ── Filling, copying and pasting cells ─────────────────────────────────────
+  const fieldOf = (r: LedgerRow, field: EditField): string | number | null => (field === 'qty' ? r.qty : field === 'date' ? localDay(r.date) : r[field])
+  /** Ctrl+D. With lines selected, this cell's value goes into the same column
+   *  of all of them; otherwise the cell takes the value of the line above it.
+   *  `typed`: what was being typed in the cell when it was pressed. */
+  const fillFrom = (rowId: number, index: number, typed?: unknown) => {
+    const row = allRows.find(r => r.id === rowId)
+    const col = columns[index]
+    if (!row || !col?.field) return
+    const field = col.field
+    if (!selected.size) {
+      if (typed !== undefined) return typed === fieldOf(row, field) ? undefined : editRow(row, field, typed)
+      const above = flatShown[flatShown.findIndex(r => r.id === rowId) - 1]
+      if (above && fieldOf(above, field) !== fieldOf(row, field)) editRow(row, field, fieldOf(above, field))
       return
     }
+    let value = typed === undefined ? fieldOf(row, field) : typed
+    if (field === 'order_id') {
+      value = String(value ?? '').trim().toUpperCase() || null
+      if (value && !orders.some(o => o.id === value)) return void toast.error(t('ledger.noOrder', { id: String(value) }))
+    }
+    if ((field === 'header_id' || field === 'date') && !value) return
+    const targets = [...new Set([row, ...selectedRows])].filter(r => fieldOf(r, field) !== value)
+    if (!targets.length) return void toast(t('ledger.fillSame', { count: selected.size }))
+    const b = editBatch(targets, field, value)
+    if (field === 'header_id' && !headers.some(h => h.id === value)) b.headers = [{ id: String(value), date: row.date, description: row.description }]
+    apply(b, t('ledger.filledLines', { column: col.header.replace(/ \(Rp\)$/, ''), count: targets.length }))
   }
+
+  /** A pasted value, read as its column holds it. */
+  const putInCell = (row: LedgerRow, col: LedgerCol, raw: string) => {
+    if (!col.field) return
+    const text = cellText(raw)
+    let value: string | number | null
+    if (col.type === 'number') {
+      const n = parseNumber(text)
+      value = n == null || n < 0 ? null : col.field === 'price' ? Math.round(n) : n
+    } else if (col.type === 'date') value = parseDate(text)
+    else if (col.field === 'supplier_id') value = suppliers.find(s => s.supplier_name.toUpperCase() === text.toUpperCase())?.id ?? null
+    else if (col.type === 'select') value = col.options?.find(o => String(o.value).toLowerCase() === text.toLowerCase())?.value ?? null
+    else value = text.toUpperCase()
+    if (value == null) return void toast.error(t('ledger.pasteNoFit', { value: text.slice(0, 40), column: col.header.replace(/ \(Rp\)$/, '') }))
+    if (value !== fieldOf(row, col.field)) editRow(row, col.field, value)
+  }
+
+  // Ctrl+C: the selected lines, for Excel; with none selected, the cell the
+  // keyboard is on. The browser's own copy event, because the app is also
+  // opened over plain http, where a page can't write to the clipboard itself.
+  const copyRef = useRef<(e: ClipboardEvent) => void>(() => undefined)
+  copyRef.current = e => {
+    if (!e.clipboardData || isTyping(document.activeElement) || anyDialogOpen()) return
+    if (selected.size) {
+      const inSheet = sorted.filter(r => selected.has(r.id))
+      const rest = selectedRows.filter(r => !inSheet.includes(r))
+      putLinesOnClipboard(e.clipboardData, ledgerSheet(title, [...inSheet, ...rest], suppliers, orders))
+      e.preventDefault()
+      toast.success(t('ledger.copiedToClipboard', { count: selected.size }))
+      return
+    }
+    const cell = window.getSelection()?.toString() ? null : cellAt(document.activeElement)
+    if (!cell) return
+    e.clipboardData.setData('text/plain', cell.col.field === 'supplier_id' ? supplierLabel(suppliers, cell.row.supplier_id) : String(cell.col.value(cell.row)))
+    e.preventDefault()
+  }
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => copyRef.current(e)
+    document.addEventListener('copy', onCopy)
+    return () => document.removeEventListener('copy', onCopy)
+  }, [])
   // The same callback for a cell on every render: a fresh one each time made
   // React detach and re-attach every cell's ref (thousands) on each render.
   const refCallbacks = useRef(new Map<string, (el: HTMLElement | null) => void>())
@@ -600,24 +717,30 @@ export function Ledger({ kind, initial, title }: {
   const orderSuggestions = useMemo(() => orders.filter(o => !o.cancelled_at).slice(-300).map(o => o.id).reverse(), [orders])
   const headerSuggestions = useMemo(() => headers.slice(-300).map(h => h.id).reverse(), [headers])
   const byKasBon = filters.groupBy === 'kasbon'
+  // What each Bahan cost the time before, from every Kas Bon there is (not
+  // only the ones the filters show).
+  const prices = useMemo(
+    () => priceHistory(kind === 'production' ? allRows : [], id => catalogueForSupplier(supplierLabel(suppliers, id), catalogues)),
+    [kind, allRows, suppliers, catalogues],
+  )
   // The longest amount on the sheet (a line's price or total, or a group's sum,
   // which sits in the same column) sets how wide Price and Total are, so a
   // billion-rupiah line isn't cut off; an ordinary sheet keeps the usual width.
-  // One mono digit is 0.525rem; 1.6rem is the cell's padding and border.
-  const amountWidths = useMemo(() => {
+  // One mono digit is 0.525rem; 1.9rem is the cell's padding and border.
+  const [priceWidth, totalWidth] = useMemo(() => {
     let price = 0, total = 0, sum = 0
     for (const g of groups) {
       for (const r of g.rows) {
-        price = Math.max(price, amount(r.price).length)
+        price = Math.max(price, amount(r.price).length + (prices.changed.has(r.id) ? 2 : 0))
         total = Math.max(total, amount(r.total).length)
       }
       if (filters.groupBy !== 'none' && g.rows.length > 1) sum = Math.max(sum, amount(g.rows.reduce((n, r) => n + r.total, 0)).length)
     }
-    const fit = (chars: number, floor: number) => `${Math.max(floor, chars * 0.525 + 1.6)}rem`
-    return kind === 'production'
-      ? { price: fit(price, 7.5), total: fit(Math.max(total, sum), 8) }
-      : { price: fit(Math.max(price, sum), 7.5), total: '8rem' }
-  }, [groups, filters.groupBy, kind])
+    // A month's total is a size up from a line's.
+    for (const h of monthHeads.values()) sum = Math.max(sum, amount(h.total).length + 1)
+    const fit = (chars: number, floor: number) => `${Math.max(floor, chars * 0.525 + 1.9)}rem`
+    return kind === 'production' ? [fit(price, 7.5), fit(Math.max(total, sum), 8)] : [fit(Math.max(price, sum), 7.5), '8rem']
+  }, [groups, filters.groupBy, kind, monthHeads, prices])
 
   const columns = useMemo<LedgerCol[]>(() => [
     ...(!byKasBon ? [
@@ -661,7 +784,7 @@ export function Ledger({ kind, initial, title }: {
                   onClick={e => { e.stopPropagation(); setDesignPickFor({ row: r, designs: lineDesigns, supplierName: supplierLabel(suppliers, r.supplier_id) ?? '', selectedId: design?.id }) }}
                   className={`ml-auto shrink-0 inline-flex items-center gap-1 rounded-full bg-white py-0.5 text-[11px] text-navy-700 hover:border-navy-500 hover:bg-navy-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-400 dark:bg-navy-950 dark:text-slate-200 dark:hover:bg-navy-800 ${design ? 'border border-slate-300 pl-0.5 pr-1.5 shadow-sm dark:border-navy-600' : 'border border-dashed border-navy-300 pl-1.5 pr-1.5 dark:border-navy-500'}`}
                   title={design ? t('designs.chipChange', { design: designLabel(design) }) : t('designs.chipPick', { supplier: supplierLabel(suppliers, r.supplier_id) ?? '' })}
-                  aria-label={design ? t('designs.chipChange', { design: designLabel(design) }) : t('designs.chipPick', { supplier: supplierLabel(suppliers, r.supplier_id) ?? '' })}
+                  aria-label={`${t('designs.chip')}: ${design ? t('designs.chipChange', { design: designLabel(design) }) : t('designs.chipPick', { supplier: supplierLabel(suppliers, r.supplier_id) ?? '' })}`}
                 >
                   {design ? <DesignThumb design={design} className="w-5 h-5 rounded-full" /> : <Images size={11} aria-hidden />}
                   <span>{t('designs.chip')}</span>
@@ -712,11 +835,11 @@ export function Ledger({ kind, initial, title }: {
       { key: 'category', header: t('ledger.columns.category'), width: '9rem', sortKey: 'group' as SortKey, field: 'category' as EditField, type: 'text' as const, suggestions: categories, value: (r: LedgerRow) => r.category },
       { key: 'name', header: t('ledger.columns.item'), width: 'auto', sortKey: 'name' as SortKey, field: 'name' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.name, render: (r: LedgerRow) => <span className="block truncate font-medium text-slate-800 dark:text-slate-200" title={(r.name ?? '').length > 24 ? r.name : undefined}>{r.name}</span> },
     ]),
-    { key: 'price', header: `${t('ledger.columns.price')} (Rp)`, width: amountWidths.price, sortKey: 'price', align: 'right', field: 'price', type: 'number', value: r => r.price, render: r => money(r.price) },
-    ...(kind === 'production' ? [{ key: 'total', header: `${t('ledger.columns.total')} (Rp)`, width: amountWidths.total, sortKey: 'total' as SortKey, align: 'right' as const, value: (r: LedgerRow) => r.total, render: (r: LedgerRow) => <span className="font-mono tabular-nums font-semibold">{amount(r.total)}</span> }] : []),
+    { key: 'price', header: `${t('ledger.columns.price')} (Rp)`, width: priceWidth, sortKey: 'price', align: 'right', field: 'price', type: 'number', value: r => r.price, render: r => money(r.price) },
+    ...(kind === 'production' ? [{ key: 'total', header: `${t('ledger.columns.total')} (Rp)`, width: totalWidth, sortKey: 'total' as SortKey, align: 'right' as const, value: (r: LedgerRow) => r.total, render: (r: LedgerRow) => <span className="font-mono tabular-nums font-semibold">{amount(r.total)}</span> }] : []),
     { key: 'order', header: t('ledger.columns.order'), width: '8rem', sortKey: 'order_id', field: 'order_id', type: 'text', suggestions: orderSuggestions, value: r => r.order_id ?? '',
       render: r => (r.order_id ? <span className="font-mono text-xs text-navy-700 dark:text-slate-200" title={orderLabel(orders, r.order_id)}>{r.order_id}</span> : <span className="text-slate-300 dark:text-navy-700">—</span>) },
-  ], [byKasBon, kind, t, headerSuggestions, suppliers, catalogues, designs, supplierOptions, unitOptions, categories, orderSuggestions, orders, amountWidths])
+  ], [byKasBon, kind, t, headerSuggestions, suppliers, catalogues, designs, supplierOptions, unitOptions, categories, orderSuggestions, orders, priceWidth, totalWidth])
   // The checkbox and actions columns (2.25rem each) plus every fixed-width column.
   const fixedRem = 4.5 + columns.reduce((n, c) => n + (c.width.endsWith('rem') ? parseFloat(c.width) : 0), 0)
 
@@ -730,11 +853,12 @@ export function Ledger({ kind, initial, title }: {
   // Stable handlers for the memoised lines: the same object every render,
   // always calling the latest closures (which see the current rows/filters).
   const lineActionsRef = useRef<LineActions | null>(null)
-  lineActionsRef.current = { toggle, edit: editRow, move: moveFocus, confirmDelete: setConfirmDeleteRow, cellRef }
+  lineActionsRef.current = { toggle, edit: editRow, move: moveFocus, fill: fillFrom, confirmDelete: setConfirmDeleteRow, cellRef }
   const lineActions = useMemo<LineActions>(() => ({
     toggle: (id, shift) => lineActionsRef.current!.toggle(id, shift),
     edit: (r, field, value) => lineActionsRef.current!.edit(r, field, value),
     move: (rowId, col, dRow, dCol) => lineActionsRef.current!.move(rowId, col, dRow, dCol),
+    fill: (rowId, col, typed) => lineActionsRef.current!.fill(rowId, col, typed),
     confirmDelete: r => lineActionsRef.current!.confirmDelete(r),
     cellRef: key => lineActionsRef.current!.cellRef(key),
   }), [])
@@ -1016,22 +1140,35 @@ export function Ledger({ kind, initial, title }: {
         </div>
       ) : isMobile ? (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {monthKeys.length > 1 && !q.trim() && (
+              <button className="btn-secondary btn-sm mr-auto" onClick={foldAllMonths}>
+                {allFolded ? <ChevronsUpDown size={14} aria-hidden /> : <ChevronsDownUp size={14} aria-hidden />} {allFolded ? t('ledger.unfoldMonths') : t('ledger.foldMonths')}
+              </button>
+            )}
             {/* Tinted while selecting, like the app's other on/off buttons: gold
                 (the phone's primary) stays on Kas Bon Baru alone. */}
             <button className={`btn-secondary btn-sm ${selectMode ? '!bg-navy-50 !border-navy-200 text-navy-900 dark:!bg-white/10 dark:!border-navy-500 dark:text-slate-50' : ''}`} onClick={() => { setSelectMode(m => !m); setSelected(new Set()) }}>
               <CheckSquare size={14} /> {selectMode ? t('ledger.done') : t('ledger.select')}
             </button>
           </div>
-          {shown.map(({ group, rows }) => {
+          {shown.map(({ group, rows, folded }) => {
             const solo = filters.groupBy === 'kasbon' && group.rows.length === 1
-            const monthDivider = monthDividers.get(group.key)
+            const month = monthHeads.get(group.key)
             return (
             <div key={group.key || 'all'}>
-              {monthDivider && (
-                <div className="px-1 py-2 text-base text-center font-semibold text-navy-900 bg-slate-100 border-b-2 border-navy-200 dark:text-slate-100 dark:bg-navy-800 dark:border-navy-600">{monthDivider}</div>
+              {month && (
+                <button type="button" aria-expanded={!folded} onClick={() => foldMonth(month.key)}
+                  className={`w-full min-h-[2.75rem] flex items-center gap-2 px-1 text-left text-navy-900 border-b-2 border-navy-200 dark:text-slate-100 dark:border-navy-600 ${folded ? '' : 'mb-3'}`}>
+                  <ChevronRight size={16} aria-hidden className={`shrink-0 text-slate-500 transition-transform dark:text-slate-400 ${folded ? '' : 'rotate-90'}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{month.label}</span>
+                    <span className="block text-xs text-slate-500 truncate dark:text-slate-400">{month.range}</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{formatRp(month.total)}</span>
+                </button>
               )}
-              <div className="card overflow-hidden">
+              {!folded && <div className="card overflow-hidden">
               {filters.groupBy !== 'none' && (
                 <button className="w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2.5 bg-slate-50 text-sm text-left dark:bg-navy-950" aria-expanded={!collapsed.has(group.key)} onClick={() => setCollapsed(c => { const n = new Set(c); if (n.has(group.key)) n.delete(group.key); else n.add(group.key); return n })}>
                   {groupHeader(group.key, group.rows)}
@@ -1068,6 +1205,7 @@ export function Ledger({ kind, initial, title }: {
                         {/* Wraps, so the qty × price at its end stays readable. */}
                         <span className="block mt-0.5 text-xs text-slate-600 break-words dark:text-slate-400">
                           {kind === 'production' ? `${supplierLabel(suppliers, r.supplier_id)} · ${r.qty.toLocaleString('id-ID')} ${r.unit} × ${formatRp(r.price)}` : r.category}
+                          {prices.changed.has(r.id) && <> <PriceMove price={r.price} before={prices.changed.get(r.id)!} /></>}
                           {!byKasBon && ` · ${r.header_id} · ${formatDateShort(r.date)}`}
                           {r.order_id && ` · ${r.order_id}`}
                         </span>
@@ -1080,7 +1218,7 @@ export function Ledger({ kind, initial, title }: {
                   <li><button className="w-full min-h-[2.75rem] flex items-center gap-1.5 px-4 text-sm font-medium text-navy-600 text-left dark:text-navy-300" aria-label={t('ledger.addLinesTo', { id: group.key })} onClick={() => setForm({ headerId: group.key })}><Plus size={14} aria-hidden /> {t('ledger.addLines')}</button></li>
                 )}
               </ul>
-              </div>
+              </div>}
             </div>
             )
           })}
@@ -1116,7 +1254,7 @@ export function Ledger({ kind, initial, title }: {
                     <input type="checkbox" aria-label={t('ledger.selectAllShown')} checked={allVisibleSelected} onChange={e => setMany(visible, e.target.checked)} />
                   </th>
                   {columns.map(c => (
-                    <th key={c.key} className={`border border-slate-300 px-2 py-1.5 overflow-hidden whitespace-nowrap text-ellipsis text-[11px] font-semibold text-slate-600 dark:border-navy-700 dark:text-slate-300 ${c.align === 'right' ? 'text-right' : 'text-left'}`}>
+                    <th key={c.key} className={`border border-slate-300 px-2 py-1.5 overflow-hidden whitespace-nowrap text-ellipsis text-[11px] font-semibold text-slate-600 dark:border-navy-700 dark:text-slate-300 ${c.align === 'right' ? 'text-right !pr-[15px]' : 'text-left'}`}>
                       {c.sortKey ? (
                         <button className={`inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-100 ${sort.key === c.sortKey ? 'text-navy-700 dark:text-slate-100' : ''}`} onClick={() => sortBy(c.sortKey)}>
                           {c.header}
@@ -1131,7 +1269,7 @@ export function Ledger({ kind, initial, title }: {
               {/* The whole sheet is one Tab stop (see useRovingCells): arrows move,
                  Shift+Space selects the line, Del deletes the selected lines. */}
               <tbody onFocus={onGridFocus} onKeyDown={onGridKey}>
-                {shown.map(({ group, rows }) => {
+                {shown.map(({ group, rows, folded }) => {
                   const isCollapsed = collapsed.has(group.key)
                   const allIn = group.rows.every(r => selected.has(r.id))
                   // See groupHeader's own comment: a single-line Kas Bon has
@@ -1150,19 +1288,33 @@ export function Ledger({ kind, initial, title }: {
                   // table's borders don't move with a sticky cell, so the rule
                   // under it is drawn as a shadow too, as the header row does.
                   const pin = byKasBon ? 'sticky top-[33px] z-10 bg-slate-100 shadow-[0_2px_0_#cbd5e1] dark:bg-navy-900 dark:shadow-[0_2px_0_#3e4f8f]' : ''
-                  const monthDivider = monthDividers.get(group.key)
+                  const month = monthHeads.get(group.key)
+                  const monthIn = !!month && month.rows.every(r => selected.has(r.id))
+                  const monthCell = 'border border-slate-200 border-b-2 border-b-navy-200 bg-slate-200/60 text-navy-900 dark:border-navy-800 dark:border-b-navy-600 dark:bg-navy-950 dark:text-slate-100'
                   return (
                     <React.Fragment key={group.key || 'all'}>
-                      {monthDivider && (
-                        <tr>
-                          <td colSpan={columns.length + 2} className="border border-slate-200 border-b-2 border-b-navy-200 dark:border-navy-800 dark:border-b-navy-600 bg-slate-100 px-3 py-2.5 text-base text-center font-semibold text-navy-900 dark:bg-navy-800 dark:text-slate-100">
-                            {monthDivider}
+                      {month && (
+                        <tr className="group/gh" data-month={month.key}>
+                          <td className={`${monthCell} px-2`}>
+                            <input
+                              type="checkbox" aria-label={t('ledger.selectGroup')} checked={monthIn} onChange={e => setMany(month.rows, e.target.checked)}
+                              className={`block transition-opacity ${monthIn ? '' : 'can-hover:opacity-0 group-hover/gh:opacity-100 focus:opacity-100'}`}
+                            />
                           </td>
+                          <td colSpan={sumColIndex} className={`${monthCell} px-2 py-2`}>
+                            <button type="button" aria-expanded={!folded} onClick={() => foldMonth(month.key)} className="flex items-center gap-2.5 min-w-0 max-w-full text-left">
+                              <ChevronRight size={14} aria-hidden className={`shrink-0 text-slate-600 transition-transform dark:text-slate-400 ${folded ? '' : 'rotate-90'}`} />
+                              <span className="font-semibold whitespace-nowrap">{month.label}</span>
+                              <span className="text-xs text-slate-600 truncate dark:text-slate-400">{month.range}</span>
+                            </button>
+                          </td>
+                          <td className={`${monthCell} pl-2 pr-[15px] py-2 text-right font-mono tabular-nums whitespace-nowrap font-semibold`}>{amount(month.total)}</td>
+                          <td colSpan={columns.length - sumColIndex} className={monthCell} />
                         </tr>
                       )}
-                      {filters.groupBy !== 'none' && (
+                      {filters.groupBy !== 'none' && !folded && (
                         <tr className="bg-slate-100 group/gh dark:bg-navy-900">
-                          <td className={`${cellBorder} ${pin} px-2 py-3`}>
+                          <td className={`${cellBorder} ${pin} px-2 py-1.5`}>
                             <input
                               type="checkbox" aria-label={t('ledger.selectGroup')} checked={allIn} onChange={e => setMany(group.rows, e.target.checked)}
                               className={`block transition-opacity ${allIn ? '' : 'can-hover:opacity-0 group-hover/gh:opacity-100 focus:opacity-100'}`}
@@ -1172,7 +1324,7 @@ export function Ledger({ kind, initial, title }: {
                              so the group sum lines up under Total/Price instead of
                              floating to the row's far right, where it used to sit
                              right under the Order column and read as an order figure. */}
-                          <td colSpan={sumColIndex} className={`${cellBorder} ${pin} px-2 py-3`}>
+                          <td colSpan={sumColIndex} className={`${cellBorder} ${pin} px-2 py-1.5`}>
                             <div className="flex items-center gap-2.5 text-sm min-w-0">
                               <button onClick={() => setCollapsed(c => { const n = new Set(c); if (n.has(group.key)) n.delete(group.key); else n.add(group.key); return n })} className="text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200" aria-label={isCollapsed ? t('ledger.expand') : t('ledger.collapse')}>
                                 <ChevronRight size={14} className={`transition-transform ${isCollapsed ? '' : 'rotate-90'}`} />
@@ -1182,7 +1334,7 @@ export function Ledger({ kind, initial, title }: {
                           </td>
                           {/* Clearer than it was, still lighter than each line's own bold Total
                              below; a solo line's Total already shows it, so it's left out. */}
-                          <td className={`${cellBorder} ${pin} px-2 py-3 text-right font-mono tabular-nums whitespace-nowrap text-sm font-medium text-navy-700 dark:text-slate-300`}>
+                          <td className={`${cellBorder} ${pin} pl-2 pr-[15px] py-1.5 text-right font-mono tabular-nums whitespace-nowrap text-sm font-medium text-navy-700 dark:text-slate-300`}>
                             {!solo && amount(groupSum(group.rows))}
                           </td>
                           {sumColIndex < columns.length - 1 && (
@@ -1206,7 +1358,7 @@ export function Ledger({ kind, initial, title }: {
                          own default look; the grid lines alone carry row/column
                          separation, the way they do in an actual sheet. */}
                       {rows.map(r => (
-                        <LedgerLine key={r.id} r={r} columns={columns} isSelected={selected.has(r.id)} actions={lineActions} />
+                        <LedgerLine key={r.id} r={r} before={prices.changed.get(r.id)} columns={columns} isSelected={selected.has(r.id)} actions={lineActions} />
                       ))}
                     </React.Fragment>
                   )
@@ -1220,7 +1372,12 @@ export function Ledger({ kind, initial, title }: {
             )}
           </div>
           <div className="flex items-center gap-4 px-4 py-2 border-t-2 border-slate-300 bg-slate-100 text-xs text-slate-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-400">
-            <span className="flex-1 min-w-0">{t('ledger.tableHint')}</span>
+            <span className="flex-1 min-w-0">{selected.size ? t('ledger.selectionHint') : t('ledger.tableHint')}</span>
+            {monthKeys.length > 1 && !q.trim() && (
+              <button type="button" className="inline-flex shrink-0 items-center gap-1 font-medium text-navy-700 hover:text-navy-900 dark:text-slate-300 dark:hover:text-slate-50" onClick={foldAllMonths}>
+                {allFolded ? <ChevronsUpDown size={13} aria-hidden /> : <ChevronsDownUp size={13} aria-hidden />} {allFolded ? t('ledger.unfoldMonths') : t('ledger.foldMonths')}
+              </button>
+            )}
             <div role="group" aria-label={t('ledger.density')} className="ml-auto inline-flex shrink-0 rounded-md border border-slate-300 bg-white p-0.5 dark:border-navy-600 dark:bg-navy-950">
               {(['comfortable', 'compact'] as const).map(d => (
                 <button
@@ -1248,7 +1405,7 @@ export function Ledger({ kind, initial, title }: {
         // Phone: one row — clear, how many and how much, then Move, Delete
         // and ⋯ for the rest (a sheet). The full row of seven wrapped to
         // three rows and covered the cards under it.
-        <div className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3 pointer-events-none" data-bulk-bar>
+        <div className="fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.75rem)] z-40 flex justify-center px-3 pointer-events-none" data-bulk-bar>
           <div className="pointer-events-auto w-full max-w-md flex items-center gap-0.5 rounded-2xl bg-navy-900 text-white shadow-2xl p-1 dark:bg-navy-700">
             <button className="tap-square p-2 rounded-xl hover:bg-white/10 active:bg-white/15" onClick={() => setSelected(new Set())} aria-label={t('ledger.clearSelection')} title={t('ledger.clearSelection')}><X size={18} aria-hidden /></button>
             <span className="flex-1 min-w-0 px-1 leading-tight" aria-live="polite">
@@ -1316,7 +1473,7 @@ export function Ledger({ kind, initial, title }: {
         />
       )}
       {editing && (
-        <LineEditor row={editing} suppliers={suppliers} orders={orders} categories={categories} saving={batch.isPending}
+        <LineEditor row={editing} before={prices.changed.get(editing.id)} suppliers={suppliers} orders={orders} categories={categories} saving={batch.isPending}
           onApply={(b, l) => apply(b, l, () => setEditing(null))}
           onDelete={() => setConfirmDeleteRow(editing)}
           onClose={() => setEditing(null)} />

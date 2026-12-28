@@ -1,0 +1,40 @@
+{
+  "clientOverview": {
+    "tab": "Overview",
+    "owed": "Unpaid",
+    "nothingOwed": "Nothing owed",
+    "invoices_one": "{{count}} invoice",
+    "invoices_other": "{{count}} invoices",
+    "overdueOf_one": "{{late}} of {{count}} invoice overdue",
+    "overdueOf_other": "{{late}} of {{count}} invoices overdue",
+    "running": "Running orders",
+    "ofOrders_one": "of {{count}} order",
+    "ofOrders_other": "of {{count}} orders",
+    "lateOrders_one": "{{count}} past its deadline",
+    "lateOrders_other": "{{count}} past their deadline",
+    "thisYear": "Ordered in {{year}}",
+    "orders_one": "{{count}} order",
+    "orders_other": "{{count}} orders",
+    "lastOrder": "Last order",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "noOrders": "Hasn't ordered yet",
+    "allOrders": "All orders",
+    "noneRunning": "No orders running right now.",
+    "unpaid": "Unpaid invoices",
+    "allContacts": "All contacts",
+    "noContacts": "No contacts yet.",
+    "usual": "Often ordered",
+    "usualLine_one": "{{qty}} pcs · {{count}} order",
+    "usualLine_other": "{{qty}} pcs · {{count}} orders",
+    "whatsapp": "WhatsApp {{name}}",
+    "list": {
+      "orders": "Orders",
+      "runningCount_one": "{{count}} running",
+      "runningCount_other": "{{count}} running",
+      "owed": "Unpaid",
+      "lastOrder": "Last order",
+      "details": "Details"
+    }
+  }
+}

@@ -60,6 +60,7 @@
       "date": "Date",
       "client": "Client",
       "client_contact": "Contact",
+      "deadline": "Deliver by",
       "cancel_reason": "Reason",
       "order_id": "Order",
       "type": "Type",

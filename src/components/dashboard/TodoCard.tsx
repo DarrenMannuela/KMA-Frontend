@@ -2,19 +2,21 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { differenceInCalendarDays, format } from 'date-fns'
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Factory, FileText, ListPlus, Repeat, Truck } from 'lucide-react'
+import { AlertCircle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Factory, FileText, ListPlus, Repeat, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { itemHooks, deliveryItemHooks, useRecurringCosts } from '@/hooks'
+import { useOrderStandings, useRecurringCosts } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
-import { journeySteps, shippedByOrder } from '@/utils/orderJourney'
 import { monthKey } from '@/components/finance/financeStats'
-import type { Delivery, Invoice, Order } from '@/types'
+import { DeadlineText } from '@/components/orders/OrderStage'
+import type { Order } from '@/types'
 
-type GroupKey = 'chase' | 'makeInvoice' | 'makePelunasan' | 'shipRest' | 'inProduction' | 'recordProduction' | 'addItems'
+type GroupKey = 'late' | 'dueSoon' | 'chase' | 'makeInvoice' | 'makePelunasan' | 'shipRest' | 'inProduction' | 'recordProduction' | 'addItems'
 
-// Most pressing first: money that's late, money not asked for yet, then the
-// work itself, back to front.
+// Most pressing first: goods that are late or nearly due, money that's late,
+// money not asked for yet, then the work itself, back to front.
 const GROUPS: { key: GroupKey; icon: LucideIcon; urgent?: boolean }[] = [
+  { key: 'late', icon: CalendarClock, urgent: true },
+  { key: 'dueSoon', icon: CalendarClock },
   { key: 'chase', icon: AlertCircle, urgent: true },
   { key: 'makeInvoice', icon: FileText },
   { key: 'makePelunasan', icon: FileText },
@@ -24,68 +26,52 @@ const GROUPS: { key: GroupKey; icon: LucideIcon; urgent?: boolean }[] = [
   { key: 'addItems', icon: ListPlus },
 ]
 const SHOWN = 8
+/** A deadline this near counts as due soon. */
+const DUE_WITHIN_DAYS = 7
 
-interface Waiting { order: Order; detail: string }
+interface Waiting { order: Order; detail: React.ReactNode }
 
 /** What's waiting on someone, from every live order's next step (the same
  *  rules as the order page's journey, so the two always agree), plus this
- *  month's recurring costs not added yet. A row per kind of step; picking
+ *  month's recurring costs not added yet. An order with its deadline past or
+ *  near is listed for that as well as for its step. A row per kind; picking
  *  one lists its orders, each opening the order page, where the step's
  *  button does it. */
-export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
-  orders: Order[]
-  /** Every invoice, cancelled ones included (as the order page sees them). */
-  invoices: Invoice[]
-  deliveries: Delivery[]
-  /** order_id of each Kas Bon line (production and operations). */
-  kasBonOrders: (string | null | undefined)[]
-}) {
+export function TodoCard({ orders }: { orders: Order[] }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const dateLocale = useDateLocale()
-  const items = itemHooks.useList()
-  const deliveryItems = deliveryItemHooks.useList()
+  const { standings, ready } = useOrderStandings()
   const { data: recurring = [] } = useRecurringCosts()
   const [open, setOpen] = useState<GroupKey | null>(null)
 
   const groups = useMemo(() => {
     const out = new Map<GroupKey, Waiting[]>()
-    if (!items.data || !deliveryItems.data) return out
-    const deliveryOrder = new Map(deliveries.map(d => [d.id, d.order_id ?? null]))
-    const amounts = shippedByOrder(items.data, deliveryOrder, deliveryItems.data)
-    const deliveryCount = new Map<string, number>()
-    for (const d of deliveries) if (d.order_id) deliveryCount.set(d.order_id, (deliveryCount.get(d.order_id) ?? 0) + 1)
-    const kasBon = new Map<string, number>()
-    for (const o of kasBonOrders) if (o) kasBon.set(o, (kasBon.get(o) ?? 0) + 1)
-    const add = (key: GroupKey, w: Waiting) => out.set(key, [...(out.get(key) ?? []), w])
+    const add = (key: GroupKey, order: Order, detail: React.ReactNode = order.company ?? '') => out.set(key, [...(out.get(key) ?? []), { order, detail }])
 
     for (const order of orders) {
-      if (order.cancelled_at) continue
-      const mine = invoices.filter(i => i.order_id === order.id)
-      const a = amounts.get(order.id) ?? { items: 0, ordered: 0, shipped: 0 }
-      const { steps, current } = journeySteps({
-        itemCount: a.items, ordered: a.ordered, shipped: a.shipped,
-        dpInvoice: mine.find(i => i.type === 'dp') ?? null,
-        pelunasanInvoice: mine.find(i => i.type === 'pelunasan') ?? null,
-        deliveryCount: deliveryCount.get(order.id) ?? 0,
-        kasBonLines: kasBon.get(order.id) ?? 0,
-        cancelled: false,
-      })
-      const step = steps[current]
-      if (!step) continue
-      const company = order.company ?? ''
-      if (step.key === 'order') add('addItems', { order, detail: company })
-      else if (step.key === 'production') add(kasBon.get(order.id) ? 'inProduction' : 'recordProduction', { order, detail: company })
-      else if (step.key === 'delivery') add('shipRest', { order, detail: t('orderJourney.partial', { shipped: a.shipped, ordered: a.ordered }) })
+      const s = standings.get(order.id)
+      if (!s?.step) continue
+      if (s.daysLeft != null && s.daysLeft <= DUE_WITHIN_DAYS) {
+        add(s.daysLeft < 0 ? 'late' : 'dueSoon', order, <>{order.company} · <DeadlineText deadline={order.deadline} daysLeft={s.daysLeft} compact /></>)
+      }
+      const { step } = s
+      if (step.key === 'order') add('addItems', order)
+      else if (step.key === 'production') add(s.kasBonLines ? 'inProduction' : 'recordProduction', order)
+      else if (step.key === 'delivery') add('shipRest', order, t('orderJourney.partial', { shipped: s.shipped, ordered: s.ordered }))
       else if (step.phase === 'chase' && step.invoice?.due_date) {
-        add('chase', { order, detail: `${step.invoice.id} · ${t('orderJourney.overdue', { count: differenceInCalendarDays(new Date(), new Date(step.invoice.due_date)) })}` })
-      } else if (step.phase === 'make') add(step.key === 'pelunasan' ? 'makePelunasan' : 'makeInvoice', { order, detail: company })
+        add('chase', order, `${step.invoice.id} · ${t('orderJourney.overdue', { count: differenceInCalendarDays(new Date(), new Date(step.invoice.due_date)) })}`)
+      } else if (step.phase === 'make') add(step.key === 'pelunasan' ? 'makePelunasan' : 'makeInvoice', order)
       // Waiting for money that isn't late yet isn't a to-do.
     }
     // Oldest first: they've waited longest.
-    for (const list of out.values()) list.sort((x, y) => (x.order.date ?? '').localeCompare(y.order.date ?? ''))
+    // (By deadline: the soonest, or the longest past, first.)
+    for (const [key, list] of out) {
+      const by = (w: Waiting) => (key === 'late' || key === 'dueSoon' ? w.order.deadline : w.order.date) ?? ''
+      list.sort((x, y) => by(x).localeCompare(by(y)))
+    }
     return out
-  }, [orders, invoices, deliveries, kasBonOrders, items.data, deliveryItems.data, t])
+  }, [orders, standings, t])
 
   const now = new Date()
   const key = monthKey(now.getFullYear(), now.getMonth())
@@ -94,14 +80,14 @@ export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
   // While its data loads: the card's frame with placeholder rows, so the
   // KPIs and lists under it don't jump down when it fills in (they did, the
   // dashboard's one big layout shift).
-  if (!items.data || !deliveryItems.data) {
+  if (!ready) {
     return (
       <section className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 sm:p-5 dark:bg-navy-900 dark:border-navy-800" aria-labelledby="todo-title" aria-busy="true">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mb-2">
           <h2 id="todo-title" className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('todo.title')}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">{t('todo.subtitle')}</p>
         </div>
-        <ul aria-hidden className="grid gap-x-6 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+        <ul aria-hidden className="grid gap-x-6 sm:grid-cols-2">
           {[0, 1, 2, 3].map(i => (
             <li key={i} className="border-b border-slate-100 dark:border-navy-800 py-2 min-h-[2.75rem] flex items-center">
               <span className="h-3.5 w-3/4 rounded bg-slate-100 motion-safe:animate-pulse dark:bg-white/5" />
@@ -125,7 +111,9 @@ export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
   }
 
   // Rows, not tiles: a box per step inside the card was boxes in a box.
-  // Columns as fit at 16rem each; a hairline under each row.
+  // Two columns, or on a wide screen as many as leave no row half empty.
+  const count = tiles.length + (recurringDue ? 1 : 0)
+  const wide = count === 3 || count === 5 || count === 9 ? 'xl:grid-cols-3' : count > 6 ? 'xl:grid-cols-4' : ''
   const row = 'w-full text-left flex items-center gap-3 px-2 -mx-2 py-2 min-h-[2.75rem] rounded-lg transition-colors'
   const idle = 'hover:bg-slate-50 dark:hover:bg-white/5'
   return (
@@ -134,7 +122,7 @@ export function TodoCard({ orders, invoices, deliveries, kasBonOrders }: {
         <h2 id="todo-title" className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('todo.title')}</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">{t('todo.subtitle')}</p>
       </div>
-      <ul className="grid gap-x-6 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
+      <ul className={`grid gap-x-6 ${count > 1 ? 'sm:grid-cols-2' : ''} ${wide}`}>
         {tiles.map(g => {
           const count = groups.get(g.key)!.length
           const selected = open === g.key

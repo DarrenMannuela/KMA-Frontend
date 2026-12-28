@@ -1,202 +1,55 @@
-import { useState, useEffect, useMemo } from 'react'
-import { ShoppingBag, Eye, RotateCcw, Building2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ShoppingBag, Building2, Eye } from 'lucide-react'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { Form, FormField, UppercaseField } from '@/components/ui'
-import { formatRp } from '@/utils/money'
-import { orderPaymentStatus } from '@/utils/orderStatus'
-import { orderHooks, clientHooks, itemHooks, invoiceHooks } from '@/hooks'
-import { useDateLocale } from '@/i18n/dateLocale'
-import type { Order, CreateOrderRequest } from '@/types'
-import { useNavigate } from 'react-router-dom'
-import { ApiError } from '@/api'
-import { useIsMobile } from '@/hooks/useIsMobile'
-import { todayISODate, localDay } from '@/utils/MonthUtils'
-import { PresenceDots } from '@/components/presence/Presence'
 import { CompanyCell } from '@/components/ui/CompanyCell'
-import { DOC_ID_PATTERN } from '@/utils/limits'
+import { OrderForm } from '@/components/orders/OrderForm'
+import { OrderBoard } from '@/components/orders/OrderBoard'
+import { OrderContents } from '@/components/orders/OrderContents'
+import { DeadlineText, StageTrack } from '@/components/orders/OrderStage'
+import { StageBar, ViewSwitch, type OrdersView } from '@/components/orders/StageBar'
+import { PresenceDots } from '@/components/presence/Presence'
+import { orderHooks, itemHooks, invoiceHooks, useOrderStandings } from '@/hooks'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useDateLocale } from '@/i18n/dateLocale'
+import type { Item, Order, UpdateOrderRequest } from '@/types'
+import { localDay } from '@/utils/MonthUtils'
+import { formatRp } from '@/utils/money'
+import { groupDigits } from '@/utils/NumberFormat'
+import { itemNames } from '@/utils/orderContents'
+import { STAGES, isStageFilter, type StageFilter } from '@/utils/orderJourney'
+import { orderPaymentStatus } from '@/utils/orderStatus'
 
-// ─── ID auto-numbering ────────────────────────────────────────────────────
-// Order IDs are "NNN/KMA/YY", numbered from 001 each year.
-function suggestNextOrderId(orders: Order[]): string {
-  const yy = new Date().getFullYear().toString().slice(-2)
-  const pattern = new RegExp(`^(\\d+)\\/KMA\\/${yy}$`)
-  const usedNumbers = orders
-    .map(o => o.id.match(pattern))
-    .filter((m): m is RegExpMatchArray => !!m)
-    .map(m => parseInt(m[1], 10))
-  const next = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1
-  return `${String(next).padStart(3, '0')}/KMA/${yy}`
-}
+const FILTER_KEY = 'orders-stage-filter'
+const VIEW_KEY = 'kma-orders-view'
 
-function OrderForm({ editing, onClose }: { editing: Order | null; onClose: () => void }) {
-  const { t } = useTranslation()
-  const create = orderHooks.useCreate()
-  const update = orderHooks.useUpdate()
-  const navigate = useNavigate()
-  const { data: orders = [], refetch: refetchOrders } = orderHooks.useList()
-  const { data: clients = [] } = clientHooks.useList()
-
-  // Only auto-fill/auto-refresh the ID while the user hasn't typed their
-  // own value into that field — once they touch it, we back off completely
-  // so we never clobber a manually-entered ID (e.g. a corrected number).
-  const [idTouched, setIdTouched] = useState(false)
-
-  const [form, setForm] = useState<CreateOrderRequest>({
-    id :        editing?.id ?? '',
-    client_id:  editing?.client_id ?? null,
-    company:    editing?.company   ?? '',
-    po_number:  editing?.po_number ?? '',
-    // Default new orders to today (local date: the UTC one is yesterday
-    // before 07:00 in Jakarta), still editable.
-    date:       editing?.date ? localDay(editing.date) : todayISODate(),
+/** Which stage the list is narrowed to. It survives opening an order and
+ *  coming back; a link can ask for one (/orders?stage=late). */
+function useStageFilter() {
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('stage')
+  const [filter, setState] = useState<StageFilter>(() => {
+    if (isStageFilter(asked)) return asked
+    try {
+      const saved = sessionStorage.getItem(FILTER_KEY)
+      if (isStageFilter(saved)) return saved
+    } catch { /* storage blocked */ }
+    return 'all'
   })
-
-  // Picking a client fills Company, unless it was typed by hand.
-  const handleClientChange = (idStr: string) => {
-    const newClientId = idStr ? Number(idStr) : null
-    const newClient = clients.find(c => c.id === newClientId)
-    const prevClient = clients.find(c => c.id === form.client_id)
-    setForm(p => {
-      const companyMatchesPrevClient = !p.company || (prevClient && p.company === prevClient.client_name)
-      return {
-        ...p,
-        client_id: newClientId,
-        company: newClient && companyMatchesPrevClient ? newClient.client_name : p.company,
-      }
-    })
+  const setFilter = (v: StageFilter) => {
+    setState(v)
+    try { sessionStorage.setItem(FILTER_KEY, v) } catch { /* it just won't persist */ }
   }
-
-  // Suggest the next ID once orders load, until the user types one.
   useEffect(() => {
-    if (!editing && !idTouched) {
-      setForm(p => ({ ...p, id: suggestNextOrderId(orders) }))
-    }
+    if (!asked) return
+    if (isStageFilter(asked)) setFilter(asked)
+    setParams({}, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, editing])
-
-  // For the plain fields (Date); the codes use UppercaseField.
-  const set = (k: keyof CreateOrderRequest) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm(prev => ({ ...prev, [k]: e.target.value }))
-  }
-
-  const setId = (value: string) => {
-    setIdTouched(true)
-    setForm(prev => ({ ...prev, id: value }))
-  }
-
-  // Refetch first: after a 409 the cached list may not have the order that took it.
-  const resetIdSuggestion = async () => {
-    setIdTouched(false)
-    const { data: freshOrders } = await refetchOrders()
-    setForm(p => ({ ...p, id: suggestNextOrderId(freshOrders ?? orders) }))
-  }
-
-  const idAlreadyExists = orders.some(o => o.id === form.id && o.id !== editing?.id)
-  const idChanged = !!editing && form.id !== editing.id
-
-  const handleSubmit = () => {
-    if (!form.id.trim()) return
-    if (!form.company?.trim()) return
-    if (idAlreadyExists) return
-
-    const payload = {
-      ...form,
-      id: form.id.trim(),
-      date: form.date ? new Date(form.date).toISOString() : new Date().toISOString(),
-    }
-    if (editing) {
-      update.mutate({ id: editing.id, body: payload }, { onSuccess: onClose })
-    } else {
-      create.mutate(payload, {
-        onSuccess: (newOrder) => {
-          onClose()
-          navigate(`/orders/${encodeURIComponent(newOrder.id)}`)
-        },
-        onError: (err) => {
-          // Someone else took this ID first: say so and offer the next free one.
-          if (err instanceof ApiError && err.status === 409) {
-            toast.error(t('orders.idTakenRetry'))
-            resetIdSuggestion()
-            return
-          }
-          toast.error(t('orders.createFailed'))
-        },
-      })
-    }
-  }
-
-  const busy = create.isPending || update.isPending
-
-  return (
-    <Form onSubmit={handleSubmit} className="space-y-4">
-      <FormField label={t('orders.id')} required invalid={t('serverErrors.badDocId')}>
-        <div className="flex items-center gap-2">
-          <UppercaseField
-            className="field font-mono"
-            placeholder={t('orders.idPlaceholder')}
-            maxLength={40}
-            pattern={DOC_ID_PATTERN}
-            value={form.id ?? ''}
-            onChange={setId}
-          />
-          {!editing && (
-            <button
-              type="button"
-              className="btn-ghost btn-sm !px-2 shrink-0"
-              title={t('orders.resetIdTitle')} aria-label={t('orders.resetIdTitle')}
-              onClick={resetIdSuggestion}
-            >
-              <RotateCcw size={14} />
-            </button>
-          )}
-        </div>
-        {idAlreadyExists ? (
-          <p className="text-xs text-red-500 mt-1 dark:text-red-400">
-            {t('orders.idExists')}
-          </p>
-        ) : idChanged ? (
-          <p className="text-xs text-amber-700 mt-1 dark:text-amber-400">
-            {t('orders.idRenaming', { id: editing!.id })}
-          </p>
-        ) : !editing ? (
-          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
-            {t('orders.idSuggested', { year: new Date().getFullYear() })}
-          </p>
-        ) : null}
-      </FormField>
-      <FormField label={t('orders.client')}>
-        <select className="field" value={form.client_id ?? ''} onChange={e => handleClientChange(e.target.value)}>
-          <option value="">{t('orders.noLinkedClient')}</option>
-          {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
-        </select>
-        <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
-          {t('orders.clientHint')}
-        </p>
-      </FormField>
-      <FormField label={t('orders.company')} required>
-        <UppercaseField className="field" placeholder={t('orders.companyPlaceholder')} value={form.company ?? ''}
-          onChange={v => setForm(p => ({ ...p, company: v }))} />
-      </FormField>
-      <FormField label={t('orders.poNumber')}>
-        <UppercaseField className="field font-mono" placeholder={t('orders.poPlaceholder')} value={form.po_number ?? ''}
-          onChange={v => setForm(p => ({ ...p, po_number: v }))} />
-      </FormField>
-      <FormField label={t('orders.orderDate')} required>
-        <input className="field" type="date" value={form.date} onChange={set('date')} />
-      </FormField>
-      {/* Save stays clickable while a required field is empty: the save
-          then says which one (see Form). A taken ID is said above already. */}
-      <div className="form-actions flex gap-2 pt-2">
-        <button type="submit" className="btn-primary" disabled={busy || idAlreadyExists}>
-          {busy ? t('common.saving') : editing ? t('orders.updateOrder') : t('orders.createOrder')}
-        </button>
-        <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-      </div>
-    </Form>
-  )
+  }, [asked])
+  return [filter, setFilter] as const
 }
 
 export function OrdersPage() {
@@ -209,6 +62,18 @@ export function OrdersPage() {
   const isMobile = useIsMobile()
   const update = orderHooks.useUpdate()
   const navigate = useNavigate()
+  const { standings, ready } = useOrderStandings()
+  const [filter, setFilter] = useStageFilter()
+  const [view, setViewState] = useState<OrdersView>(() => {
+    try { return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list' } catch { return 'list' }
+  })
+  const setView = (v: OrdersView) => {
+    setViewState(v)
+    try { localStorage.setItem(VIEW_KEY, v) } catch { /* it just won't persist */ }
+  }
+  // Columns side by side need the width: a phone has the stages above its
+  // list instead.
+  const board = view === 'board' && !isMobile
   // Newest first, with each order's value and where its payment stands.
   const rows = useMemo(() => [...(data ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
   const value = useMemo(() => {
@@ -216,6 +81,17 @@ export function OrdersPage() {
     for (const it of items) m.set(it.order_id, (m.get(it.order_id) ?? 0) + it.sub_total)
     return m
   }, [items])
+  // What's in each order, in the order it was added.
+  const inside = useMemo(() => {
+    const m = new Map<string, Item[]>()
+    for (const it of [...items].sort((a, b) => a.id - b.id)) {
+      const own = m.get(it.order_id)
+      if (own) own.push(it)
+      else m.set(it.order_id, [it])
+    }
+    return m
+  }, [items])
+  const itemText = (r: Order) => itemNames(inside.get(r.id) ?? []).join('\n')
   // The discount its invoices give (the largest, as a DP and its Pelunasan
   // can both carry it): the value shown is what the client is billed, so it
   // matches "Lunas" beside it (Rp 3.400.000 showed for Rp 3.315.000 paid).
@@ -224,38 +100,85 @@ export function OrdersPage() {
     for (const inv of invoices) if (inv.status !== 'cancelled' && (inv.discount ?? 0) > 0) m.set(inv.order_id, Math.max(m.get(inv.order_id) ?? 0, inv.discount ?? 0))
     return m
   }, [invoices])
+  const day = (d: string) => format(new Date(d), 'dd MMM yyyy', { locale: dateLocale })
   const billed = (id: string) => Math.max(0, (value.get(id) ?? 0) - (discount.get(id) ?? 0))
 
+  const payment = (r: Order) => orderPaymentStatus(r.id, invoices, !!r.cancelled_at)
   const paymentBadge = (r: Order) => {
-    const st = orderPaymentStatus(r.id, invoices, !!r.cancelled_at)
+    const st = payment(r)
     return <span className={`badge ${st.className}`}>{st.label}</span>
   }
+
+  const isLate = (id: string) => (standings.get(id)?.daysLeft ?? 0) < 0
+  const counts = useMemo(() => {
+    const c: Record<StageFilter, number> = { all: rows.length, late: 0, new: 0, production: 0, delivering: 0, billing: 0, done: 0, cancelled: 0 }
+    for (const s of standings.values()) {
+      c[s.stage] += 1
+      if ((s.daysLeft ?? 0) < 0) c.late += 1
+    }
+    return c
+  }, [rows, standings])
+  const matches = (r: Order, f: StageFilter) => f === 'all' || (f === 'late' ? isLate(r.id) : standings.get(r.id)?.stage === f)
+  // Until the stages are worked out, the list waits rather than showing
+  // everything (or nothing) for a moment first. The board has its own columns.
+  const narrowed = !board && filter !== 'all'
+  const shown = narrowed ? rows.filter(r => matches(r, filter)) : rows
 
   return (
     <CrudPage<Order>
       title={t('orders.title')}
       icon={ShoppingBag}
-      data={rows}
-      isLoading={isLoading}
+      data={shown}
+      isLoading={isLoading || ((narrowed || board) && !ready)}
       isError={isError}
       onRetry={refetch}
       // The order number too: staff look an order up by "015/KMA".
       searchKeys={['id', 'company', 'po_number']}
+      // And what's in it: "polo" finds the orders with a polo.
+      searchText={itemText}
+      contents={{
+        column: 'company',
+        line: (r, query) => {
+          const own = inside.get(r.id)
+          return own ? `${t('delivery.list.pcs', { qty: groupDigits(String(own.reduce((n, i) => n + i.amount, 0))) })} · ${itemNames(own, query).join(', ')}` : null
+        },
+        label: r => t('orderContents.of', { id: r.id }),
+        render: r => <OrderContents order={r} items={inside.get(r.id) ?? []} invoices={invoices} billed={billed(r.id)} discount={discount.get(r.id) ?? 0} />,
+      }}
+      filterBar={isMobile || !rows.length ? undefined : <ViewSwitch value={view} onChange={setView} />}
+      subBar={board || !rows.length ? undefined : <StageBar counts={counts} value={filter} onChange={setFilter} />}
+      searchHint={query => {
+        if (!narrowed) return null
+        const q = query.toLowerCase()
+        const hidden = rows.filter(r => !matches(r, filter) && [r.id, r.company, r.po_number, itemText(r)].some(v => String(v ?? '').toLowerCase().includes(q))).length
+        return hidden ? { text: t('orderStage.hiddenByFilter', { count: hidden }), action: t('orderStage.showAll'), onAction: () => setFilter('all') } : null
+      }}
+      emptyFilter={narrowed && rows.length ? { title: t(filter === 'late' ? 'orderStage.noneLate' : 'orderStage.noneInStage'), action: t('orderStage.showAll'), onAction: () => setFilter('all') } : null}
+      view={board ? list => (
+        <OrderBoard orders={list} standings={standings} value={billed} payment={payment}
+          onShowDone={() => { setFilter('done'); setView('list') }} />
+      ) : undefined}
       columns={[
-        // On an upright tablet the Date column is left out and the date
-        // sits under the number instead (tablet-only, see globals.css). One
-        // wrapper: the editable table's cell lays its children out in a row.
-        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta',         render: r => <span className="block">
-            <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="order" id={r.id} /></span>
-            {r.date && <span className="tablet-only text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+        // The number opens the order. Its date sits under it until there's
+        // room for a column of its own.
+        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta', cardRender: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="order" id={r.id} /></span>, render: r => <span className="block">
+            <span className="whitespace-nowrap"><Link to={`/orders/${encodeURIComponent(r.id)}`} title={t('qOrders.openOrder')} className="id-chip rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400">{r.id}</Link><PresenceDots kind="order" id={r.id} /></span>
+            {r.date && <span className="until-2xl text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{day(r.date)}</span>}
           </span> },
         { header: t('orders.columns.company'),   key: 'company', card: 'title',     edit: { type: 'text', uppercase: true },
+          // On a tablet the stage and deadline are a line under the name.
           // The table cell's minimum width is for the desktop column; on a
           // phone card it pushed the name under the amount.
           cardRender: r => r.company ?? '—', render: r => (
           // The client link sits beside the name on desktop, where the Client
           // column is left out to keep the table on screen.
-          <CompanyCell name={r.company} clientId={isMobile ? null : r.client_id} label={t('orders.viewClientRecord')} className="min-w-[8.5rem] xl:min-w-[11rem]" />
+          <span className="block">
+            <CompanyCell name={r.company} clientId={isMobile ? null : r.client_id} label={t('orders.viewClientRecord')} className="min-w-[8.5rem] xl:min-w-[10rem]" />
+            {standings.get(r.id) && <span className="tablet-only text-xs text-slate-500 dark:text-slate-400">
+              {t(`orderStage.stages.${standings.get(r.id)!.stage}`)}
+              {r.deadline && standings.get(r.id)!.daysLeft != null && <> · <DeadlineText deadline={r.deadline} daysLeft={standings.get(r.id)!.daysLeft} label /></>}
+            </span>}
+          </span>
         ) },
         { header: t('orders.columns.client'),    key: 'client_id',   secondary: true, mobileOnly: true, render: r => r.client_id ? (
             // An icon, not "View →" on every row: the column was one of the
@@ -271,14 +194,25 @@ export function OrdersPage() {
           ) : <span className="text-slate-500 dark:text-slate-400" title={t('orders.notLinked')}>—</span> },
         { header: t('orders.columns.poNumber'), key: 'po_number',   secondary: true, wideOnly: 'xl', edit: { type: 'text', uppercase: true, value: r => r.po_number ?? '' }, // A long PO is cut short (whole on hover), so it doesn't squeeze the company to four lines.
           render: r => <span className="block max-w-[11rem] truncate font-mono text-xs" title={r.po_number ?? undefined}>{r.po_number ?? '—'}</span> },
-        { header: t('orders.columns.date'),      key: 'date', card: 'meta',        wideOnly: 'lg', edit: { type: 'date', value: r => r.date ? localDay(r.date) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
+        // How far along the work is, then the day it's wanted by (set right
+        // here in the table).
+        { header: t('orderStage.column'), key: 'stage', card: 'meta', wideOnly: 'lg',
+          sortValue: r => { const s = standings.get(r.id)?.stage; return s === 'cancelled' ? 9 : s ? STAGES.indexOf(s) : null },
+          cardRender: r => { const s = standings.get(r.id); return s ? t(`orderStage.stages.${s.stage}`) : null },
+          render: r => <StageTrack standing={standings.get(r.id)} /> },
+        { header: t('orderStage.deadline.column'), key: 'deadline', card: 'meta', wideOnly: 'lg', sortValue: r => r.deadline ? localDay(r.deadline) : null,
+          edit: { type: 'date', value: r => r.deadline ? localDay(r.deadline) : '' },
+          // On a card only while it still matters: something's left to ship.
+          cardRender: r => { const left = standings.get(r.id)?.daysLeft; return r.deadline && left != null ? <DeadlineText deadline={r.deadline} daysLeft={left} label compact /> : null },
+          render: r => r.deadline ? <DeadlineText deadline={r.deadline} daysLeft={standings.get(r.id)?.daysLeft} stacked /> : <span className="text-slate-400 dark:text-slate-500">—</span> },
+        { header: t('orders.columns.date'),      key: 'date', card: 'sheet',        wideOnly: '2xl', edit: { type: 'date', value: r => r.date ? localDay(r.date) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{day(r.date)}</span> : '—' },
         { header: t('orders.columns.value'),     key: 'value', card: 'amount', align: 'right', sortValue: r => billed(r.id), render: r => <span className="block text-right">
             {value.get(r.id) ? <span className="font-mono tabular-nums whitespace-nowrap">{formatRp(billed(r.id))}</span> : <span className="font-sans font-normal text-slate-500 text-xs dark:text-navy-300">{t('orders.noItems')}</span>}
             {!!discount.get(r.id) && !!value.get(r.id) && <span className="block text-[10px] text-slate-500 whitespace-nowrap dark:text-slate-400">{t('orders.afterDiscount', { amount: formatRp(discount.get(r.id)!) })}</span>}
-            {/* Upright tablet: the payment badge under the value, its column left out. */}
-            <span className="tablet-only mt-1">{paymentBadge(r)}</span>
+            {/* The payment badge under the value, until its column fits. */}
+            <span className="until-xl mt-1">{paymentBadge(r)}</span>
           </span> },
-        { header: t('orders.columns.payment'),   key: 'payment', card: 'badge', wideOnly: 'lg', render: paymentBadge },
+        { header: t('orders.columns.payment'),   key: 'payment', card: 'badge', wideOnly: 'xl', render: paymentBadge },
       ]}
       formTitle={e => e ? t('orders.formTitleEdit') : t('orders.formTitleNew')}
       renderForm={(editing, onClose) => <OrderForm editing={editing} onClose={onClose} />}
@@ -286,12 +220,11 @@ export function OrdersPage() {
       deleteMessage={r => t('orders.deleteConfirm', { id: r.id })}
       undoDeletes
       rowHref={row => `/orders/${encodeURIComponent(row.id)}`}
-      rowActions={row => (
-        <button
-          className="btn-ghost btn-sm !px-2"
-          onClick={() => navigate(`/orders/${encodeURIComponent(row.id)}`)}
-          title={t('qOrders.openOrder')} aria-label={t('qOrders.openOrder')}
-        >
+      // Left out just above where the sidebar opens (a 1366px laptop): there
+      // it pushed the table past the screen, and the number opens it too.
+      rowActions={r => (
+        <button type="button" className="btn-ghost btn-sm !px-2 [@media(min-width:1360px)_and_(max-width:1439px)]:!hidden" onClick={() => navigate(`/orders/${encodeURIComponent(r.id)}`)}
+          title={t('qOrders.openOrder')} aria-label={t('qOrders.openOrder')}>
           <Eye className="w-3.5 h-3.5" />
         </button>
       )}
@@ -303,7 +236,12 @@ export function OrdersPage() {
           update.mutate({ id: row.id, body: { date: new Date(d).toISOString() } })
           return
         }
-        update.mutate({ id: row.id, body: { [key]: value || null } as Partial<CreateOrderRequest> })
+        if (key === 'deadline') {
+          const d = new Date(String(value ?? ''))
+          update.mutate({ id: row.id, body: { deadline: Number.isNaN(d.getTime()) ? null : d.toISOString() } })
+          return
+        }
+        update.mutate({ id: row.id, body: { [key]: value || null } as UpdateOrderRequest })
       }}
     />
   )

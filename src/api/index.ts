@@ -6,7 +6,7 @@ import type {
   Order, Item, Invoice, Supplier, FinanceHeader, ProductionItem, OperationItem,
   FinanceBatch, FinanceBatchResult, Budget, RecurringCost,
   BuktiKasHeader, BuktiKasItem, BuktiKasBatch, BuktiKasBatchResult,
-  Delivery, DeliveryItem, Client, ClientContact, ClientItem, ClientItemPrice, CatalogueBatch, CatalogueBatchResult,
+  Delivery, DeliveryItem, DeliveryPhoto, Quotation, CreateQuotationRequest, UpdateQuotationRequest, Client, ClientContact, ClientItem, ClientItemPrice, CatalogueBatch, CatalogueBatchResult,
   CreateOrderRequest, UpdateOrderRequest,
   CreateItemRequest, UpdateItemRequest,
   CreateInvoiceRequest, UpdateInvoiceRequest,
@@ -252,6 +252,24 @@ export const recurringCostApi = {
 
 export const deliveryApi      = crud<Delivery,       CreateDeliveryRequest,      UpdateDeliveryRequest>('/delivery')
 export const deliveryItemApi = crud<DeliveryItem,  CreateDeliveryItemRequest, UpdateDeliveryItemRequest>('/delivery-item')
+
+// Photos kept with a delivery (the DO the client signed). list() is every
+// delivery's, a few hundred bytes a row; the files load when shown.
+export const deliveryPhotoApi = {
+  ...crud<DeliveryPhoto, never, never>('/delivery-photo'),
+  upload: (deliveryId: string, photo: File) => {
+    const form = new FormData()
+    form.append('delivery_id', deliveryId)
+    form.append('photo', photo)
+    return http.post<DeliveryPhoto>('/delivery-photo', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(r => r.data)
+  },
+}
+
+// Price offers (Surat Penawaran Harga), each with its lines. One becomes an
+// order through ordersApi.create, with its id as `quotation_id`.
+export const quotationApi = crud<Quotation, CreateQuotationRequest, UpdateQuotationRequest>('/quotation')
 
 // ── Clients subsection ────────────────────────────────────────────────────────
 // clientApi: the company/client record itself.

@@ -8,6 +8,8 @@
 :root {
   --sidebar-w: 240px;
   --topbar-h: 60px;
+  /* What a phone's bottom bar covers (BottomNav); nothing where the sidebar is. */
+  --bottom-nav-h: 0px;
   /* Chart colours, checked for colour-blind separation and contrast against
      their surface in each mode (blue = invoiced, orange = production,
      green-teal = operations). Dark mode has its own steps, not a flip. */
@@ -20,6 +22,12 @@
   --chart-band: #f8fafc;
   --chart-surface: #ffffff;
   --chart-balance: #131a32;
+}
+@media (max-width: 767px), (max-height: 499px) {
+  :root { --bottom-nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 499px) {
+  :root { --bottom-nav-h: calc(2.75rem + 1px + env(safe-area-inset-bottom)); }
 }
 .dark {
   --chart-invoiced: #6680dd;
@@ -50,6 +58,9 @@
     color: #0f172a;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
+    /* DM Mono comes in 400 and 500 only: asked for 600 or 700 (every total),
+       the browser smeared the 500 to fake it. The real 500 is used instead. */
+    font-synthesis-weight: none;
   }
 
   .dark body {
@@ -96,7 +107,7 @@
   .sheet-btn    { @apply btn bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm; }
   /* Behind a print page's sheet: light grey, or the app's dark navy in dark
      mode (the sheet itself stays white, as paper does); never printed. */
-  .print-shell  { @apply min-h-screen bg-slate-100 dark:bg-navy-950 print:!bg-white; }
+  .print-shell  { @apply min-h-screen bg-slate-100 dark:bg-navy-950 print:!bg-white; font-synthesis-weight: auto; }
 
   /* ── Cards ── */
   .card {
@@ -109,6 +120,18 @@
            placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-navy-400 focus:border-navy-400
            transition-colors duration-150
            dark:bg-navy-900 dark:border-navy-700 dark:text-slate-100 dark:placeholder:text-slate-500;
+  }
+
+  /* A dropdown's own arrow, in the app's grey and set in from the edge: the
+     browser's sat hard against the border, and pushed the text 4px further
+     in than the text boxes above and below it. (Not a multiple one.) */
+  select.field:not([multiple]) {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    text-overflow: ellipsis;
   }
 
   .field-label {
@@ -144,21 +167,29 @@
   /* A column shown only on a wide screen (CrudPage's wideOnly): on a
      smaller laptop its room goes to a name that would wrap. (Tailwind's
      min-[…] variants are off here: the config has a raw `dock` screen.) */
-  .kma-table .wide-only, .kma-table .xl-only, .kma-table .lg-only { display: none; }
+  .kma-table .wide-only, .kma-table .xxl-only, .kma-table .xl-only, .kma-table .lg-only { display: none; }
   @media (min-width: 1024px) { .kma-table .lg-only { display: table-cell; } }
   @media (min-width: 1280px) { .kma-table .xl-only { display: table-cell; } }
   @media (min-width: 1360px) { .kma-table .wide-only { display: table-cell; } }
+  @media (min-width: 1536px) { .kma-table .xxl-only { display: table-cell; } }
   /* An upright tablet (768–1023px, still a table, not cards): cells pad a
      little less, and what a hidden lg-only column showed moves into a
      neighbouring cell as a line under it (.tablet-only), so the table fits
      without scrolling sideways and nothing is lost. Hidden everywhere else,
      including a phone's ⋯ details, which reuse the same cell. */
   .tablet-only { display: none; }
+  /* The same for an xl-only or 2xl-only column: its value as a line in a
+     neighbouring cell for as long as the column is hidden. */
+  .until-xl, .until-2xl { display: none; }
+  @media (min-width: 768px) and (max-width: 1279px) { .kma-table .until-xl { display: block; } }
+  @media (min-width: 768px) and (max-width: 1535px) { .kma-table .until-2xl { display: block; } }
   /* A long text (an address) kept to three lines in a list's table, whole
      on hover; a phone's ⋯ details, which reuse the cell, show it all. */
   .kma-table .table-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   @media (min-width: 768px) and (max-width: 1023px) {
-    .kma-table thead th, .kma-table tbody td { padding-left: 0.5rem; padding-right: 0.5rem; }
+    /* (An editable table's cells carry their own padding: its headings keep
+       theirs, to stay above their column.) */
+    .kma-table:not(.grid-cells) thead th, .kma-table tbody td { padding-left: 0.5rem; padding-right: 0.5rem; }
     .kma-table .tablet-only { display: block; }
   }
 

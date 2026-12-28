@@ -153,7 +153,19 @@
       "currentPrice": "This line's price now: {{price}}",
       "pickFrom": "Pick from {{supplier}}'s catalogue"
     },
-    "filters": "Filters"
+    "filters": "Filters",
+    "priceUp": "Up {{change}} from {{price}} ({{date}}, {{id}})",
+    "priceDown": "Down {{change}} from {{price}} ({{date}}, {{id}})",
+    "foldMonths": "Fold months",
+    "unfoldMonths": "Open all months",
+    "selectionHint": "Ctrl+C copies the selected lines for Excel · Ctrl+D puts this cell's value in all of them · Delete removes them · Esc clears the selection",
+    "copiedToClipboard_one": "{{count}} line copied. Paste it in Excel with Ctrl+V.",
+    "copiedToClipboard_other": "{{count}} lines copied. Paste them in Excel with Ctrl+V.",
+    "filledLines_one": "{{column}} filled into {{count}} line",
+    "filledLines_other": "{{column}} filled into {{count}} lines",
+    "fillSame_one": "The selected line already has this value.",
+    "fillSame_other": "All {{count}} selected lines already have this value.",
+    "pasteNoFit": "\"{{value}}\" doesn't fit the {{column}} column."
   },
   "kasBon": {
     "restoreDraft": "Restore the Kas Bon you were entering before?",
@@ -181,7 +193,9 @@
     "addAtLeastOne": "Add at least one line.",
     "saveLines_one": "Save {{n}} line",
     "saveLines_other": "Save {{n}} lines",
-    "farFromListPrice": "The supplier's price for this is {{price}}. Check the number."
+    "farFromListPrice": "The supplier's price for this is {{price}}. Check the number.",
+    "lastPrice": "Last time {{price}} ({{date}}, {{id}}).",
+    "useLastPrice": "Use this price"
   },
   "financeImport": {
     "noRows": "No rows found",

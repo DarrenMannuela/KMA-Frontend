@@ -11,6 +11,7 @@ import { usePrintLightBody } from '@/hooks/usePrintLightBody'
 import { usePrintLayout } from '@/hooks/usePrintLayout'
 import { PrintLayoutPanel, PANEL_ROOM_CLASS } from '@/components/print/PrintLayoutPanel'
 import { PrintToolbar, ZoomButton } from '@/components/print/PrintToolbar'
+import { LetterHead, Field } from '@/components/print/LetterHead'
 import { usePreviewZoom } from '@/hooks/usePreviewZoom'
 import { printFontStacks, type PrintLayout } from '@/utils/printLayout'
 import type { Delivery, DeliveryItem } from '@/types'
@@ -88,16 +89,16 @@ export function DeliveryPrintPage() {
   const printLayout = usePrintLayout(delivery?.type === 'DO' ? 'do' : 'sj')
   const [layoutOpen, setLayoutOpen] = useState(false)
 
-  if (isLoading || itemsLoading) return <div className="print-shell p-8"><LoadingState /></div>
+  if (isLoading || itemsLoading) return <div role="main" className="print-shell p-8"><LoadingState /></div>
   // A failed fetch (delivery or items) shows Retry, never an empty slip.
   if (isError || itemsError) {
     return (
-      <div className="print-shell p-8">
+      <div role="main" className="print-shell p-8">
         <ErrorState what={t('printSheet.thisDelivery')} onRetry={() => { refetch(); refetchItems() }} error={deliveryFetchError} back={{ to: '/delivery' }} />
       </div>
     )
   }
-  if (!delivery) return <div className="print-shell p-8"><ErrorState what={t('printSheet.thisDelivery')} notFound back={{ to: '/delivery' }} /></div>
+  if (!delivery) return <div role="main" className="print-shell p-8"><ErrorState what={t('printSheet.thisDelivery')} notFound back={{ to: '/delivery' }} /></div>
 
   const slips = boxGroups.map(([boxLabel, boxItems]) => ({ boxLabel: boxLabel === 'unassigned' ? null : boxLabel, items: boxItems }))
 
@@ -109,7 +110,7 @@ export function DeliveryPrintPage() {
   const boxLabelText = isDO ? 'KODE BOX' : 'KODE PAKET'
 
   return (
-    <div className="print-shell">
+    <div role="main" className="print-shell">
       {/* Toolbar — hidden when printing */}
       <PrintToolbar
         // A phone's short row cut "Delivery Order — 21/KMA/DO/26" to
@@ -436,37 +437,6 @@ function RekapSheet({
           </tbody>
         </table>
       </div>
-    </div>
-  )
-}
-
-// The letterhead of a slip and of the Rekap: the logo where the layout puts
-// it (left or right of the name, centred above it, or none), the company
-// name and the document's title.
-function LetterHead({ layout, title, extra, marginBottom }: { layout: PrintLayout; title: string; extra?: React.ReactNode; marginBottom: string }) {
-  const logo = <img src="/Logo.png" alt="KMA Logo" style={{ width: `${layout.logoSize}px`, height: 'auto', flexShrink: 0, display: 'block' }} />
-  const text = (
-    <div style={{ textAlign: 'center', flex: 1 }}>
-      <div style={{ fontWeight: 'bold', fontSize: `${layout.companySize}px`, letterSpacing: '1px' }}>KREASI MAKMUR ABADI</div>
-      <div style={{ fontWeight: 'bold', fontSize: `${layout.titleSize}px`, marginTop: '2px' }}>{title}</div>
-      {extra}
-    </div>
-  )
-  const pos = layout.logoPosition
-  return (
-    <div style={{ display: 'flex', flexDirection: pos === 'center' ? 'column' : 'row', alignItems: 'center', gap: `${Math.round((pos === 'center' ? 6 : 16) * layout.spacing)}px`, marginBottom }}>
-      {(pos === 'left' || pos === 'center') && logo}
-      {text}
-      {pos === 'right' && logo}
-    </div>
-  )
-}
-
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div style={{ display: 'flex' }}>
-      <span style={{ width: 'var(--field-label, 105px)', flexShrink: 0, fontWeight: 'bold' }}>{label}</span>
-      <span>: {value}</span>
     </div>
   )
 }

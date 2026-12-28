@@ -63,7 +63,7 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, menu, pinn
             <ArrowLeft size={14} /> {t('printToolbar.back')}
           </button>
           {leading}
-          <span className="text-sm font-medium text-navy-900 dark:text-slate-100 flex-1 flex items-center gap-1.5 min-w-0 whitespace-nowrap">{title}</span>
+          <h1 className="text-sm font-medium text-navy-900 dark:text-slate-100 flex-1 flex items-center gap-1.5 min-w-0 whitespace-nowrap">{title}</h1>
           {menu && <ToolsMenu>{menu}</ToolsMenu>}
           {tools}
           {layout && <PrintLayoutToggle state={layout.state} open={layout.open} onToggle={layout.onToggle} />}
@@ -87,7 +87,7 @@ export function PrintToolbar({ title, onBack, onPrint, layout, tools, menu, pinn
         </button>
         {/* The text in a span of its own: a flex box's bare text can't end in
             "…", so a long title was cut off mid-number behind the buttons. */}
-        <span className="flex-1 min-w-0 text-sm font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><span className="truncate">{title}</span></span>
+        <h1 className="flex-1 min-w-0 text-sm font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5"><span className="truncate">{title}</span></h1>
         {/* Every button here says what it is. With tools, Layout is the
             first of them; without, it has the bar to itself. */}
         {hasTools ? (

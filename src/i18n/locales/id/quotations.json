@@ -1,0 +1,75 @@
+{
+  "quotations": {
+    "title": "Penawaran",
+    "one": "Penawaran",
+    "errorWhat": "penawaran ini",
+    "filter": "Tampilkan penawaran",
+    "filters": {
+      "all": "Semua",
+      "open": "Menunggu",
+      "ordered": "Jadi pesanan",
+      "declined": "Tidak jadi"
+    },
+    "state": {
+      "waiting": "Menunggu",
+      "expired": "Kedaluwarsa",
+      "ordered": "Jadi pesanan",
+      "declined": "Tidak jadi"
+    },
+    "columns": {
+      "number": "No. penawaran",
+      "validUntil": "Berlaku sampai"
+    },
+    "expiredDays_other": "lewat {{count}} hari",
+    "lastDay": "hari terakhir",
+    "daysLeft_other": "sisa {{count}} hari",
+    "validUntil": "Berlaku sampai {{date}}",
+    "noneHere": "Tidak ada penawaran di sini",
+    "showAll": "Tampilkan semua",
+    "openPaper": "Buka suratnya",
+    "deleteConfirm": "Hapus penawaran {{id}}?",
+    "from": "Penawaran asal pesanan ini",
+    "openOrder": "Pesanan {{id}}",
+    "whatsapp": "Kirim lewat WhatsApp",
+    "showPhotos": "Tampilkan foto barang",
+    "hidePhotos": "Sembunyikan foto barang",
+    "decline": "Tandai tidak jadi",
+    "reopen": "Kembalikan ke menunggu",
+    "convert": {
+      "button": "Jadikan pesanan",
+      "title": "Pesanan dari penawaran ini",
+      "note": "Barang dan harga {{id}} disalin, dan bisa diubah di halaman pesanan."
+    },
+    "form": {
+      "titleNew": "Penawaran baru",
+      "titleEdit": "Ubah penawaran",
+      "number": "No. penawaran",
+      "numberTaken": "Nomor ini sudah dipakai penawaran lain.",
+      "attention": "Ditujukan kepada (U.P.)",
+      "validUntil": "Berlaku sampai",
+      "validBeforeDate": "Ini sebelum tanggal penawarannya.",
+      "items": "Barang",
+      "fromCatalogue": "Tambah dari katalog…",
+      "price": "Harga satuan",
+      "line": "baris {{n}}",
+      "addLine": "Tambah baris",
+      "needsItem": "Tambahkan minimal satu barang.",
+      "terms": "Ketentuan",
+      "termsHint": "Tercetak di bawah harga, satu per baris. Penawaran baru dimulai dengan ketentuan penawaran terakhir.",
+      "create": "Buat penawaran",
+      "update": "Simpan perubahan"
+    }
+  },
+  "sidebar": {
+    "quotations": "Penawaran"
+  },
+  "topbar": {
+    "titles": {
+      "quotations": "Penawaran"
+    }
+  },
+  "notifications": {
+    "quotationToday": "Penawaran {{id}} berlaku sampai hari ini",
+    "quotationSoon_other": "Penawaran {{id}} berlaku {{count}} hari lagi"
+  }
+}

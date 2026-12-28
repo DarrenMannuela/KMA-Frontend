@@ -5,7 +5,7 @@ import type { Item } from '@/types'
 import { makeCrudHooks } from './crud'
 import { deliveryHooks, deliveryItemHooks } from './delivery'
 
-export const orderHooks = makeCrudHooks('orders', ordersApi, 'Order')
+export const orderHooks = makeCrudHooks('orders', ordersApi, 'Order', ['items', 'invoices', 'invoice', 'delivery', 'quotations'])
 // The server keeps the order's invoice totals in line with its items.
 export const itemHooks  = makeCrudHooks('items',  itemsApi,  'Item', ['invoices', 'invoice'])
 

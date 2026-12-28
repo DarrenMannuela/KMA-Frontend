@@ -2,13 +2,14 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { useDateLocale } from '@/i18n/dateLocale'
-import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, productionHooks, operationHooks, useBudgets, useRecurringCosts, buktiKasHooks } from '@/hooks'
+import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, productionHooks, operationHooks, useBudgets, useRecurringCosts, buktiKasHooks, quotationHooks, useOrderStandings } from '@/hooks'
 import { receivables, budgetUsage, monthKey, dueOn } from '@/components/finance/financeStats'
 import { fromProduction, fromOperation } from '@/components/finance/ledgerModel'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { formatRp } from '@/utils/money'
 import type { Invoice } from '@/types'
 import { localDay } from '@/utils/MonthUtils'
+import { quotationDaysLeft, quotationTotal } from '@/utils/quotation'
 
 /** What needs attention, worked out from data the app already has — no
  *  server of its own. Each has an id for the situation it's about (an
@@ -16,7 +17,7 @@ import { localDay } from '@/utils/MonthUtils'
  *  reading it hides it from the count until something new happens. */
 export interface AppNotification {
   id: string
-  kind: 'overdue' | 'dueSoon' | 'notInvoiced' | 'budget' | 'recurring'
+  kind: 'deadline' | 'overdue' | 'dueSoon' | 'notInvoiced' | 'quotation' | 'budget' | 'recurring'
   tone: 'danger' | 'warning' | 'info'
   title: string
   detail: string
@@ -30,6 +31,11 @@ export interface AppNotification {
 const NOT_INVOICED_AFTER_DAYS = 3
 /** An unpaid invoice due within this many days is "due soon". */
 const DUE_SOON_DAYS = 3
+/** An order not fully shipped with this many days or fewer to its deadline. */
+const DEADLINE_SOON_DAYS = 3
+
+/** A price offer still unanswered with this many days or fewer left. */
+const QUOTATION_SOON_DAYS = 3
 
 const READ_KEY = 'kma-notifications-read'
 const loadRead = (): Set<string> => {
@@ -54,6 +60,8 @@ export function useNotifications() {
   const { data: budgets = [] } = useBudgets()
   const { data: recurring = [] } = useRecurringCosts()
   const { data: buktiKas = [] } = buktiKasHooks.useList()
+  const { data: quotations = [] } = quotationHooks.useList()
+  const { standings } = useOrderStandings()
   const [read, setRead] = useState<Set<string>>(loadRead)
 
   const list = useMemo<AppNotification[]>(() => {
@@ -64,6 +72,20 @@ export function useNotifications() {
     const monthName = format(now, 'MMMM', { locale: dateLocale })
     const out: AppNotification[] = []
 
+    // Orders near or past their deadline with something still to ship. The
+    // deadline is part of the id: moving it makes a new situation.
+    for (const o of [...orders].sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''))) {
+      const left = standings.get(o.id)?.daysLeft
+      if (left == null || left > DEADLINE_SOON_DAYS) continue
+      out.push({
+        id: `order-deadline:${o.id}:${localDay(o.deadline)}:${left < 0 ? 'late' : 'soon'}`, kind: 'deadline', tone: left < 0 ? 'danger' : 'warning',
+        title: left < 0 ? t('notifications.deadlineLate', { id: o.id, count: -left })
+          : left === 0 ? t('notifications.deadlineToday', { id: o.id })
+          : t('notifications.deadlineSoon', { id: o.id, count: left }),
+        detail: o.company ?? '',
+        href: `/orders/${encodeURIComponent(o.id)}`,
+      })
+    }
     // Overdue invoices, most overdue first.
     // What's still owed, less instalments paid through Bukti Kas.
     for (const r of receivables(invoices, orders, clients, now, buktiKas)) {
@@ -104,6 +126,18 @@ export function useNotifications() {
         href: `/orders/${encodeURIComponent(o.id)}`,
       })
     }
+    // Price offers about to lapse with no answer yet: time to ask. One that
+    // has lapsed is left to the list, rather than nagging for good.
+    for (const q of quotations) {
+      const left = quotationDaysLeft(q, now)
+      if (left == null || left < 0 || left > QUOTATION_SOON_DAYS) continue
+      out.push({
+        id: `quotation:${q.id}:${localDay(q.valid_until)}`, kind: 'quotation', tone: 'info',
+        title: left === 0 ? t('notifications.quotationToday', { id: q.id }) : t('notifications.quotationSoon', { id: q.id, count: left }),
+        detail: q.company, amount: formatRp(quotationTotal(q)),
+        href: `/quotations/${encodeURIComponent(q.id)}`,
+      })
+    }
     // Budgets past 80% or 100% this month.
     const costs = [...production.map(fromProduction), ...operations.map(fromOperation)]
     for (const u of budgetUsage(budgets, costs, thisMonth)) {
@@ -128,7 +162,7 @@ export function useNotifications() {
       })
     }
     return out
-  }, [invoicesRaw, orders, clients, items, production, operations, budgets, recurring, buktiKas, t, dateLocale])
+  }, [invoicesRaw, orders, clients, items, production, operations, budgets, recurring, buktiKas, standings, t, dateLocale, quotations])
 
   const unread = list.filter(n => !read.has(n.id))
   const markRead = useCallback((ids: string[]) => {

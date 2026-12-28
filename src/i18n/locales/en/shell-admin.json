@@ -49,7 +49,11 @@
     "editSupplier": "Edit Supplier",
     "catalogueButton": "Materials, colours & prices",
     "deleteConfirm": "Delete supplier \"{{name}}\"?",
-    "nameRequired": "Supplier name is required"
+    "nameRequired": "Supplier name is required",
+    "boughtIn": "Bought in {{year}}",
+    "lastBought": "Last bought",
+    "lastBoughtOn": "Last {{date}}",
+    "openLines": "Open {{name}}'s Kas Bon lines"
   },
   "supplierCatalogue": {
     "title": "{{name}} — Catalogue",
@@ -187,13 +191,9 @@
     }
   },
   "shell": {
-    "closeMenu": "Close menu",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
     "collapse": "Collapse",
-    "legendLive": "Live (DB wired)",
-    "legendStub": "Stub (placeholder)",
-    "devVersion": "v0.1.0 · Workshop Admin",
     "stubBanner": "<b>Stub route</b> — this endpoint returns placeholder JSON. Wire the handler in <code>main.go</code> to enable full functionality.",
     "liveBanner": "<b>Live</b> — this route is wired to the database."
   },
@@ -361,6 +361,11 @@
     "budgetOver": "{{label}} budget is used up this month",
     "budgetDetail": "{{spent}} spent of {{budget}}",
     "recurring_one": "{{count}} recurring cost to post for {{month}}",
-    "recurring_other": "{{count}} recurring costs to post for {{month}}"
+    "recurring_other": "{{count}} recurring costs to post for {{month}}",
+    "deadlineLate_one": "Order {{id}} is {{count}} day past its deadline",
+    "deadlineLate_other": "Order {{id}} is {{count}} days past its deadline",
+    "deadlineToday": "Order {{id}} is to be delivered today",
+    "deadlineSoon_one": "Order {{id}} is to be delivered in {{count}} day",
+    "deadlineSoon_other": "Order {{id}} is to be delivered in {{count}} days"
   }
 }

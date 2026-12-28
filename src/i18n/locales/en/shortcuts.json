@@ -28,7 +28,9 @@
     "layout": "Open or close Layout",
     "print": "Print",
     "clearCell": "Clear an invoice cell",
-    "footnote": "Single-key shortcuts pause while you're typing or a table cell is selected, so they never get in the way of editing."
+    "footnote": "Single-key shortcuts pause while you're typing or a table cell is selected, so they never get in the way of editing.",
+    "copyLines": "Copy the selected lines (or this cell) for Excel",
+    "fillDown": "Fill this cell into the selected lines, or take the line above's"
   },
   "jumpTo": {
     "title": "Jump to",

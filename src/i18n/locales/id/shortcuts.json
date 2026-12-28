@@ -28,7 +28,9 @@
     "layout": "Buka atau tutup Tata letak",
     "print": "Cetak",
     "clearCell": "Kosongkan sel invoice",
-    "footnote": "Pintasan satu tombol berhenti saat Anda mengetik atau sel tabel sedang dipilih, jadi tidak mengganggu saat mengubah data."
+    "footnote": "Pintasan satu tombol berhenti saat Anda mengetik atau sel tabel sedang dipilih, jadi tidak mengganggu saat mengubah data.",
+    "copyLines": "Salin baris terpilih (atau sel ini) untuk Excel",
+    "fillDown": "Isi sel ini ke baris terpilih, atau ambil dari baris di atasnya"
   },
   "jumpTo": {
     "title": "Lompat ke",

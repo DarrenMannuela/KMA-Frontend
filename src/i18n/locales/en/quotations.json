@@ -1,0 +1,78 @@
+{
+  "quotations": {
+    "title": "Quotations",
+    "one": "Quotation",
+    "errorWhat": "this quotation",
+    "filter": "Show quotations",
+    "filters": {
+      "all": "All",
+      "open": "Waiting",
+      "ordered": "Became orders",
+      "declined": "Declined"
+    },
+    "state": {
+      "waiting": "Waiting",
+      "expired": "Expired",
+      "ordered": "Ordered",
+      "declined": "Declined"
+    },
+    "columns": {
+      "number": "Quotation no.",
+      "validUntil": "Valid until"
+    },
+    "expiredDays_one": "{{count}} day ago",
+    "expiredDays_other": "{{count}} days ago",
+    "lastDay": "last day today",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "validUntil": "Valid until {{date}}",
+    "noneHere": "No quotations here",
+    "showAll": "Show all",
+    "openPaper": "Open the letter",
+    "deleteConfirm": "Delete quotation {{id}}?",
+    "from": "The quotation this order came from",
+    "openOrder": "Order {{id}}",
+    "whatsapp": "Send on WhatsApp",
+    "showPhotos": "Show item photos",
+    "hidePhotos": "Hide item photos",
+    "decline": "Mark as declined",
+    "reopen": "Back to waiting",
+    "convert": {
+      "button": "Make it an order",
+      "title": "Order from this quotation",
+      "note": "The items and prices of {{id}} are copied, and can be changed on the order's page."
+    },
+    "form": {
+      "titleNew": "New quotation",
+      "titleEdit": "Edit quotation",
+      "number": "Quotation no.",
+      "numberTaken": "Another quotation already has this number.",
+      "attention": "Addressed to (U.P.)",
+      "validUntil": "Valid until",
+      "validBeforeDate": "This is before the quotation's date.",
+      "items": "Items",
+      "fromCatalogue": "Add from the catalogue…",
+      "price": "Unit price",
+      "line": "line {{n}}",
+      "addLine": "Add a line",
+      "needsItem": "Add at least one item.",
+      "terms": "Terms",
+      "termsHint": "Printed under the prices, one per line. A new quotation starts with the terms of the latest one.",
+      "create": "Create quotation",
+      "update": "Save changes"
+    }
+  },
+  "sidebar": {
+    "quotations": "Quotations"
+  },
+  "topbar": {
+    "titles": {
+      "quotations": "Quotations"
+    }
+  },
+  "notifications": {
+    "quotationToday": "Quotation {{id}} is valid until today",
+    "quotationSoon_one": "Quotation {{id}} is valid for {{count}} more day",
+    "quotationSoon_other": "Quotation {{id}} is valid for {{count}} more days"
+  }
+}

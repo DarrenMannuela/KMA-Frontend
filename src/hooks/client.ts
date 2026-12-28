@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { friendlyError } from '@/utils/friendlyError'
@@ -45,6 +46,20 @@ export const clientItemHooks = {
       onError:   (e: Error) => toast.error(friendlyError(e)),
     })
   },
+}
+
+const itemKey = (name: string) => name.trim().toUpperCase()
+
+/** The photo of each item in a client's catalogue, by its name as an order
+ *  has it: any size's will do, since they look the same. */
+export function useItemPhotos(clientId: number | null | undefined): (itemName: string) => string | null {
+  const { data } = clientItemHooks.useByClient(clientId ?? undefined)
+  const photos = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const c of data ?? []) if (c.photo_path && !m.has(itemKey(c.item_name))) m.set(itemKey(c.item_name), c.photo_path)
+    return m
+  }, [data])
+  return name => photos.get(itemKey(name)) ?? null
 }
 
 export const clientItemPriceHooks = {

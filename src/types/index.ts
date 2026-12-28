@@ -2,6 +2,7 @@
 // `from '../types/index'`) call sites working unchanged after the split.
 // Prefer importing directly from the domain files below in new code.
 export * from './order'
+export * from './quotation'
 export * from './invoice'
 export * from './supplier'
 export * from './finance'

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Zap, AlertCircle, ChevronDown, LogOut, User as UserIcon, KeyRound, ShieldCheck, Menu, Languages, Sun, Moon, Search, Keyboard } from 'lucide-react'
+import { Zap, AlertCircle, ChevronDown, LogOut, User as UserIcon, KeyRound, ShieldCheck, Languages, Sun, Moon, Search, Keyboard } from 'lucide-react'
 import { format } from 'date-fns'
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
@@ -19,6 +19,7 @@ const TITLE_KEYS: Record<string, string> = {
   '/':                'topbar.titles.dashboard',
   '/clients':         'topbar.titles.clients',
   '/orders':          'topbar.titles.orders',
+  '/quotations':      'topbar.titles.quotations',
   '/items':           'topbar.titles.items',
   '/invoice':     'topbar.titles.invoice',
   '/delivery':        'topbar.titles.delivery',
@@ -203,7 +204,7 @@ function AccountMenu() {
   )
 }
 
-export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
+export function Topbar() {
   const { pathname } = useLocation()
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
@@ -239,20 +240,6 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
     <header className="bg-white border-b border-slate-100 shrink-0 dark:bg-navy-900 dark:border-navy-800">
       <div className="h-[60px] flex items-center justify-between px-4 sm:px-6 gap-2 sm:gap-3">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          {/* Opens the Sidebar's mobile drawer — dock:hidden because the
-              sidebar is permanently visible once docked (see tailwind
-              config's `dock` screen), where this button would have nothing
-              to do. Plain `md:` isn't enough here: a phone in landscape can
-              exceed 768px of width while still being far too short for a
-              permanent sidebar. */}
-          {/* A full 44px tap target, not just the icon's own size — the one
-              control that opens the entire nav on mobile is worth the extra
-              padding so a slightly-off tap still lands. */}
-          {/* aria-expanded is kept in step by the Sidebar (AppShell owns the
-              open state and only hands this button a callback). */}
-          <button onClick={onMenuClick} className="dock:hidden btn-ghost !p-3.5 shrink-0" title={t('topbar.openMenu')} aria-label={t('topbar.openMenu')} aria-controls="app-sidebar" aria-haspopup="dialog" data-drawer-button>
-            <Menu className="w-4 h-4" />
-          </button>
           <div className="min-w-0">
             {/* The page's one <h1>: every screen's name lives here. */}
             <h1 className="font-display font-semibold text-navy-900 text-base truncate dark:text-slate-50">{title}</h1>

@@ -506,13 +506,6 @@ export function DashboardPage() {
     </>
   )
 
-  // Which order each Kas Bon line is for, for the to-do list's "production".
-  const kasBonOrders = useMemo(
-    () => [...(Array.isArray(productions) ? productions as ProductionRow[] : []).map(p => p.order_id),
-      ...(Array.isArray(operations) ? operations as OperationRow[] : []).map(o => o.order_id)],
-    [productions, operations],
-  )
-
   if (isLoading) return <LoadingState label={t('dashboard.loading')} />
   const anyReminder = arBreakdown.slice(0, 6).some(inv => reminderFor(inv))
   if (isError) return <div className="p-4 md:p-6"><div className="card"><ErrorState what={t('dashboard.errorWhat')} onRetry={retryAll} /></div></div>
@@ -522,7 +515,7 @@ export function DashboardPage() {
 
       {/* ── What's waiting, first: the day's to-dos from every order's
            next step (a quiet line when there's nothing). ─────────────── */}
-      <TodoCard orders={safeOrders as Order[]} invoices={Array.isArray(invoices) ? invoices as Invoice[] : []} deliveries={deliveries} kasBonOrders={kasBonOrders} />
+      <TodoCard orders={safeOrders as Order[]} />
 
       {/* ── KPI row ─────────────────────────────────────────── */}
       {/* One card per row on a phone, so each chart has the full width. */}

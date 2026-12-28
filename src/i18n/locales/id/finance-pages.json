@@ -90,7 +90,6 @@
   },
   "buktiKas": {
     "loading": "Memuat Bukti Kas…",
-    "subtitle": "Kas diterima · total {{total}}",
     "empty": "Belum ada Bukti Kas — klik Tambah Baru untuk mencatat kas yang diterima.",
     "addLineTitle": "Tambah baris lain ke Bukti Kas ini",
     "orderColon": "Pesanan: {{order}}",
@@ -118,7 +117,12 @@
     "paysPart": "Cicilan untuk {{id}}: masih kurang {{rest}} setelah ini. Invoice tetap belum lunas sampai sisanya dicatat di baris lain untuk invoice yang sama.",
     "paysOver": "Lebih {{over}} dari sisa {{id}}. Menyimpan akan menandai invoice itu lunas; seluruh jumlah ini dihitung sebagai kas masuk, dan kelebihannya tampil di halaman klien sebagai kelebihan bayar, untuk dipakai di invoice berikutnya.",
     "creditLine": "Kelebihan bayar {{from}} untuk {{to}}",
-    "paysInvoiceOver": "melunasi {{id}} · lebih {{extra}}"
+    "paysInvoiceOver": "melunasi {{id}} · lebih {{extra}}",
+    "summary_other": "{{count}} Bukti Kas · {{period}}",
+    "search": "Cari Bukti Kas…",
+    "nothingMatches": "Tidak ada Bukti Kas yang cocok dengan “{{query}}”.",
+    "noneInPeriod": "Belum ada Bukti Kas di {{period}}.",
+    "showAll": "Tampilkan semua"
   },
   "finance": {
     "budgets": {
@@ -208,6 +212,16 @@
     "type": "Jenis",
     "daysLate": "Hari terlambat",
     "supplierType": "Jenis supplier",
-    "financeFile": "Keuangan {{period}}"
+    "financeFile": "Keuangan {{period}}",
+    "costsByMonthSheet": "Biaya per bulan {{year}}"
+  },
+  "monthTable": {
+    "chart": "Grafik",
+    "table": "Tabel",
+    "hint": "Klik bulan untuk rinciannya, angka untuk membuka barisnya",
+    "margin": "Margin",
+    "cashLeft": "Selisih kas",
+    "openSheet": "Buka baris {{sheet}} · {{month}}",
+    "details": "Rincian {{month}}"
   }
 }

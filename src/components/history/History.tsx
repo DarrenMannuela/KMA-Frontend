@@ -17,7 +17,7 @@ import { PersonAvatar } from '@/components/presence/Presence'
  * takes in its invoices and deliveries. */
 
 const MONEY = new Set(['total', 'down_payment', 'discount', 'remaining', 'ar_receivable', 'price'])
-const DATES = new Set(['date', 'tanggal', 'due_date', 'paid_date'])
+const DATES = new Set(['date', 'deadline', 'tanggal', 'due_date', 'paid_date'])
 const TYPES: Record<string, string> = { dp: 'DP', pelunasan: 'Pelunasan', do: 'DO', sj: 'SJ' }
 
 function useHistory(kind: PresenceKind, id: string) {
@@ -68,6 +68,9 @@ function sentence(t: TFunction, e: HistoryEntry, who: string) {
     case 'line_changed': return t('history.lineChanged', { who, line })
     case 'line_removed': return t('history.lineRemoved', { who, line })
     case 'line_restored': return t('history.lineRestored', { who, line })
+    case 'photo_added': return t('history.photoAdded', { who })
+    case 'photo_removed': return t('history.photoRemoved', { who })
+    case 'photo_restored': return t('history.photoRestored', { who })
     case 'formatted': return t('history.formatted', { who })
     case 'recalculated': return t('history.recalculated', { who })
     default: return t('history.changed', { who })

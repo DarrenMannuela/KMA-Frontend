@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { BottomNav } from '@/components/layout/BottomNav'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Topbar } from '@/components/layout/Topbar'
 import { AuthProvider } from '@/contexts/AuthContext'
@@ -22,6 +23,9 @@ import { useTranslation } from 'react-i18next'
 // Each page is its own chunk, loaded the first time its route is visited.
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then(m => ({ default: m.DashboardPage })))
 const OrdersPage = lazy(() => import('@/pages/orders/OrdersPage').then(m => ({ default: m.OrdersPage })))
+const WorkSheetPage = lazy(() => import('@/pages/orders/WorkSheetPage').then(m => ({ default: m.WorkSheetPage })))
+const QuotationsPage = lazy(() => import('@/pages/quotations/QuotationsPage').then(m => ({ default: m.QuotationsPage })))
+const QuotationPrintPage = lazy(() => import('@/pages/quotations/QuotationPrintPage').then(m => ({ default: m.QuotationPrintPage })))
 const ItemsPage = lazy(() => import('@/pages/orders/ItemsPage').then(m => ({ default: m.ItemsPage })))
 const InvoicePrintRoute = lazy(() => import('@/pages/orders/InvoicePrintRoute').then(m => ({ default: m.InvoicePrintRoute })))
 const DeliveryPage = lazy(() => import('@/pages/delivery/DeliveryPages').then(m => ({ default: m.DeliveryPage })))
@@ -100,6 +104,7 @@ const PREFETCH: (() => Promise<unknown>)[] = [
   () => import('@/pages/client/ClientsPage'),
   () => import('@/pages/client/ClientDetailPage'),
   () => import('@/pages/orders/ItemsPage'),
+  () => import('@/pages/quotations/QuotationsPage'),
   () => import('@/pages/DashboardPage'),
 ]
 
@@ -138,10 +143,6 @@ const NARROW_SIDEBAR = '(max-width: 1359px)'
 function AppShell() {
   const location = useLocation()
   const { t } = useTranslation()
-  // Only meaningful while the sidebar isn't docked — see Sidebar's own
-  // dock:translate-x-0, which keeps it permanently visible once docked
-  // (tailwind config's `dock` screen) regardless of this.
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   // Icon rail or full sidebar: the person's own choice once they've made
   // one (Ciutkan / expand), otherwise by the window's width. Below 1360px
   // the full 240px sidebar left a laptop's or tablet's tables scrolling
@@ -186,12 +187,12 @@ function AppShell() {
         onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>
         {t('common.skipToContent')}
       </a>
-      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
+      <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
       {/* min-w-0 lets this flex item shrink below its content's width, so wide
          tables scroll inside their own containers instead of the whole page. */}
       <div className={`flex-1 flex flex-col min-h-screen min-w-0 transition-[margin] duration-200 ${sidebarCollapsed ? 'dock:ml-[72px]' : 'dock:ml-[240px]'}`}>
-        <Topbar onMenuClick={() => setSidebarOpen(true)} />
-        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto bg-slate-50 outline-none dark:bg-navy-950">
+        <Topbar />
+        <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto bg-slate-50 pb-[var(--bottom-nav-h)] outline-none dark:bg-navy-950">
           {/* Only routed content is behind the boundary; it resets on navigation. */}
           <ErrorBoundary resetKeys={[location.pathname]}>
           <Suspense fallback={<ContentSpinner />}>
@@ -211,6 +212,7 @@ function AppShell() {
             <Route element={<OrdersSection />}>
               <Route path="/orders"             element={<OrdersPage />} />
               <Route path="/orders/:id"         element={<OrderDetailPage />} />
+              <Route path="/quotations"         element={<QuotationsPage />} />
               <Route path="/items"              element={<ItemsPage />} />
               <Route path="/invoice"            element={<InvoiceListPage />} />
               <Route path="/clients"            element={<ClientsPage />} />
@@ -229,6 +231,7 @@ function AppShell() {
           </ErrorBoundary>
         </main>
       </div>
+      <BottomNav />
     </div>
   )
 }
@@ -255,6 +258,8 @@ export default function App() {
              the list it belongs to (see useBack). */}
           <Route path="/invoice/:id" element={<ProtectedRoute><InvoicePrintRoute /></ProtectedRoute>} />
           <Route path="/invoice/:id/kwitansi" element={<ProtectedRoute><KwitansiPrintPage /></ProtectedRoute>} />
+          <Route path="/orders/:id/spk" element={<ProtectedRoute><WorkSheetPage /></ProtectedRoute>} />
+          <Route path="/quotations/:id" element={<ProtectedRoute><QuotationPrintPage /></ProtectedRoute>} />
           <Route path="/delivery/:id/print" element={<ProtectedRoute><DeliveryPrintPage /></ProtectedRoute>} />
           <Route path="/finance/report" element={<ProtectedRoute><FinanceReportPrintPage /></ProtectedRoute>} />
           <Route path="/finance/kasbon/print" element={<ProtectedRoute><KasBonPrintPage /></ProtectedRoute>} />

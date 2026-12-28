@@ -81,7 +81,6 @@
     "users": "Users"
   },
   "topbar": {
-    "openMenu": "Open menu",
     "changePassword": "Change password",
     "twoFactor": "Two-factor authentication",
     "switchToDark": "Switch to dark mode",

@@ -223,6 +223,20 @@
     "validEmail": "Masukkan alamat email yang benar",
     "presenceTab": "Laporan kehadiran butuh id tab",
     "presenceKind": "Kehadiran hanya untuk invoice, pengiriman, atau pesanan",
-    "historyKind": "Riwayat hanya untuk invoice, pengiriman, atau pesanan"
+    "historyKind": "Riwayat hanya untuk invoice, pengiriman, atau pesanan",
+    "tooManyOrderLines": "Barangnya terlalu banyak untuk satu pesanan",
+    "orderLineNameMissing": "Barang harus punya nama",
+    "photoLimit": "Pengiriman ini sudah punya 20 foto. Hapus salah satu dulu.",
+    "photoNotFound": "Foto tidak ditemukan",
+    "quotationExists": "Penawaran dengan nomor ini sudah ada",
+    "quotationOrdered": "Penawaran ini sudah menjadi pesanan, jadi tidak bisa diubah",
+    "quotationStale": "Penawaran ini baru saja diubah orang lain. Muat ulang halaman lalu coba lagi.",
+    "notesTooLong": "Catatan paling panjang 5000 huruf",
+    "quotationNotFound": "Penawaran tidak ditemukan",
+    "quotationTooManyItems": "Terlalu banyak barang untuk satu penawaran",
+    "spkTooManyDesigns": "Terlalu banyak desain untuk satu SPK",
+    "quotationGone": "Penawaran ini sudah tidak ada. Muat ulang halaman lalu coba lagi.",
+    "quotationBecame": "Penawaran ini sudah menjadi pesanan {{id}}",
+    "restoreQuotationTaken": "Penawaran {{id}} sudah dibuat lagi sejak itu, jadi yang dihapus tidak bisa dikembalikan."
   }
 }

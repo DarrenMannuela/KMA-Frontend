@@ -1,0 +1,82 @@
+{
+  "orderStage": {
+    "column": "Stage",
+    "stages": {
+      "new": "New",
+      "production": "In production",
+      "delivering": "Delivering",
+      "billing": "Awaiting payment",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "hints": {
+      "new": "No Kas Bon or delivery yet",
+      "production": "Has a Kas Bon, nothing delivered yet",
+      "delivering": "Partly delivered",
+      "billing": "All delivered, not paid in full",
+      "done": "Delivered and paid in full",
+      "cancelled": "The order was cancelled"
+    },
+    "filter": "Filter by stage",
+    "all": "All",
+    "late": "Past deadline",
+    "view": "View",
+    "list": "List",
+    "board": "Board",
+    "boardHint": "A card moves by itself once its Kas Bon, delivery or payment is recorded.",
+    "columnEmpty": "Empty",
+    "shippedOf": "{{shipped}} of {{ordered}} shipped",
+    "showAllDone": "See all ({{count}})",
+    "noneInStage": "No orders at this stage",
+    "noneLate": "No orders past their deadline",
+    "showAll": "Show all orders",
+    "hiddenByFilter_one": "{{count}} more order matches at another stage.",
+    "hiddenByFilter_other": "{{count}} more orders match at other stages.",
+    "deadline": {
+      "column": "Deadline",
+      "label": "Deliver by",
+      "hint": "Optional. Orders the board, and reminds you before it's late.",
+      "set": "Set a delivery deadline",
+      "change": "Change the delivery deadline",
+      "remove": "Remove the deadline",
+      "beforeOrder": "The deadline is before the order date. Check it again.",
+      "late_one": "{{count}} day late",
+      "late_other": "{{count}} days late",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "left_one": "{{count}} day left",
+      "left_other": "{{count}} days left",
+      "by": "Deliver {{date}}"
+    }
+  },
+  "orderContents": {
+    "of": "What's in order {{id}}",
+    "invoices": "Invoices",
+    "deliveries": "Deliveries",
+    "noInvoice": "No invoice yet",
+    "noDelivery": "No delivery yet",
+    "openDelivery": "Open delivery",
+    "notes": "SPK notes",
+    "showAll_one": "Show {{count}} item",
+    "showAll_other": "Show all {{count}} items"
+  },
+  "repeatOrder": {
+    "button": "Order again",
+    "title": "Order again from {{id}}",
+    "items": "{{count}} items · {{qty}} pcs",
+    "newPrices": "Use the {{year}} catalogue prices",
+    "newPricesHint_one": "{{count}} item has a different catalogue price.",
+    "newPricesHint_other": "{{count}} items have a different catalogue price.",
+    "note": "The items and quantities are copied, and can be changed on the order's page."
+  },
+  "delivery": {
+    "list": {
+      "order": "Order",
+      "contents": "Contents",
+      "pcs": "{{qty}} pcs",
+      "boxes_one": "{{count}} box",
+      "boxes_other": "{{count}} boxes",
+      "empty": "Nothing in it yet"
+    }
+  }
+}

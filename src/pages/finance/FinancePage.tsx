@@ -20,7 +20,7 @@ import { monthLabel, shortMonthLabel, localDay } from '@/utils/MonthUtils'
 import { changeLabel } from '@/utils/changeLabel'
 import { CATEGORY_COLORS } from '@/constants/supplierCategories'
 import type { Invoice } from '@/types'
-import { fromProduction, fromOperation, inPeriod, orderLabel, type Period } from '@/components/finance/ledgerModel'
+import { fromProduction, fromOperation, inPeriod, type Period } from '@/components/finance/ledgerModel'
 import { PeriodPicker } from '@/components/finance/PeriodPicker'
 import { periodLabel, periodSlug, currentPeriod } from '@/components/finance/period'
 import { periodParam, sheetParams } from '@/components/finance/ledgerParams'
@@ -28,12 +28,15 @@ import {
   monthly, totals, cashFlow, receivables, orderStats, clientStats, dueOn, AGING, budgetUsage, budgetLabel, monthKey,
 } from '@/components/finance/financeStats'
 import { TrendChart, CashFlowChart, Legend, RankBars, SplitBar } from '@/components/finance/FinanceCharts'
+import { MonthTable } from '@/components/finance/MonthTable'
 import { trendLegend, cashLegend, shortRp } from '@/components/finance/chartParts'
-import { ledgerSheet, exportLedger } from '@/components/finance/ledgerExport'
+import { buktiKasSheet, costsByMonthSheet, ledgerSheet, exportLedger } from '@/components/finance/ledgerExport'
 import type { SheetSpec } from '@/utils/xlsx'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 type Breakdown = 'supplier' | 'material' | 'category'
+type MonthView = 'chart' | 'table'
+const MONTH_VIEW_KEY = 'kma.finance.monthView'
 
 // `exact`: the figure to the rupiah, shown on hover over the rounded one
 // ("2,4 M"), so a total can be checked without printing the report;
@@ -120,6 +123,14 @@ export function FinancePage() {
   const navigate = useNavigate()
   const [period, setPeriod] = useState<Period>(() => currentPeriod('year'))
   const [breakdown, setBreakdown] = useState<Breakdown>('supplier')
+  // The year as a chart or as figures; this browser remembers which.
+  const [monthView, setMonthViewState] = useState<MonthView>(() => {
+    try { return localStorage.getItem(MONTH_VIEW_KEY) === 'table' ? 'table' : 'chart' } catch { return 'chart' }
+  })
+  const setMonthView = (v: MonthView) => {
+    setMonthViewState(v)
+    try { localStorage.setItem(MONTH_VIEW_KEY, v) } catch { /* private mode: just not remembered */ }
+  }
   // Both tables below are sorted by value already; past the first handful,
   // a long scroll of low-value rows was costing more screen than it earned.
   // Collapsed by default, same data either way — nothing here needs a trip
@@ -252,21 +263,10 @@ export function FinancePage() {
         rows: months.map(m => [`${shortMonthLabel(m.month)} ${year}`, m.invoiced, m.production, m.operation, m.cost, m.profit, m.cashIn]),
         totals: { 0: t('reports.total'), 1: months.reduce((n, m) => n + m.invoiced, 0), 2: months.reduce((n, m) => n + m.production, 0), 3: months.reduce((n, m) => n + m.operation, 0), 4: months.reduce((n, m) => n + m.cost, 0), 5: months.reduce((n, m) => n + m.profit, 0), 6: months.reduce((n, m) => n + m.cashIn, 0) },
       },
+      costsByMonthSheet(year, costs, suppliers),
       ledgerSheet(t('reports.production'), periodCosts.filter(c => c.kind === 'production'), suppliers, orders),
       ledgerSheet(t('reports.operations'), periodCosts.filter(c => c.kind === 'operation'), suppliers, orders),
-      {
-        name: 'Bukti Kas',
-        columns: [
-          { header: 'Bukti Kas' }, { header: t('reports.date'), kind: 'date', width: 12 }, { header: t('reports.description') },
-          { header: t('reports.receivedFor') }, { header: t('reports.amount'), kind: 'money', width: 15 }, { header: t('reports.order') },
-          // Which lines pay an invoice: those count as that invoice's cash
-          // in the summary, not again on their own (the totals couldn't be
-          // matched without it).
-          { header: t('reports.paysInvoice') },
-        ],
-        rows: periodBuktiKas.map(b => [b.header_id, localDay(b.date), b.description, b.item_description, b.price, orderLabel(orders, b.order_id), b.invoice_id ?? '']),
-        totals: { 0: t('reports.total'), 4: periodBuktiKas.reduce((n, b) => n + b.price, 0) },
-      },
+      buktiKasSheet(periodBuktiKas, orders),
       {
         name: t('reports.clientsSheet'),
         columns: [{ header: t('reports.client') }, { header: t('reports.orders'), kind: 'number' }, { header: t('reports.orderValue'), kind: 'money' }, { header: t('reports.invoiced'), kind: 'money' }, { header: t('reports.linkedCosts'), kind: 'money' }, { header: t('reports.profit'), kind: 'money' }, { header: t('reports.owedNow'), kind: 'money' }],
@@ -371,12 +371,28 @@ export function FinancePage() {
           subExact={overdue > 0 ? t('financeOverview.overdueAmount', { amount: formatRp(overdue) }) : undefined} />
       </div>
 
-      <Card title={t('financeOverview.monthByMonth', { year })} actions={<><Legend items={trendLegend(t)} /><span className="text-xs text-slate-500 hidden md:inline md:border-l md:border-slate-200 md:pl-3 dark:text-slate-400 dark:md:border-navy-700">{t('financeOverview.clickMonth')}</span></>}>
+      <Card
+        title={t('financeOverview.monthByMonth', { year })}
+        actionsFullOnPhone
+        actions={<>
+          {monthView === 'chart' && <Legend items={trendLegend(t)} />}
+          <span className="text-xs text-slate-500 hidden md:inline dark:text-slate-400">{monthView === 'chart' ? t('financeOverview.clickMonth') : t('monthTable.hint')}</span>
+          <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
+            {(['chart', 'table'] as const).map(v => (
+              <button key={v} type="button" aria-pressed={monthView === v} onClick={() => setMonthView(v)} className={`tap flex-1 sm:flex-none justify-center px-2.5 py-1 text-xs font-medium rounded-md ${monthView === v ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 dark:text-slate-400'}`}>{t(v === 'chart' ? 'monthTable.chart' : 'monthTable.table')}</button>
+            ))}
+          </div>
+        </>}
+      >
+        {monthView === 'table' ? (
+          <MonthTable year={year} months={months} lastYear={lastYear} costs={costs} suppliers={suppliers} selected={selectedMonth} />
+        ) : (
         <TrendChart
           data={months.map((m, i) => ({ label: shortMonthLabel(m.month), invoiced: m.invoiced, cost: m.cost, profit: m.profit, lastYearProfit: lastYear[i].invoiced || lastYear[i].cost ? lastYear[i].profit : undefined }))}
           selected={selectedMonth}
           onSelect={i => setPeriod(p => (p.mode === 'month' && p.month === i && p.year === year ? { ...p, mode: 'year' } : { ...p, mode: 'month', year, month: i }))}
         />
+        )}
       </Card>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">

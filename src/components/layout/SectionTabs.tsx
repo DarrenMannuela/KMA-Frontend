@@ -26,6 +26,10 @@ export function SectionTabs({ tabs: TABS, labelKey }: { tabs: SectionTab[]; labe
   // phone held upright. From 640px wide (a phone on its side, which is also
   // short) they all fit in one row: two rows there took the first screen.
   const cols = TABS.length <= 4 ? TABS.length : 3
+  // Five leave the second row two tabs for three places: they share it, so
+  // there's no hole at the end. Tracks are counted so both rows divide.
+  const last = TABS.length % cols || cols
+  const span = (i: number) => (i >= TABS.length - last ? cols : last)
   // Three to a row leaves room for the icon beside the name, which keeps
   // two rows short. Four to a row (Orders, a single row anyway) is too
   // narrow for that on a phone ("Semua Pesanan" broke mid-word), so those
@@ -35,8 +39,8 @@ export function SectionTabs({ tabs: TABS, labelKey }: { tabs: SectionTab[]; labe
     <div>
       <nav className="dock:sticky dock:top-0 dock:z-30 dock:bg-slate-50/95 dock:backdrop-blur dock:border-b dock:border-slate-200 dark:dock:bg-navy-950/95 dark:dock:border-navy-700" aria-label={t(labelKey)}>
         <div className="dock:hidden px-4 pt-4">
-          <div className="grid gap-1 rounded-2xl border border-slate-200 bg-white p-1 grid-cols-[repeat(var(--tab-cols),minmax(0,1fr))] sm:grid-cols-[repeat(var(--tab-count),minmax(0,1fr))] dark:border-navy-800 dark:bg-navy-900" style={{ '--tab-cols': cols, '--tab-count': TABS.length } as React.CSSProperties}>
-            {TABS.map(tab => {
+          <div className="grid gap-1 rounded-2xl border border-slate-200 bg-white p-1 grid-cols-[repeat(var(--tab-tracks),minmax(0,1fr))] sm:grid-cols-[repeat(var(--tab-count),minmax(0,1fr))] dark:border-navy-800 dark:bg-navy-900" style={{ '--tab-tracks': cols * last, '--tab-count': TABS.length } as React.CSSProperties}>
+            {TABS.map((tab, i) => {
               const Icon = tab.icon
               const active = isTabActive(location.pathname, tab)
               return (
@@ -45,7 +49,8 @@ export function SectionTabs({ tabs: TABS, labelKey }: { tabs: SectionTab[]; labe
                   to={tab.to}
                   end={tab.end}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex items-center justify-center px-1.5 py-1 rounded-xl text-xs font-medium leading-tight transition-colors ${
+                  style={{ '--tab-span': span(i) } as React.CSSProperties}
+                  className={`[grid-column:span_var(--tab-span)] sm:[grid-column:auto] flex items-center justify-center px-1.5 py-1 rounded-xl text-xs font-medium leading-tight transition-colors ${
                     beside ? 'gap-1.5 min-h-[2.75rem] text-left' : 'flex-col sm:flex-row gap-0.5 sm:gap-1.5 min-h-[3.25rem] sm:min-h-[2.75rem] text-center'
                   } ${
                     active

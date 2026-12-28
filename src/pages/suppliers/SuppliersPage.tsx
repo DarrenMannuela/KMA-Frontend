@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Users, BookOpen } from 'lucide-react'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { Form, FormField, UppercaseField } from '@/components/ui'
-import { supplierHooks } from '@/hooks'
+import { productionHooks, supplierHooks } from '@/hooks'
+import { lineTotal } from '@/hooks/finance'
+import { formatRp } from '@/utils/money'
+import { formatDateShort, localDay } from '@/utils/MonthUtils'
+import { sheetParams } from '@/components/finance/ledgerParams'
 import { CATEGORY_LABELS } from '@/constants/supplierCategories'
 import { SupplierCatalogueModal } from './SupplierCatalogueModal'
 import type { Supplier, CreateSupplierRequest, SupplierCategory } from '@/types'
@@ -71,16 +76,34 @@ function SupplierForm({ editing, onClose }: { editing: Supplier | null; onClose:
 
 // A supplier with its category's name in the current language, so the
 // search finds "seragam" or "bordir", not only the stored "uniform_supplier".
-type SupplierRow = Supplier & { category_label: string }
+type SupplierRow = Supplier & { category_label: string; bought: number; last: string }
 
 export function SuppliersPage() {
   const { t, i18n } = useTranslation()
   const { data: suppliers, isLoading, isError, refetch } = supplierHooks.useList()
+  // What was bought from each this year, and when last (any year), from the
+  // Kas Bon lines.
+  const { data: production } = productionHooks.useList()
+  const year = new Date().getFullYear()
+  const bought = useMemo(() => {
+    const by = new Map<number, { total: number; last: string }>()
+    for (const l of production) {
+      const day = localDay(l.date)
+      const cur = by.get(l.supplier_id) ?? { total: 0, last: '' }
+      if (day.slice(0, 4) === String(year)) cur.total += lineTotal(l)
+      if (day > cur.last) cur.last = day
+      by.set(l.supplier_id, cur)
+    }
+    return by
+  }, [production, year])
   const data = useMemo<SupplierRow[] | undefined>(
-    () => suppliers?.map(s => ({ ...s, category_label: CATEGORY_LABELS[s.supplier_category] ?? s.supplier_category })),
+    () => suppliers?.map(s => ({
+      ...s, category_label: CATEGORY_LABELS[s.supplier_category] ?? s.supplier_category,
+      bought: bought.get(s.id)?.total ?? 0, last: bought.get(s.id)?.last ?? '',
+    })),
     // CATEGORY_LABELS reads the language when called, so a language switch re-labels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [suppliers, i18n.resolvedLanguage],
+    [suppliers, bought, i18n.resolvedLanguage],
   )
   const del = supplierHooks.useDelete()
   const update = supplierHooks.useUpdate()
@@ -116,6 +139,15 @@ export function SuppliersPage() {
             {CATEGORY_LABELS[r.supplier_category] ?? r.supplier_category}
           </span>
         )},
+        { header: t('suppliersArea.boughtIn', { year }), key: 'bought', align: 'right', card: 'amount', sortValue: r => r.bought,
+          cardRender: r => (r.bought ? formatRp(r.bought) : null),
+          render: r => (r.bought ? (
+            <Link to={`/production?${new URLSearchParams(sheetParams({ group: String(r.id), period: String(year) })).toString()}`} title={t('suppliersArea.openLines', { name: r.supplier_name })}
+              className="tap justify-end font-mono tabular-nums text-navy-900 underline decoration-slate-300 underline-offset-2 hover:decoration-navy-600 dark:text-slate-50 dark:decoration-navy-600 dark:hover:decoration-slate-200">{formatRp(r.bought)}</Link>
+          ) : <span className="text-slate-500 dark:text-slate-400">—</span>) },
+        { header: t('suppliersArea.lastBought'), key: 'last', align: 'right', card: 'meta', wideOnly: 'lg', sortValue: r => r.last || null,
+          cardRender: r => (r.last ? t('suppliersArea.lastBoughtOn', { date: formatDateShort(r.last) }) : null),
+          render: r => (r.last ? <span className="whitespace-nowrap text-slate-600 dark:text-slate-300">{formatDateShort(r.last)}</span> : <span className="text-slate-500 dark:text-slate-400">—</span>) },
       ]}
       formTitle={e => e ? t('suppliersArea.editSupplier') : t('suppliersArea.addSupplier')}
       renderForm={(editing, onClose) => <SupplierForm editing={editing} onClose={onClose} />}

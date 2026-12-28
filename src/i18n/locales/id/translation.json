@@ -80,7 +80,6 @@
     "users": "Pengguna"
   },
   "topbar": {
-    "openMenu": "Buka menu",
     "changePassword": "Ganti kata sandi",
     "twoFactor": "Autentikasi dua faktor",
     "switchToDark": "Beralih ke mode gelap",

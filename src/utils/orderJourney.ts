@@ -1,5 +1,6 @@
 import { isPastDue } from '@/utils/orderStatus'
-import type { DeliveryItem, Invoice, Item } from '@/types'
+import { localDay, todayISODate } from '@/utils/MonthUtils'
+import type { Delivery, DeliveryItem, Invoice, Item, Order } from '@/types'
 
 /** Where an order stands, start to finish: ordered → DP → production →
  *  delivered → Pelunasan (or one Payment step when it's billed in one go, or
@@ -96,6 +97,92 @@ export function shippedByOrder(items: Item[], deliveryOrder: Map<string, string 
     o.ordered += it.amount
     o.shipped += Math.min(it.amount, sent.get(`${it.order_id}|${it.item_name}|${it.size ?? ''}`) ?? 0)
     out.set(it.order_id, o)
+  }
+  return out
+}
+
+/** Where the work on an order is, for the Orders list and board: by what has
+ *  physically happened, so an order in production whose DP hasn't come in is
+ *  "production", not "waiting for DP" (a DP never holds the work up). */
+export type OrderStage = 'new' | 'production' | 'delivering' | 'billing' | 'done' | 'cancelled'
+/** The stages an order moves through, in order. */
+export const STAGES = ['new', 'production', 'delivering', 'billing', 'done'] as const
+
+/** What the Orders list can be narrowed to: one stage, the orders past their
+ *  deadline, or everything. */
+export type StageFilter = 'all' | 'late' | OrderStage
+export const STAGE_FILTERS: StageFilter[] = ['all', 'late', ...STAGES, 'cancelled']
+export const isStageFilter = (v: unknown): v is StageFilter => STAGE_FILTERS.includes(v as StageFilter)
+
+export interface OrderStanding {
+  stage: OrderStage
+  /** The step in hand (null: all done, or cancelled). */
+  step: JourneyStep | null
+  ordered: number
+  shipped: number
+  kasBonLines: number
+  /** Days until the deadline, negative once it's past. Null without one,
+   *  and once everything has shipped (or the order is cancelled): there's
+   *  nothing left to be late with. */
+  daysLeft: number | null
+}
+
+const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
+
+function stageOf(steps: JourneyStep[], kasBonLines: number, cancelled: boolean): OrderStage {
+  if (cancelled) return 'cancelled'
+  const delivery = steps.find(s => s.key === 'delivery')!
+  if (delivery.partial) return 'delivering'
+  if (delivery.state === 'done') {
+    const paid = steps.every(s => s.state === 'done' || s.key === 'order')
+    return paid ? 'done' : 'billing'
+  }
+  return kasBonLines ? 'production' : 'new'
+}
+
+/** Every order's standing, worked out once for the lists that show it. */
+export function orderStandings({ orders, items, invoices, deliveries, deliveryItems, kasBonOrders }: {
+  orders: Order[]
+  items: Item[]
+  /** Every invoice, cancelled ones included (as the order page sees them). */
+  invoices: Invoice[]
+  deliveries: Delivery[]
+  deliveryItems: DeliveryItem[]
+  /** order_id of each Kas Bon line (production and operations). */
+  kasBonOrders: (string | null | undefined)[]
+}): Map<string, OrderStanding> {
+  const amounts = shippedByOrder(items, new Map(deliveries.map(d => [d.id, d.order_id ?? null])), deliveryItems)
+  const tally = (ids: (string | null | undefined)[]) => {
+    const m = new Map<string, number>()
+    for (const id of ids) if (id) m.set(id, (m.get(id) ?? 0) + 1)
+    return m
+  }
+  const deliveryCount = tally(deliveries.map(d => d.order_id))
+  const kasBon = tally(kasBonOrders)
+  const dp = new Map<string, Invoice>()
+  const pelunasan = new Map<string, Invoice>()
+  for (const i of invoices) {
+    const into = i.type === 'dp' ? dp : i.type === 'pelunasan' ? pelunasan : null
+    if (into && !into.has(i.order_id)) into.set(i.order_id, i)
+  }
+  const today = dayNumber(todayISODate())
+  const out = new Map<string, OrderStanding>()
+  for (const order of orders) {
+    const a = amounts.get(order.id) ?? { items: 0, ordered: 0, shipped: 0 }
+    const kasBonLines = kasBon.get(order.id) ?? 0
+    const cancelled = !!order.cancelled_at
+    const { steps, current } = journeySteps({
+      itemCount: a.items, ordered: a.ordered, shipped: a.shipped,
+      dpInvoice: dp.get(order.id) ?? null, pelunasanInvoice: pelunasan.get(order.id) ?? null,
+      deliveryCount: deliveryCount.get(order.id) ?? 0, kasBonLines, cancelled,
+    })
+    const stage = stageOf(steps, kasBonLines, cancelled)
+    const waiting = stage === 'new' || stage === 'production' || stage === 'delivering'
+    out.set(order.id, {
+      stage, step: steps[current] ?? null,
+      ordered: a.ordered, shipped: a.shipped, kasBonLines,
+      daysLeft: order.deadline && waiting ? dayNumber(localDay(order.deadline)) - today : null,
+    })
   }
   return out
 }

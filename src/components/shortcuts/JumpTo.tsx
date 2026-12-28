@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Banknote, BarChart3, Building2, CornerDownLeft, Factory, FileText, Keyboard, Languages, LayoutDashboard,
+  Banknote, BarChart3, Building2, CornerDownLeft, Factory, FileSignature, FileText, Keyboard, Languages, LayoutDashboard,
   ListOrdered, Moon, PiggyBank, Search, ShieldCheck, ShoppingBag, Truck, Users, Wrench, X,
 } from 'lucide-react'
 import { useDialog } from '@/hooks/useDialog'
 import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
 import { useTheme } from '@/contexts/theme'
-import { clientHooks, deliveryHooks, invoiceHooks, orderHooks } from '@/hooks'
+import { clientHooks, deliveryHooks, invoiceHooks, orderHooks, quotationHooks } from '@/hooks'
 import { Kbd } from './Kbd'
 
 interface Entry {
@@ -49,6 +49,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
   const { data: invoices = [] } = invoiceHooks.useList()
   const { data: clients = [] } = clientHooks.useList()
   const { data: deliveries = [] } = deliveryHooks.useList()
+  const { data: quotations = [] } = quotationHooks.useList()
 
   const go = (path: string) => () => { onClose(); navigate(path) }
   const finance = t('sidebar.financeGroup')
@@ -61,6 +62,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
     const list: [string, string, LucideIcon, string | undefined, string][] = [
       [t('sidebar.dashboard'), '/', LayoutDashboard, undefined, 'dasbor dashboard beranda home'],
       [t('sidebar.allOrders'), '/orders', ShoppingBag, ordersArea, 'pesanan orders po'],
+      [t('sidebar.quotations'), '/quotations', FileSignature, ordersArea, 'penawaran harga sph quotation quote offer'],
       [t('sidebar.orderItems'), '/items', ListOrdered, ordersArea, 'barang pesanan order items'],
       [t('sidebar.invoice'), '/invoice', FileText, ordersArea, 'invoice tagihan faktur piutang kwitansi'],
       [t('sidebar.clients'), '/clients', Building2, ordersArea, 'klien clients pelanggan customer katalog catalogue'],
@@ -86,6 +88,7 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
   const newWords = 'baru tambah buat new add create'
   const actions: Entry[] = [
     { key: 'new:order', group: t('jumpTo.actions'), label: t('dashboard.newOrder'), icon: ShoppingBag, text: `${t('dashboard.newOrder')} pesanan order ${newWords}`.toLowerCase(), run: create('/orders') },
+    { key: 'new:quotation', group: t('jumpTo.actions'), label: t('quotations.form.titleNew'), icon: FileSignature, text: `${t('quotations.form.titleNew')} penawaran harga sph quotation offer ${newWords}`.toLowerCase(), run: create('/quotations') },
     { key: 'new:delivery', group: t('jumpTo.actions'), label: t('dashboard.newDelivery'), icon: Truck, text: `${t('dashboard.newDelivery')} pengiriman delivery do sj surat jalan ${newWords}`.toLowerCase(), run: create('/delivery') },
     { key: 'new:production', group: t('jumpTo.actions'), label: t('dashboard.addProduction'), icon: Factory, text: `${t('dashboard.addProduction')} produksi production kas bon kasbon ${newWords}`.toLowerCase(), run: create('/production') },
     { key: 'new:client', group: t('jumpTo.actions'), label: t('clientsArea.addClient'), icon: Building2, text: `${t('clientsArea.addClient')} klien client pelanggan ${newWords}`.toLowerCase(), run: create('/clients') },
@@ -106,8 +109,9 @@ export function JumpTo({ onClose, onShowShortcuts, isAdmin }: { onClose: () => v
     ...newestFirst(orders, o => o.date).map(o => ({ key: `order:${o.id}`, group: t('jumpTo.orders'), label: o.id, hint: o.company ?? undefined, icon: ShoppingBag, text: `${o.id} ${o.company ?? ''} ${o.po_number ?? ''}`.toLowerCase(), run: go(`/orders/${encodeURIComponent(o.id)}`) })),
     ...newestFirst(invoices, i => i.tanggal).map(i => ({ key: `invoice:${i.id}`, group: t('jumpTo.invoices'), label: i.id, hint: `${i.kepada_yth}${i.type === 'dp' ? ` · ${(i.down_payment ?? 0) === 0 ? t('invoiceList.fullInvoice') : 'DP'}` : i.type === 'pelunasan' ? ' · Pelunasan' : ''}`, icon: FileText, text: `${i.id} ${i.kepada_yth} ${i.order_id} ${i.type}`.toLowerCase(), run: go(`/invoice/${encodeURIComponent(i.id)}`) })),
     ...newestFirst(deliveries, d => d.date).map(d => ({ key: `delivery:${d.id}`, group: t('jumpTo.deliveries'), label: d.id, hint: d.company ?? undefined, icon: Truck, text: `${d.id} ${d.company ?? ''} ${d.type}`.toLowerCase(), run: go(`/delivery/${encodeURIComponent(d.id)}`) })),
+    ...newestFirst(quotations, q => q.date).map(q => ({ key: `quotation:${q.id}`, group: t('sidebar.quotations'), label: q.id, hint: q.company, icon: FileSignature, text: `${q.id} ${q.company} ${q.attention ?? ''} penawaran`.toLowerCase(), run: go(`/quotations/${encodeURIComponent(q.id)}`) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [orders, invoices, clients, deliveries, t])
+  ], [orders, invoices, clients, deliveries, quotations, t])
 
   // Every word typed must appear; records come after pages and actions, a
   // few per kind (see `records` for the order).

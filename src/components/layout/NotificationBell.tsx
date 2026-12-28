@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, CheckCheck, Clock, FileWarning, FilePlus2, Repeat, Scale, X } from 'lucide-react'
+import { Bell, CalendarClock, CheckCheck, Clock, FileSignature, FileWarning, FilePlus2, Repeat, Scale, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useDialog } from '@/hooks/useDialog'
 import { useNotifications, type AppNotification } from '@/hooks/useNotifications'
 
 const ICONS: Record<AppNotification['kind'], LucideIcon> = {
+  deadline: CalendarClock,
   overdue: FileWarning,
   dueSoon: Clock,
   notInvoiced: FilePlus2,
+  quotation: FileSignature,
   budget: Scale,
   recurring: Repeat,
 }
@@ -23,8 +25,8 @@ const TONE: Record<AppNotification['tone'], string> = {
 }
 const ORDER: Record<AppNotification['tone'], number> = { danger: 0, warning: 1, info: 2 }
 
-/** The bell in the top bar: what needs attention (overdue and due-soon
- *  invoices, orders not invoiced, budgets running out, recurring costs to
+/** The bell in the top bar: what needs attention (orders near or past their
+ *  deadline, overdue and due-soon invoices, orders not invoiced, budgets running out, recurring costs to
  *  post), with a count of the ones not read yet. A dropdown on a computer,
  *  a sheet from the bottom on a phone. Opening one goes to it and marks it
  *  read; read ones stay listed, dimmed, while the situation lasts. */
@@ -113,16 +115,18 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-haspopup="dialog"
         title={t('notifications.title')}
-        className="btn-ghost tap-square !px-2 relative"
+        className="btn-ghost tap-square relative !p-0 w-10 h-10 justify-center"
       >
         {/* Named by text inside, not an aria-label: the visible count must be
             part of the name (axe: label-content-name-mismatch). */}
         <span className="sr-only">{count ? t('notifications.bellLabelCount', { count }) : t('notifications.title')}</span>
-        <Bell className="w-4 h-4" aria-hidden />
+        <Bell className="w-[18px] h-[18px]" aria-hidden />
         {count > 0 && (
           // The real number (it was capped at "9+", which with a dozen
-          // overdue invoices was all it ever showed); 99+ past that.
-          <span aria-hidden className="absolute top-0.5 right-0 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold leading-[1.05rem] text-center tabular-nums ring-2 ring-white dark:ring-navy-900">
+          // overdue invoices was all it ever showed); 99+ past that. Set on
+          // the bell's top-right corner, growing away from it: over the
+          // middle, two digits hid the bell.
+          <span aria-hidden className="absolute top-0.5 left-[calc(50%+1px)] min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold leading-[1.05rem] text-center tabular-nums ring-2 ring-white dark:ring-navy-900">
             {count > 99 ? '99+' : count}
           </span>
         )}

@@ -4,7 +4,7 @@
 // usePrintLayout); each document's defaults are exactly how it printed
 // before layouts existed, so an untouched document looks the same.
 
-export type PrintDocType = 'invoice' | 'kwitansi' | 'sj' | 'do'
+export type PrintDocType = 'invoice' | 'kwitansi' | 'sj' | 'do' | 'spk' | 'sph'
 
 export type LogoPosition = 'left' | 'center' | 'right' | 'none'
 
@@ -27,13 +27,25 @@ export interface PrintLayout {
   footerSize: number
   /** Gaps between the parts, as a multiple of the built-in gaps. */
   spacing: number
+  /** SPK only: the steps the workshop signs off, split by commas. */
+  steps?: string
 }
+
+/** The SPK's steps until the workshop writes its own. */
+const DEFAULT_STEPS = 'POTONG, JAHIT, BORDIR / SABLON, FINISHING'
+const MAX_STEPS = 12
+
+/** The steps as rows. */
+export const workSteps = (layout: PrintLayout): string[] =>
+  (layout.steps ?? '').split(',').map(s => s.trim()).filter(Boolean).slice(0, MAX_STEPS)
 
 export const PRINT_DEFAULTS: Record<PrintDocType, PrintLayout> = {
   invoice:  { font: 'default', logoPosition: 'left', logoSize: 90, companySize: 11.5, titleSize: 27, detailsSize: 11, bodySize: 11.5, footerSize: 10.5, spacing: 1 },
   kwitansi: { font: 'default', logoPosition: 'left', logoSize: 80, companySize: 14, titleSize: 26, detailsSize: 13, bodySize: 13, footerSize: 13, spacing: 1 },
   sj:       { font: 'default', logoPosition: 'left', logoSize: 64, companySize: 20, titleSize: 16, detailsSize: 12, bodySize: 10.5, footerSize: 10.5, spacing: 1 },
   do:       { font: 'default', logoPosition: 'left', logoSize: 64, companySize: 20, titleSize: 16, detailsSize: 12, bodySize: 10.5, footerSize: 10.5, spacing: 1 },
+  spk:      { font: 'default', logoPosition: 'left', logoSize: 64, companySize: 16, titleSize: 20, detailsSize: 13, bodySize: 13, footerSize: 11, spacing: 1, steps: DEFAULT_STEPS },
+  sph:      { font: 'default', logoPosition: 'left', logoSize: 72, companySize: 20, titleSize: 16, detailsSize: 12.5, bodySize: 12, footerSize: 12, spacing: 1 },
 }
 
 /** The CSS font stacks. "default" is each document's own (Arial, with
@@ -73,6 +85,7 @@ export function resolvePrintLayout(docType: PrintDocType, saved: unknown): Print
     const v = s[key]
     if (typeof v === 'number' && Number.isFinite(v)) out[key] = Math.min(max, Math.max(min, v))
   }
+  if (docType === 'spk' && typeof s.steps === 'string') out.steps = s.steps.slice(0, 300)
   return out
 }
 

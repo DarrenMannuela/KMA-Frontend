@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { Building2, ArrowRight } from 'lucide-react'
 import { CrudPage } from '@/components/ui/CrudPage'
@@ -9,6 +10,9 @@ import { clientHooks } from '@/hooks'
 import type { Client, CreateClientRequest } from '@/types'
 import { changedFields } from '@/utils/changedFields'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useDateLocale } from '@/i18n/dateLocale'
+import { formatRp } from '@/utils/money'
+import { useClientSummaries } from './useClientSummaries'
 
 /** A name as it's saved: no spaces around it, one between words. */
 const tidyName = (n: string) => n.trim().replace(/\s+/g, ' ')
@@ -91,6 +95,13 @@ export function ClientsPage() {
   const update = clientHooks.useUpdate()
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const locale = useDateLocale()
+  const summaries = useClientSummaries()
+  const none = <span className="text-slate-400 dark:text-slate-500">—</span>
+  const owed = (r: Client) => {
+    const s = summaries.get(r.id)
+    return s?.owed ? <span className={`font-mono tabular-nums whitespace-nowrap ${s.overdue ? 'text-red-600 dark:text-red-400' : 'text-navy-900 dark:text-slate-50'}`}>{formatRp(s.owed)}</span> : null
+  }
 
   return (
     <CrudPage<Client>
@@ -108,15 +119,24 @@ export function ClientsPage() {
         // means nothing to anyone and took the first column of the table.
         { header: t('clientsArea.clientName'), key: 'client_name', card: 'title', primary: true, edit: { type: 'text', uppercase: true },
           render: r => <span className="font-medium text-navy-900 dark:text-slate-100">{r.client_name}</span> },
-        { header: t('clientsArea.address'), key: 'address', card: 'meta', edit: { type: 'text', uppercase: true, value: r => r.address ?? '' },
+        // How things stand with them: what's running, what they owe, and when
+        // they last ordered.
+        { header: t('clientOverview.list.orders'), key: 'orders', card: 'meta', wideOnly: 'lg', align: 'right', sortValue: r => summaries.get(r.id)?.orders ?? 0,
+          cardRender: r => { const s = summaries.get(r.id); return s?.orders ? `${t('clientOverview.orders', { count: s.orders })}${s.running ? ` · ${t('clientOverview.list.runningCount', { count: s.running })}` : ''}` : null },
+          render: r => { const s = summaries.get(r.id); return s?.orders ? <span className="block text-right whitespace-nowrap tabular-nums">{s.orders}{s.running > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{t('clientOverview.list.runningCount', { count: s.running })}</span>}</span> : none } },
+        { header: t('clientOverview.list.owed'), key: 'owed', card: 'amount', align: 'right', sortValue: r => summaries.get(r.id)?.owed ?? 0,
+          cardRender: owed, render: r => owed(r) ?? none },
+        { header: t('clientOverview.list.lastOrder'), key: 'last_order', card: 'sheet', wideOnly: 'xl', sortValue: r => summaries.get(r.id)?.lastOrder ?? null,
+          render: r => { const d = summaries.get(r.id)?.lastOrder; return d ? <span className="whitespace-nowrap">{format(new Date(d), 'dd MMM yyyy', { locale })}</span> : none } },
+        { header: t('clientsArea.address'), key: 'address', card: 'sheet', edit: { type: 'text', uppercase: true, value: r => r.address ?? '' },
           render: r => <span className="text-slate-500 dark:text-slate-400">{r.address ?? '—'}</span> },
         // The link to the client's page; its key must differ from the ID
         // column's. Headed (an empty header is unnamed to a screen reader),
         // so the link itself just says "View".
-        { header: t('clientsArea.cataloguePoc'), key: 'catalogue_link', card: 'hide', render: r => (
+        { header: t('clientOverview.list.details'), key: 'catalogue_link', card: 'hide', render: r => (
           <button
             onClick={(e) => { e.stopPropagation(); navigate(`/clients/${r.id}`) }}
-            aria-label={`${t('common.view')} ${t('clientsArea.cataloguePoc')}: ${r.client_name}`}
+            aria-label={`${t('common.view')} ${r.client_name}`}
             className="tap inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-navy-600 hover:text-navy-800 dark:text-navy-200 dark:hover:text-white"
           >
             {t('common.view')} <ArrowRight size={14} aria-hidden />

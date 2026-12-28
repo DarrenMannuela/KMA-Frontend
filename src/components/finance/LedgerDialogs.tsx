@@ -15,6 +15,7 @@ import { MaterialColorPicker, CatalogueMaterialPickerModal } from './MaterialCol
 import { DesignPickerModal, DesignThumb } from './DesignPicker'
 import { designFromText, designLabel, designsFor } from '@/data/designs'
 import { onAmountPaste } from '@/utils/NumberFormat'
+import { priceMoveText } from './priceHistory'
 
 /** Moves lines to another Kas Bon, or to a new one. */
 export function MoveDialog({ rows, headers, saving, onApply, onClose }: {
@@ -123,8 +124,10 @@ export function SetFieldDialog({ rows, field, suppliers, orders, categories, sav
 }
 
 /** Edits every field of one line (the phone layout's way to edit). */
-export function LineEditor({ row, suppliers, orders, categories, saving, onApply, onDelete, onClose }: {
+export function LineEditor({ row, before, suppliers, orders, categories, saving, onApply, onDelete, onClose }: {
   row: LedgerRow
+  /** The purchase before this one, when its price was another. */
+  before?: LedgerRow
   suppliers: Supplier[]
   orders: Order[]
   categories: string[]
@@ -281,6 +284,10 @@ export function LineEditor({ row, suppliers, orders, categories, saving, onApply
                 <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} onPaste={onAmountPaste(d => set({ price: d.slice(0, 12) }))} />
               </FormField>
             </div>
+            {/* The sheet's ▲ or ▼, in words: a phone has no hover to ask it. */}
+            {before && Number(v.price) > 0 && Number(v.price) !== before.price && (
+              <p className={`-mt-1 text-xs ${Number(v.price) > before.price ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>{priceMoveText(Number(v.price), before, t)}</p>
+            )}
           </>
         ) : (
           <>

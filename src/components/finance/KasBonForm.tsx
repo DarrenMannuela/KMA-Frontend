@@ -3,18 +3,19 @@ import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Factory, Wrench, Images } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { formatRp } from '@/utils/money'
-import { useFinanceBatch, useSupplierCatalogues, supplierDesignHooks } from '@/hooks'
+import { productionHooks, useFinanceBatch, useSupplierCatalogues, supplierDesignHooks } from '@/hooks'
 import { useIsDirty, useUnsavedChanges, useAutosaveDraft, loadDraft, clearDraft } from '@/hooks/useUnsavedChanges'
 import { useAuth } from '@/contexts/auth'
 import { ApiError } from '@/api'
 import { SI_UNITS } from '@/utils/Units'
-import { todayISODate, localDay } from '@/utils/MonthUtils'
+import { todayISODate, localDay, formatDateShort } from '@/utils/MonthUtils'
 import { suggestNextKasBonId } from '@/utils/KasBonId'
 import { parseDelimited } from '@/utils/tableText'
 import { catalogueForSupplier, materialFromText, materialLabel, colorCodeFromText } from '@/data/materialCatalogue'
 import type { FinanceBatch, FinanceHeader, Order, Supplier } from '@/types'
-import { draftProblem, draftsToBatch, draftTotal, newDraft, supplierWithCategory, type DraftLine, type Kind } from './ledgerModel'
+import { draftProblem, draftsToBatch, draftTotal, fromProduction, newDraft, supplierWithCategory, type DraftLine, type Kind } from './ledgerModel'
 import { guessColumns, readRows } from './columnGuess'
+import { priceHistory, priceMoveText } from './priceHistory'
 import { MaterialColorPicker } from './MaterialColorPicker'
 import { DesignPickerModal, DesignThumb } from './DesignPicker'
 import { designFromText, designLabel, designsFor } from '@/data/designs'
@@ -60,6 +61,12 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
   // SAI's static catalogue plus every database-backed supplier's own.
   const catalogues = useSupplierCatalogues()
   const { data: designs = [] } = supplierDesignHooks.useList()
+  // What each Bahan cost the last time, said under its line.
+  const { data: bought } = productionHooks.useList()
+  const prices = useMemo(
+    () => priceHistory(bought.map(fromProduction), id => catalogueForSupplier(suppliers.find(s => s.id === id)?.supplier_name, catalogues)),
+    [bought, suppliers, catalogues],
+  )
   // The line whose design gallery is open.
   const [designPick, setDesignPick] = useState<{ key: string; designs: SupplierDesign[]; supplierName: string; price: number; selectedId?: number } | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
@@ -274,6 +281,7 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
               const listPrice = catMatch?.price ?? design?.price ?? null
               const linePrice = Number(l.price) || 0
               const priceFarOff = !!listPrice && listPrice > 0 && linePrice > 0 && (linePrice >= listPrice * 5 || linePrice * 5 <= listPrice)
+              const last = prod && l.name.trim() ? prices.last(l.supplier_id, l.name, l.unit, date) : undefined
               return (
                 <div key={l.key} className={`px-3 py-2 ${problem ? 'bg-red-50/50 dark:bg-red-500/10' : ''}`}>
                   {/* Phones: each line is a block of unlabelled fields, so it gets a
@@ -416,6 +424,15 @@ export function KasBonForm({ kind, headers, suppliers, orders, categories, heade
                   {problem && <p role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{problem}</p>}
                   {!problem && priceFarOff && (
                     <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t('kasBon.farFromListPrice', { price: formatRp(listPrice!) })}</p>
+                  )}
+                  {!priceFarOff && last && !linePrice && (
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {t('kasBon.lastPrice', { price: `${formatRp(last.price)}/${last.unit}`, date: formatDateShort(last.date), id: last.header_id })}{' '}
+                      <button type="button" className="tap font-medium text-navy-700 underline underline-offset-2 hover:text-navy-900 dark:text-slate-200 dark:hover:text-white" onClick={() => setLine(l.key, { price: String(last.price), unit: last.unit })}>{t('kasBon.useLastPrice')}</button>
+                    </p>
+                  )}
+                  {!priceFarOff && last && last.unit === l.unit && linePrice > 0 && linePrice !== last.price && (
+                    <p role="status" className={`mt-1 text-xs ${linePrice > last.price ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}`}>{priceMoveText(linePrice, last, t)}</p>
                   )}
                   {!problem && lineDesigns.length > 0 && !catMatch && (
                     <button type="button"

@@ -553,7 +553,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                       {/* Fixed widths, so the columns line up from one box to the next
                           (each table sized itself to its own contents). */}
                       <table className="w-full text-sm min-w-[560px] table-fixed">
-                        <colgroup><col /><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[22rem]" /></colgroup>
+                        <colgroup><col /><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[12rem] lg:w-[22rem]" /></colgroup>
                         <thead>
                           <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                             <th className="text-left p-3">{t('delivery.items.itemHeader')}</th>
@@ -606,7 +606,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
               ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm min-w-[480px] table-fixed">
-                  <colgroup><col /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[22rem]" /></colgroup>
+                  <colgroup><col /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[12rem] lg:w-[22rem]" /></colgroup>
                   <thead>
                     <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
                       <th className="text-left p-3">{t('delivery.items.documentHeader')}</th>
@@ -856,22 +856,24 @@ function DeliveryItemRow({
       <td className="p-3 text-right">{item.amount}</td>
       <td className="p-3 text-right font-mono text-slate-500 dark:text-slate-400">{item.box_number ?? '—'}</td>
       <td className="p-3 text-right">
+        {/* Icons alone on an upright tablet: with their names the item's own
+            name was left a column four letters wide. */}
         <div className="flex items-center justify-end gap-0.5">
           <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
             aria-label={named(t('delivery.items.copy'))} onClick={() => onDuplicate(item)}>
-            <Copy size={12} aria-hidden /> {t('delivery.items.copy')}
+            <Copy size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.copy')}</span>
           </button>
           <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.editTooltip')}
             aria-label={named(t('delivery.items.edit'))} onClick={startEdit}>
-            <Pencil size={12} aria-hidden /> {t('delivery.items.edit')}
+            <Pencil size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.edit')}</span>
           </button>
           <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
             aria-label={named(t('delivery.items.changeItem'))} onClick={() => onFullEdit(item)}>
-            <Replace size={12} aria-hidden /> {t('delivery.items.changeItem')}
+            <Replace size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.changeItem')}</span>
           </button>
-          <button className={`${ACTION} px-1.5 py-1 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10`}
+          <button className={`${ACTION} px-1.5 py-1 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10`} title={t('delivery.items.delete')}
             aria-label={named(t('delivery.items.delete'))} onClick={() => onRequestDelete(item)}>
-            <Trash2 size={12} aria-hidden /> {t('delivery.items.delete')}
+            <Trash2 size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.delete')}</span>
           </button>
         </div>
       </td>

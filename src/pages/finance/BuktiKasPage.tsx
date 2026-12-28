@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Banknote, Plus, Pencil, Trash2 } from 'lucide-react'
+import { Download, Plus, Pencil, Search, Trash2, X } from 'lucide-react'
 import { ConfirmDialog, Form, FormField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
-import { PageHeader, LoadingState, ErrorState } from '@/components/ui/Page'
+import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { buktiKasHooks, orderHooks, invoiceHooks } from '@/hooks'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { suggestNextBuktiKasId } from '@/utils/BuktiKasId'
-import { todayISODate, formatDateShort } from '@/utils/MonthUtils'
-import { orderLabel } from '@/components/finance/ledgerModel'
+import { todayISODate, formatDateShort, localDay } from '@/utils/MonthUtils'
+import { inPeriod, matchesSearch, orderLabel, previousPeriod, type Period } from '@/components/finance/ledgerModel'
+import { PeriodPicker } from '@/components/finance/PeriodPicker'
+import { currentPeriod, periodLabel, periodSlug } from '@/components/finance/period'
+import { filtersFromParams } from '@/components/finance/ledgerParams'
+import { buktiKasSheet, exportLedger } from '@/components/finance/ledgerExport'
 import type { BuktiKasRow, Invoice } from '@/types'
 import { onAmountPaste } from '@/utils/NumberFormat'
 import { DOC_ID_PATTERN } from '@/utils/limits'
@@ -20,10 +25,11 @@ import { overpaid, paidByLines } from '@/utils/paidInParts'
 // Cash RECEIVED, grouped by Bukti Kas header the same way Kas Bon groups
 // production/operation lines — see types/finance.ts's own comment for why
 // this is a separate header type rather than a third `kind` on FinanceHeader.
-// Deliberately simpler than the Kas Bon Ledger (no paste-from-Excel, no
-// column guessing, no month-by-month navigation yet) — a Bukti Kas list is
-// expected to be far shorter than a year of production/operation lines, so
-// the extra machinery wasn't worth building before it's clear it's needed.
+// Simpler than the Kas Bon sheet (a card per Bukti Kas, no pasting from
+// Excel), but with the same bar on top: the total, a search, the period and
+// an Excel of what's shown.
+const PERIOD_KEY = 'kma.buktiKas.period'
+
 export function BuktiKasPage() {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
@@ -36,6 +42,27 @@ export function BuktiKasPage() {
   const [editingRow, setEditingRow] = useState<BuktiKasRow | null>(null)
   const [confirmDeleteRow, setConfirmDeleteRow] = useState<BuktiKasRow | null>(null)
 
+  // The year by default (a handful a month at most); the way of looking is
+  // remembered, the month or year itself always starts at today's.
+  const [params] = useSearchParams()
+  const [period, setPeriodState] = useState<Period>(() => {
+    const asked = filtersFromParams(params).period
+    if (asked) return asked
+    try {
+      const mode = localStorage.getItem(PERIOD_KEY)
+      return currentPeriod(mode === 'month' || mode === 'all' ? mode : 'year')
+    } catch { return currentPeriod('year') }
+  })
+  const setPeriod = (p: Period) => {
+    setPeriodState(p)
+    try { localStorage.setItem(PERIOD_KEY, p.mode) } catch { /* private mode: just not remembered */ }
+  }
+  const [search, setSearch] = useState(() => params.get('q') ?? '')
+  const q = useDeferredValue(search).trim()
+  // As on the Kas Bon sheet: while a month is shown, a search looks through
+  // all of them.
+  const allMonths = !!q && period.mode === 'month'
+
   // One card per header, newest first — each with its lines and their sum.
   const headers = useMemo(() => {
     const map = new Map<string, { header_id: string; date: string; description: string; rows: BuktiKasRow[] }>()
@@ -46,7 +73,17 @@ export function BuktiKasPage() {
     return [...map.values()].sort((a, b) => b.date.localeCompare(a.date) || b.header_id.localeCompare(a.header_id))
   }, [rows])
 
-  const grandTotal = rows.reduce((n, r) => n + r.price, 0)
+  // A Bukti Kas is found by anything on it or on one of its lines, and then
+  // shown whole: its total is the paper's.
+  const shown = useMemo(() => headers.filter(h =>
+    (allMonths || inPeriod(h.date, period)) &&
+    (!q || matchesSearch([
+      h.header_id, h.description, localDay(h.date), formatDateShort(h.date),
+      ...h.rows.flatMap(r => [r.item_description, String(r.price), r.price.toLocaleString('id-ID'), orderLabel(orders, r.order_id), r.invoice_id ?? '']),
+    ].join(' ').toLowerCase(), q))), [headers, allMonths, period, q, orders])
+  const shownRows = useMemo(() => shown.flatMap(h => h.rows), [shown])
+  const shownTotal = shownRows.reduce((n, r) => n + r.price, 0)
+  const before = previousPeriod(period)
 
   // What a line does to its invoice. An instalment says so, with what's
   // still owed: "melunasi 028" under the first Rp 1 jt of 4 jt read as paid.
@@ -76,25 +113,51 @@ export function BuktiKasPage() {
   if (isError) return <div className="p-4 md:p-6"><div className="card"><ErrorState what="Bukti Kas" onRetry={refetch} /></div></div>
 
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-[1400px]">
-      <PageHeader
-        icon={Banknote}
-        title="Bukti Kas"
-        subtitle={t('buktiKas.subtitle', { total: formatRp(grandTotal) })}
-        actions={
-          <button className="btn-primary" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
-            <Plus size={14} /> {t('common.addNew')}
-          </button>
-        }
-      />
+    <div className="p-4 md:p-6 space-y-4 max-w-[1400px]">
+      <div className="card divide-y divide-slate-100 dark:divide-navy-800">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+            <span className="text-xl font-semibold text-navy-900 font-mono tabular-nums dark:text-slate-50">{formatRp(shownTotal)}</span>
+            <span className="text-sm text-slate-500 dark:text-slate-400">{t('buktiKas.summary', { count: shown.length, period: allMonths ? t('ledger.allMonths') : periodLabel(period) })}</span>
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+            <button className="btn-secondary dock:btn-sm" disabled={!shown.length} title={t('ledger.exportTitle')}
+              onClick={() => exportLedger(`Bukti Kas ${allMonths ? 'all' : periodSlug(period)}`, [buktiKasSheet(shownRows, orders)])}>
+              <Download size={14} aria-hidden /> {t('ledger.export')}
+            </button>
+            <button className="btn-primary dock:btn-sm flex-1 sm:flex-none justify-center" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
+              <Plus size={14} aria-hidden /> {t('common.addNew')}
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
+          <div className="relative flex-1 min-w-[12rem]">
+            <Search size={14} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input className="field !pl-8 !py-1.5" data-kbd="search" aria-keyshortcuts="/" aria-label={t('buktiKas.search')}
+              placeholder={isMobile ? t('buktiKas.search') : `${t('buktiKas.search')}   /`} value={search} onChange={e => setSearch(e.target.value)} />
+            {search && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300" onClick={() => setSearch('')} aria-label={t('ledger.clearSearch')}><X size={14} /></button>}
+          </div>
+          <PeriodPicker value={period} onChange={setPeriod} />
+          {allMonths && <p className="w-full text-xs text-slate-500 dark:text-slate-400">{t('ledger.searchAllMonths', { period: periodLabel(period) })}</p>}
+        </div>
+      </div>
 
       {headers.length === 0 ? (
         <div className="card p-10 text-center text-slate-500 text-sm dark:text-slate-400">
           {t('buktiKas.empty')}
         </div>
+      ) : shown.length === 0 ? (
+        <div className="card p-10 text-center text-slate-500 text-sm dark:text-slate-400">
+          {q ? t('buktiKas.nothingMatches', { query: q }) : t('buktiKas.noneInPeriod', { period: periodLabel(period) })}
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {q && <button className="btn-secondary btn-sm" onClick={() => setSearch('')}><X size={14} aria-hidden /> {t('ledger.clearSearch')}</button>}
+            {!q && before && <button className="btn-secondary btn-sm" onClick={() => setPeriod(before)}>{t('qFinance.ledger.showPeriod', { period: periodLabel(before) })}</button>}
+            {period.mode !== 'all' && !allMonths && <button className="btn-secondary btn-sm" onClick={() => setPeriod({ ...period, mode: 'all' })}>{t('buktiKas.showAll')}</button>}
+          </div>
+        </div>
       ) : (
         <div className="space-y-4">
-          {headers.map((h, hi) => {
+          {shown.map((h, hi) => {
             const total = h.rows.reduce((n, r) => n + r.price, 0)
             return (
               <div key={h.header_id} className="card overflow-hidden">
@@ -102,7 +165,7 @@ export function BuktiKasPage() {
                     under them: inline, a long description wrapped the total onto
                     a line of its own on a phone. The add-line button says what it
                     does (it was a lone "+") and sits at the card's foot on a phone. */}
-                <div className="flex items-start gap-x-3 gap-y-1 px-4 py-3 border-b border-slate-200/80 dark:border-navy-800">
+                <div className="flex items-start dock:items-center gap-x-3 gap-y-1 px-4 py-3 border-b border-slate-200/80 dark:border-navy-800">
                   <div className="min-w-0 flex-1 flex flex-col gap-1 dock:flex-row dock:flex-wrap dock:items-center dock:gap-x-2">
                     <span className="flex items-center gap-2 dock:contents">
                       <span className="id-chip font-mono">{h.header_id}</span>

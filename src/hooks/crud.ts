@@ -19,6 +19,8 @@ const LABEL_KEYS: Record<string, string> = {
   'Supplier': 'supplier',
   'Material': 'material',
   'Colour': 'colour',
+  'Quotation': 'quotation',
+  'Photo': 'photo',
 }
 
 const crudToast = (action: 'created' | 'updated' | 'deleted', label: string) => {

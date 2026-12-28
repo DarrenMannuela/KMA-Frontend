@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { deliveryHooks } from '@/hooks'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useDateLocale } from '@/i18n/dateLocale'
+import { DeliveryPhotos } from '@/components/delivery/DeliveryPhotos'
 import { DeliveryItemsManager } from './DeliveryItemsManager'
 import { usePresenceHere } from '@/utils/presence'
 import { PresenceNotice } from '@/components/presence/Presence'
@@ -97,6 +98,8 @@ export function DeliveryDetailPage() {
           <PresenceNotice kind="delivery" id={delivery.id} className="mt-2" />
         </div>
       </div>
+
+      <DeliveryPhotos deliveryId={delivery.id} isDO={isDO} />
 
       {/* Items — locked to this delivery, no picker (omitting
           onDeliveryIdChange puts the manager in "locked" mode: a read-only

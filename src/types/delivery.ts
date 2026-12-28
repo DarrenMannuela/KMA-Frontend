@@ -33,6 +33,16 @@ export interface DeliveryItem {
   delivery?: Delivery
 }
 
+// ─── Matches dto/DeliveryPhoto.go ───────────────────────────────────────────
+/** A photo kept with a delivery: the signed DO or SJ, or the goods handed over. */
+export interface DeliveryPhoto {
+  id: number
+  delivery_id: string
+  photo_path: string
+  uploaded_by: string
+  uploaded_at: string
+}
+
 // ─── Request / Create DTOs ────────────────────────────────────────────────────
 export type CreateDeliveryRequest = Delivery
 export type UpdateDeliveryRequest = Partial<CreateDeliveryRequest>

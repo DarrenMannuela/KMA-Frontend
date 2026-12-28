@@ -49,7 +49,11 @@
     "editSupplier": "Ubah Pemasok",
     "catalogueButton": "Bahan, warna & harga",
     "deleteConfirm": "Hapus pemasok \"{{name}}\"?",
-    "nameRequired": "Nama pemasok wajib diisi"
+    "nameRequired": "Nama pemasok wajib diisi",
+    "boughtIn": "Belanja {{year}}",
+    "lastBought": "Terakhir beli",
+    "lastBoughtOn": "Terakhir {{date}}",
+    "openLines": "Buka baris Kas Bon {{name}}"
   },
   "supplierCatalogue": {
     "title": "{{name}} — Katalog",
@@ -186,13 +190,9 @@
     }
   },
   "shell": {
-    "closeMenu": "Tutup menu",
     "expandSidebar": "Perluas sidebar",
     "collapseSidebar": "Ciutkan sidebar",
     "collapse": "Ciutkan",
-    "legendLive": "Aktif (terhubung DB)",
-    "legendStub": "Stub (sementara)",
-    "devVersion": "v0.1.0 · Admin Workshop",
     "stubBanner": "<b>Rute stub</b> — endpoint ini mengembalikan JSON sementara. Hubungkan handler di <code>main.go</code> agar berfungsi penuh.",
     "liveBanner": "<b>Aktif</b> — rute ini sudah terhubung ke database."
   },
@@ -350,6 +350,9 @@
     "budgetOver": "Anggaran {{label}} sudah habis bulan ini",
     "budgetDetail": "{{spent}} terpakai dari {{budget}}",
     "recurring_one": "{{count}} biaya rutin perlu dicatat untuk {{month}}",
-    "recurring_other": "{{count}} biaya rutin perlu dicatat untuk {{month}}"
+    "recurring_other": "{{count}} biaya rutin perlu dicatat untuk {{month}}",
+    "deadlineLate_other": "Pesanan {{id}} terlambat {{count}} hari dari tenggat kirim",
+    "deadlineToday": "Pesanan {{id}} harus dikirim hari ini",
+    "deadlineSoon_other": "Pesanan {{id}} harus dikirim {{count}} hari lagi"
   }
 }

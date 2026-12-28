@@ -81,7 +81,7 @@ export function ClientPriceListPrint({ client, year, items, pricesByItem, onClos
   const today = format(new Date(), 'd MMMM yyyy')
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-start justify-center overflow-y-auto py-8 print:bg-white print:py-0">
+    <div className="fixed inset-0 z-50 [font-synthesis-weight:auto] bg-slate-900/40 flex items-start justify-center overflow-y-auto py-8 print:bg-white print:py-0">
       {/* Self-contained print rule — hides everything except .print-area
           without needing to touch global CSS or add a dedicated route. */}
       <style>{`

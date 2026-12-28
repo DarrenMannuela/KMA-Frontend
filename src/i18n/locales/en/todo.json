@@ -6,6 +6,10 @@
     "openHint": "Open an order to do its next step.",
     "more": "+{{count}} more",
     "groups": {
+      "late_one": "order past its deadline",
+      "late_other": "orders past their deadline",
+      "dueSoon_one": "order to deliver within 7 days",
+      "dueSoon_other": "orders to deliver within 7 days",
       "chase_one": "order with a payment overdue",
       "chase_other": "orders with a payment overdue",
       "makeInvoice_one": "order to invoice",

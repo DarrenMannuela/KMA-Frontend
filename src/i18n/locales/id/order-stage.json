@@ -1,0 +1,76 @@
+{
+  "orderStage": {
+    "column": "Tahap",
+    "stages": {
+      "new": "Baru",
+      "production": "Produksi",
+      "delivering": "Pengiriman",
+      "billing": "Penagihan",
+      "done": "Selesai",
+      "cancelled": "Dibatalkan"
+    },
+    "hints": {
+      "new": "Belum ada Kas Bon atau pengiriman",
+      "production": "Ada Kas Bon, belum ada yang dikirim",
+      "delivering": "Sudah dikirim sebagian",
+      "billing": "Sudah dikirim semua, belum lunas",
+      "done": "Sudah dikirim dan lunas",
+      "cancelled": "Pesanan dibatalkan"
+    },
+    "filter": "Saring menurut tahap",
+    "all": "Semua",
+    "late": "Lewat tenggat",
+    "view": "Tampilan",
+    "list": "Daftar",
+    "board": "Papan",
+    "boardHint": "Kartu pindah sendiri begitu Kas Bon, pengiriman, atau pembayarannya dicatat.",
+    "columnEmpty": "Kosong",
+    "shippedOf": "{{shipped}} dari {{ordered}} terkirim",
+    "showAllDone": "Lihat semua ({{count}})",
+    "noneInStage": "Tidak ada pesanan di tahap ini",
+    "noneLate": "Tidak ada pesanan yang lewat tenggat",
+    "showAll": "Tampilkan semua pesanan",
+    "hiddenByFilter_other": "{{count}} pesanan lain cocok di tahap lain.",
+    "deadline": {
+      "column": "Tenggat",
+      "label": "Tenggat kirim",
+      "hint": "Opsional. Dipakai untuk mengurutkan papan dan mengingatkan sebelum terlambat.",
+      "set": "Atur tenggat kirim",
+      "change": "Ubah tenggat kirim",
+      "remove": "Hapus tenggat",
+      "beforeOrder": "Tenggatnya sebelum tanggal pesanan. Periksa lagi.",
+      "late_other": "terlambat {{count}} hari",
+      "today": "hari ini",
+      "tomorrow": "besok",
+      "left_other": "{{count}} hari lagi",
+      "by": "Kirim {{date}}"
+    }
+  },
+  "orderContents": {
+    "of": "Isi pesanan {{id}}",
+    "invoices": "Invoice",
+    "deliveries": "Pengiriman",
+    "noInvoice": "Belum ada invoice",
+    "noDelivery": "Belum ada pengiriman",
+    "openDelivery": "Buka pengiriman",
+    "notes": "Catatan SPK",
+    "showAll_other": "Tampilkan semua {{count}} barang"
+  },
+  "repeatOrder": {
+    "button": "Pesan lagi",
+    "title": "Pesan lagi dari {{id}}",
+    "items": "{{count}} barang · {{qty}} pcs",
+    "newPrices": "Pakai harga katalog {{year}}",
+    "newPricesHint_other": "{{count}} barang harganya berbeda di katalog.",
+    "note": "Barang dan jumlahnya disalin, dan bisa diubah di halaman pesanan."
+  },
+  "delivery": {
+    "list": {
+      "order": "Pesanan",
+      "contents": "Isi",
+      "pcs": "{{qty}} pcs",
+      "boxes_other": "{{count}} box",
+      "empty": "Belum ada isinya"
+    }
+  }
+}

@@ -1,14 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { arrivalOrder } from '@/hooks/useCreateOnArrival'
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Truck, Eye, RotateCcw, Printer, Building2 } from 'lucide-react'
+import { Truck, RotateCcw, Printer, Building2, Camera } from 'lucide-react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { Form, FormField, UppercaseField } from '@/components/ui'
-import { deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks } from '@/hooks'
+import { deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks, useDeliveryPhotos } from '@/hooks'
 import { invoicesApi } from '@/api'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type {
@@ -19,6 +19,7 @@ import { CompanyCell } from '@/components/ui/CompanyCell'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { localDay, todayISODate } from '@/utils/MonthUtils'
 import { DOC_ID_PATTERN } from '@/utils/limits'
+import { groupDigits } from '@/utils/NumberFormat'
 
 // ─── Delivery ─────────────────────────────────────────────────────────────────
 
@@ -507,6 +508,31 @@ export function DeliveryPage() {
   const [forOrder, setForOrder] = useState(() => arrivalOrder(location.state))
   // Newest first, like Orders: the list came oldest first, so the delivery
   // just made was at the very bottom (past "Show more" once there are 100).
+  // What's in each: pieces and boxes, from its lines.
+  const { data: lines } = deliveryItemHooks.useList()
+  const contents = useMemo(() => {
+    const m = new Map<string, { qty: number; boxes: Set<number> }>()
+    for (const l of lines ?? []) {
+      const c = m.get(l.delivery_id) ?? { qty: 0, boxes: new Set<number>() }
+      c.qty += l.amount
+      if (l.box_number) c.boxes.add(l.box_number)
+      m.set(l.delivery_id, c)
+    }
+    return m
+  }, [lines])
+  // Which have a photo of the signed paper: those without are the ones to
+  // still ask the driver for.
+  const photos = useDeliveryPhotos()
+  const signed = (r: Delivery) => {
+    const n = photos.get(r.id)?.length
+    if (!n) return null
+    const label = t('deliveryPhotos.has', { count: n })
+    return <span className="ml-1.5 inline-flex align-[-2px] text-green-700 dark:text-green-400" title={label}><Camera size={13} aria-hidden /><span className="sr-only">{label}</span></span>
+  }
+  const inside = (r: Delivery) => {
+    const c = contents.get(r.id)
+    return c?.qty ? { pcs: t('delivery.list.pcs', { qty: groupDigits(String(c.qty)) }), boxes: c.boxes.size ? t('delivery.list.boxes', { count: c.boxes.size }) : null } : null
+  }
   const rows = useMemo(() => data && [...data].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
 
   return (
@@ -518,13 +544,13 @@ export function DeliveryPage() {
       isError={isError}
       onRetry={refetch}
       // The number too ("SJ", "05/KMA/DO"): it's what's on the paper.
-      searchKeys={['id', 'company', 'address', 'contact_person', 'po_number']}
+      searchKeys={['id', 'order_id', 'company', 'address', 'contact_person', 'po_number']}
       columns={[
-        // On an upright tablet the Date and Contact columns are left out:
-        // the date sits under the number, the contact under the company.
+        // The contact sits under the company. Below 1280px the date is left
+        // out as a column too, and sits under the number.
         { header: t('delivery.columns.deliveryId'),     key: 'id', card: 'meta',             render: r => <>
-            <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="delivery" id={r.id} /></span>
-            {r.date && <span className="tablet-only text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
+            <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span>{signed(r)}<PresenceDots kind="delivery" id={r.id} /></span>
+            {r.date && <span className="until-xl text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span>}
           </> },
         // Phone cards only: whether it's a DO or a Surat Jalan, at a glance
         // beside the company (on a computer the number column says it).
@@ -536,9 +562,9 @@ export function DeliveryPage() {
           ) },
         // The client link sits beside the name, as on Orders, rather than in a
         // column of its own that took width from the address.
-        { header: t('delivery.columns.company'),         key: 'company', card: 'title',        render: r => <>
+        { header: t('delivery.columns.company'),         key: 'company', card: 'title',        cardRender: r => r.company || '—', render: r => <>
             <CompanyCell name={r.company} clientId={isMobile ? null : r.client_id} label={t('delivery.viewClientRecord')} className="xl:min-w-[11rem]" />
-            {(r.contact_person || r.phone_number) && <span className="tablet-only text-xs text-slate-500 dark:text-slate-400">{[r.contact_person, r.phone_number].filter(Boolean).join(' · ')}</span>}
+            {(r.contact_person || r.phone_number) && <span className="block text-xs text-slate-500 dark:text-slate-400">{[r.contact_person, r.phone_number].filter(Boolean).join(' · ')}</span>}
           </> },
         { header: t('delivery.columns.client'),          key: 'client_id',      secondary: true, mobileOnly: true, sortValue: false, render: r => r.client_id ? (
             <button
@@ -554,17 +580,20 @@ export function DeliveryPage() {
           // A dash, as in the orders list: the words took the narrow
           // column to two lines and the row with it.
           ) : <span className="text-slate-500 dark:text-slate-400" title={t('delivery.notLinked')}><span aria-hidden>—</span><span className="sr-only">{t('delivery.notLinked')}</span></span> },
-        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet',        render: r => <span className="block text-slate-600 xl:min-w-[10rem] table-clamp-3 dark:text-slate-300" title={r.address}>{r.address}</span> },
-        { header: t('delivery.columns.contact'),         key: 'contact_person', secondary: true, wideOnly: 'lg', render: r => r.contact_person || r.phone_number ? (
-            // A long name wraps within the column instead of widening it
-            // (it squeezed the address to nine lines).
-            <div className="leading-tight max-w-[12rem]">
-              {r.contact_person && <div>{r.contact_person}</div>}
-              {r.phone_number && <div className="font-mono text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{r.phone_number}</div>}
-            </div>
-          ) : '—' },
-        { header: t('delivery.columns.po'),              key: 'po_number',      secondary: true, wideOnly: 'xl', render: r => <span className="block max-w-[7rem] truncate font-mono text-xs" title={r.po_number ?? undefined}>{r.po_number ?? '—'}</span> },
-        { header: t('delivery.columns.date'),            key: 'date', card: 'meta',           wideOnly: 'lg', render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
+        // Which order it's for (with its PO), and how much is in it.
+        { header: t('delivery.list.order'), key: 'order_id', card: 'sheet', render: r => r.order_id ? (
+            <span className="block">
+              <Link to={`/orders/${encodeURIComponent(r.order_id)}`} className="id-chip rounded hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400">{r.order_id}</Link>
+              {r.po_number && <span className="block max-w-[8rem] truncate text-xs text-slate-500 dark:text-slate-400" title={r.po_number}>PO {r.po_number}</span>}
+            </span>
+          ) : r.po_number ? <span className="block max-w-[8rem] truncate text-xs text-slate-500 dark:text-slate-400" title={r.po_number}>PO {r.po_number}</span> : <span className="text-slate-400 dark:text-slate-500">—</span> },
+        { header: t('delivery.list.contents'), key: 'contents', card: 'meta', align: 'right', sortValue: r => contents.get(r.id)?.qty ?? 0,
+          cardRender: r => inside(r)?.pcs ?? null,
+          render: r => { const c = inside(r); return c
+            ? <span className="block text-right whitespace-nowrap tabular-nums">{c.pcs}{c.boxes && <span className="block text-xs text-slate-500 dark:text-slate-400">{c.boxes}</span>}</span>
+            : <span className="text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">{lines ? t('delivery.list.empty') : ''}</span> } },
+        { header: t('delivery.columns.address'),         key: 'address', card: 'sheet', wideOnly: 'lg', render: r => <span className="block text-slate-600 xl:min-w-[10rem] table-clamp-3 dark:text-slate-300" title={r.address}>{r.address}</span> },
+        { header: t('delivery.columns.date'),            key: 'date', card: 'meta',           wideOnly: 'xl', render: r => r.date ? <span className="whitespace-nowrap">{format(new Date(r.date), 'dd MMM yyyy', { locale: dateLocale })}</span> : '—' },
       ]}
       formTitle={e => e ? t('delivery.formTitleEdit') : t('delivery.formTitleNew')}
       renderForm={(editing, onClose) => <DeliveryForm editing={editing} initialOrderId={editing ? null : forOrder} onPrefilled={() => setForOrder(null)} onClose={onClose} />}
@@ -574,12 +603,6 @@ export function DeliveryPage() {
       rowHref={row => `/delivery/${encodeURIComponent(row.id)}`}
       rowActions={row => (
         <>
-          <button
-            className="btn-ghost btn-sm !px-2"
-            onClick={() => navigate(`/delivery/${encodeURIComponent(row.id)}`)}
-            title={t('delivery.viewContents')} aria-label={t('delivery.viewContents')}>
-            <Eye className="w-3.5 h-3.5" />
-          </button>
           <button
             className="btn-ghost btn-sm !px-2"
             onClick={() => navigate(`/delivery/${encodeURIComponent(row.id)}/print`)}

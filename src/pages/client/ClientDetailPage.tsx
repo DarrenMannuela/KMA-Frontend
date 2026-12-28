@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Users, Printer } from 'lucide-react'
+import { ArrowLeft, Users, Plus, Printer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { Form, FormField, UppercaseField } from '@/components/ui'
+import { Modal } from '@/components/ui/Modal'
+import { OrderForm } from '@/components/orders/OrderForm'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { clientHooks, clientContactHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
 import { ClientPriceListPrint } from './ClientPriceListPrint'
 import { CatalogueTab } from './catalogue/CatalogueTab'
 import { ClientOrdersTab } from './ClientOrdersTab'
+import { ClientOverview } from './ClientOverview'
 import { useClientOrders } from './useClientOrders'
-import { formatRp } from '@/utils/money'
 import type { ClientContact, CreateClientContactRequest, ClientItemPrice } from '@/types'
 
 function ClientContactForm({ clientId, editing, onClose }: { clientId: number; editing: ClientContact | null; onClose: () => void }) {
@@ -112,9 +114,10 @@ export function ClientDetailPage() {
   // The tab lives in ?tab= so coming back from an item page keeps it.
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab')
-  const tab = tabParam === 'catalogue' || tabParam === 'orders' ? tabParam : 'contacts'
-  const setTab = (next: 'contacts' | 'catalogue' | 'orders') => setSearchParams({ tab: next }, { replace: true })
+  const tab = tabParam === 'catalogue' || tabParam === 'orders' || tabParam === 'contacts' ? tabParam : 'overview'
+  const setTab = (next: 'overview' | 'contacts' | 'catalogue' | 'orders') => setSearchParams({ tab: next }, { replace: true })
   const clientOrders = useClientOrders(clientId)
+  const [newOrder, setNewOrder] = useState(false)
   // Loaded, and nothing in it: nothing to print yet.
   const noCatalogue = !itemsLoading && !itemsError && catalogueItems.length === 0
 
@@ -141,26 +144,14 @@ export function ClientDetailPage() {
           <div className="min-w-0">
             <h1 className="font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{client.client_name}</h1>
             {client.address && <p className="text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">{client.address}</p>}
-            {/* What they owe, at a glance; the Orders tab has the detail. */}
-            {clientOrders.owed > 0 && (
-              <button type="button" onClick={() => setTab('orders')}
-                className={`tap mt-0.5 text-xs font-medium hover:underline ${clientOrders.overdue ? 'text-red-600 dark:text-red-400' : 'text-navy-700 dark:text-navy-200'}`}>
-                {t('clientsArea.orders.owed', { amount: formatRp(clientOrders.owed) })}
-              </button>
-            )}
-            {/* And what they paid over, theirs to put towards an invoice. */}
-            {clientOrders.credits.length > 0 && (
-              <button type="button" onClick={() => setTab('orders')} className="tap mt-0.5 ml-3 text-xs font-medium text-green-700 hover:underline dark:text-green-400">
-                {t('clientsArea.credit.header', { amount: formatRp(clientOrders.credits.reduce((n, c) => n + c.amount, 0)) })}
-              </button>
-            )}
           </div>
         </div>
         {/* Greyed out with nothing to print: the reason shows under it (a
             tooltip alone never shows on a phone, nor on a disabled button).
             Right-aligned, it keeps to the right edge when a long name pushes
             it onto a line of its own (it floated mid-page on a tablet). */}
-        <div className="flex flex-col items-start sm:items-end sm:ml-auto gap-1">
+        <div className="flex flex-col items-start sm:items-end sm:ml-auto gap-1 w-full sm:w-auto">
+          <div className="flex flex-wrap gap-2 w-full sm:w-auto [&>button]:grow [&>button]:justify-center sm:[&>button]:grow-0">
           <button
             onClick={() => setPrintYear(new Date().getFullYear())}
             disabled={noCatalogue || itemsLoading}
@@ -169,6 +160,10 @@ export function ClientDetailPage() {
           >
             <Printer size={15} aria-hidden /> {t('clientsArea.printPriceList')}
           </button>
+          <button type="button" className="btn-primary" onClick={() => setNewOrder(true)}>
+            <Plus size={15} aria-hidden /> {t('orders.formTitleNew')}
+          </button>
+          </div>
           {noCatalogue && (
             <p id="price-list-empty" className="text-xs text-slate-500 max-w-[18rem] sm:text-right dark:text-slate-400">
               {t('clientsArea.printPriceListEmpty')}
@@ -183,12 +178,14 @@ export function ClientDetailPage() {
         </div>
       )}
 
-      {/* Tabs: Contacts, Catalogue with its prices, and the client's orders. */}
+      {/* Tabs: an overview, the client's orders, their catalogue with its
+          prices, and their contacts. */}
       <div role="tablist" aria-label={client.client_name} className="flex gap-1 border-b border-slate-200 dark:border-navy-700">
         {([
-          ['contacts', t('clientsArea.contactsTab', { count: contacts.length })],
-          ['catalogue', t('clientsArea.catalogueTab', { count: catalogueItems.length })],
+          ['overview', t('clientOverview.tab')],
           ['orders', t('clientsArea.ordersTab', { count: clientOrders.orders.length })],
+          ['catalogue', t('clientsArea.catalogueTab', { count: catalogueItems.length })],
+          ['contacts', t('clientsArea.contactsTab', { count: contacts.length })],
         ] as const).map(([key, label]) => (
           <button
             key={key}
@@ -197,7 +194,7 @@ export function ClientDetailPage() {
             aria-selected={tab === key}
             aria-controls={`client-panel-${key}`}
             onClick={() => setTab(key)}
-            // On a phone the three share the width (a long label wraps in
+            // On a phone the four share the width (a long label wraps in
             // its own tab) instead of running off the right edge.
             className={`tap flex-1 sm:flex-none justify-center text-center px-2 sm:px-4 py-2 text-sm font-medium sm:whitespace-nowrap border-b-2 -mb-px transition-colors ${
               tab === key ? 'border-navy-900 text-navy-900 dark:border-slate-200 dark:text-slate-50' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
@@ -207,6 +204,12 @@ export function ClientDetailPage() {
           </button>
         ))}
       </div>
+
+      {tab === 'overview' && (
+        <div role="tabpanel" id="client-panel-overview" aria-labelledby="client-tab-overview">
+          <ClientOverview clientId={clientId} data={clientOrders} contacts={contacts} onTab={setTab} onNewOrder={() => setNewOrder(true)} />
+        </div>
+      )}
 
       {tab === 'contacts' && (
         <div role="tabpanel" id="client-panel-contacts" aria-labelledby="client-tab-contacts">
@@ -269,6 +272,12 @@ export function ClientDetailPage() {
         <div role="tabpanel" id="client-panel-orders" aria-labelledby="client-tab-orders">
           <ClientOrdersTab data={clientOrders} />
         </div>
+      )}
+
+      {newOrder && (
+        <Modal title={t('orders.formTitleNew')} onClose={() => setNewOrder(false)}>
+          <OrderForm editing={null} client={client} onClose={() => setNewOrder(false)} />
+        </Modal>
       )}
 
       {printYear != null && (

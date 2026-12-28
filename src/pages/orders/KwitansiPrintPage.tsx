@@ -305,16 +305,16 @@ export function KwitansiPrintPage() {
   }
   const addTerlampir = () => setExtraTerlampir(prev => [...prev, ''])
 
-  if (isLoading) return <div className="print-shell p-8"><LoadingState /></div>
+  if (isLoading) return <div role="main" className="print-shell p-8"><LoadingState /></div>
   // A failed fetch shows Retry rather than "not found" or a wrong payment status.
   if (isError || isOrderError || isAllInvoicesError) {
     return (
-      <div className="print-shell p-8">
+      <div role="main" className="print-shell p-8">
         <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => { refetch(); refetchOrder(); refetchAllInvoices() }} error={invoiceFetchError} back={{ to: '/invoice' }} />
       </div>
     )
   }
-  if (!invoice) return <div className="print-shell p-8"><ErrorState what={t('printSheet.thisInvoice')} notFound back={{ to: '/invoice' }} /></div>
+  if (!invoice) return <div role="main" className="print-shell p-8"><ErrorState what={t('printSheet.thisInvoice')} notFound back={{ to: '/invoice' }} /></div>
 
   // What this receipt is for (see invoiceAmount: a 0% DP is a full payment).
   const isFullInvoice = invoice.type === 'dp' && (invoice.down_payment ?? 0) === 0
@@ -363,7 +363,7 @@ export function KwitansiPrintPage() {
           : 'PELUNASAN BELUM DITERBITKAN'
 
   return (
-    <div className="print-shell">
+    <div role="main" className="print-shell">
       {/* Toolbar — hidden when printing */}
       <PrintToolbar
         title={`Kwitansi — ${invoice.id}`}

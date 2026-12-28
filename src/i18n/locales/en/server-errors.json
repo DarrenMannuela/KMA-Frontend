@@ -223,6 +223,20 @@
     "validEmail": "enter a valid email address",
     "presenceTab": "presence needs a tab id",
     "presenceKind": "presence is for an invoice, delivery or order",
-    "historyKind": "history is for an invoice, delivery or order"
+    "historyKind": "history is for an invoice, delivery or order",
+    "tooManyOrderLines": "Too many items for one order",
+    "orderLineNameMissing": "An item needs a name",
+    "photoLimit": "This delivery already has 20 photos. Delete one first.",
+    "photoNotFound": "Photo not found",
+    "quotationExists": "A quotation with this ID already exists",
+    "quotationOrdered": "This quotation already became an order, so it can't be changed",
+    "quotationStale": "Someone else changed this quotation in the meantime. Refresh the page and try again.",
+    "notesTooLong": "Notes can be up to 5000 characters",
+    "quotationNotFound": "Quotation not found",
+    "quotationTooManyItems": "Too many items for one quotation",
+    "spkTooManyDesigns": "Too many designs for one work sheet",
+    "quotationGone": "This quotation no longer exists. Refresh the page and try again.",
+    "quotationBecame": "This quotation already became order {{id}}",
+    "restoreQuotationTaken": "A quotation {{id}} was added since, so the deleted one can't be put back."
   }
 }

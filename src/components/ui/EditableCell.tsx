@@ -37,6 +37,10 @@ interface EditableCellProps {
    *  (0, 1) for "one cell right". SpreadsheetView owns the actual grid and
    *  resolves this into a .focus() call on the target cell. */
   onNavigate?: (rowDelta: number, colDelta: number) => void
+  /** Ctrl+D or Ctrl+Enter while typing: the grid puts what was typed in this
+   *  cell and in the same column of every selected line, as one change. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same runtime-typed value as `value` above
+  onFill?: (val: any) => void
 }
 
 export function EditableCell({
@@ -52,6 +56,7 @@ export function EditableCell({
   cellRef,
   tabIndex = 0,
   onNavigate,
+  onFill,
 }: EditableCellProps) {
   const { t } = useTranslation()
   const [isEditing, setIsEditing] = useState(false)
@@ -95,10 +100,7 @@ export function EditableCell({
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same runtime-typed value as EditableCellProps above
-  const commit = (raw: any) => {
-    if (committed.current) return
-    committed.current = true
-    setIsEditing(false)
+  const parse = (raw: any) => {
     // A <select> returns strings; use the matching option's own value so numeric
     // fields (supplier_id) stay numbers.
     let value = raw
@@ -115,6 +117,15 @@ export function EditableCell({
       // non-nullable field like supplier_id/unit.
       value = matched ? matched.value : initialValue
     }
+    return value
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same runtime-typed value as EditableCellProps above
+  const commit = (raw: any) => {
+    if (committed.current) return
+    committed.current = true
+    setIsEditing(false)
+    const value = parse(raw)
     if (value !== initialValue && !(value === '' && (initialValue === null || initialValue === undefined))) {
       onSave(value)
     }
@@ -139,6 +150,16 @@ export function EditableCell({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (onFill && (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'Enter' || e.key.toLowerCase() === 'd')) {
+      e.preventDefault()
+      e.stopPropagation()
+      committed.current = true
+      setIsEditing(false)
+      onFill(parse(val))
+      // Back on this cell once it's drawn again as text.
+      requestAnimationFrame(() => onNavigate?.(0, 0))
+      return
+    }
     if (e.key === 'Enter') {
       // Commit-then-move-down mirrors Excel: Enter confirms the cell and
       // advances to the next row, same column (Shift+Enter goes up
@@ -251,7 +272,7 @@ export function EditableCell({
       // doesn't exist; on a mouse/trackpad it only shows on hover, so a dense table
       // of many editable cells doesn't read as a grid of boxes at rest. The focus
       // border marks the active cell.
-      className="group/cell px-2.5 py-1.5 min-h-[2rem] cursor-cell border border-transparent [border-bottom-style:dotted] [@media(hover:none)]:border-b-slate-200 dark:[@media(hover:none)]:border-b-navy-700 hover:border-slate-300 hover:bg-slate-50 hover:[border-bottom-style:solid] dark:hover:border-navy-600 dark:hover:bg-white/5 focus:outline-none focus:border-navy-400 focus:bg-navy-50/50 dark:focus:bg-navy-800/50 focus:[border-bottom-style:solid] transition-colors break-words"
+      className="group/cell relative px-2.5 py-1.5 min-h-[2rem] cursor-cell border border-transparent [border-bottom-style:dotted] [@media(hover:none)]:border-b-slate-200 dark:[@media(hover:none)]:border-b-navy-700 hover:border-slate-300 hover:bg-slate-50 hover:[border-bottom-style:solid] dark:hover:border-navy-600 dark:hover:bg-white/5 focus:outline-none focus:border-navy-400 focus:bg-navy-50/50 dark:focus:bg-navy-800/50 focus:[border-bottom-style:solid] transition-colors break-words"
     >
       {isEmpty
         ? placeholder != null
@@ -259,8 +280,11 @@ export function EditableCell({
           // No placeholder of its own: a faint dash at rest (a column of
           // "click to fill" read as clutter), the hint on hover or focus.
           : <>
-              <span aria-hidden className="text-slate-300 group-hover/cell:hidden group-focus/cell:hidden dark:text-navy-600">—</span>
-              <span className="hidden group-hover/cell:inline group-focus/cell:inline text-slate-500 italic whitespace-nowrap dark:text-slate-400">{t('cells.clickToFill')}</span>
+              <span aria-hidden className="text-slate-300 group-hover/cell:invisible group-focus/cell:invisible dark:text-navy-600">—</span>
+              {/* Over the dash, taking no room of its own: the hint used to
+                  widen the column on hover, which could move the cell out from
+                  under the pointer, back again, and so on, and lose the click. */}
+              <span className="absolute inset-y-0 left-2.5 right-1 hidden items-center group-hover/cell:flex group-focus/cell:flex text-xs text-slate-500 italic dark:text-slate-400"><span className="truncate">{t('cells.clickToFill')}</span></span>
             </>
         : (format ? format(initialValue) : initialValue)}
     </div>

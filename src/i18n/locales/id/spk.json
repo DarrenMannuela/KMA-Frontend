@@ -1,0 +1,70 @@
+{
+  "spk": {
+    "print": "Cetak SPK",
+    "hint": "Lembar kerja untuk bengkel: barang per ukuran, desain, tenggat dan catatan, tanpa harga",
+    "designs": {
+      "button": "Desain ({{count}})",
+      "title": "Desain di SPK ini",
+      "hint": "Pilih bordir dan sablon untuk pesanan ini. Selama belum dipilih, SPK memakai desain yang tertulis di baris Kas Bon pesanan ini.",
+      "noneYet": "Belum ada desain. Tambahkan di halaman pemasok bordir atau sablon.",
+      "save": "Simpan ({{count}})",
+      "followKasBon": "Ikuti Kas Bon"
+    },
+    "notes": {
+      "label": "Catatan untuk bengkel",
+      "placeholder": "Catatan untuk bengkel: bahan, benang, kemasan…",
+      "saved": "Tersimpan"
+    },
+    "steps": {
+      "label": "Tahap proses",
+      "hint": "Satu baris tiap tahap di tabel yang diparaf bengkel, pisahkan dengan koma. Kosong: tanpa tabel."
+    }
+  },
+  "photoViewer": {
+    "of": "{{n}} dari {{count}}",
+    "fullSize": "Buka ukuran penuh",
+    "previous": "Foto sebelumnya",
+    "next": "Foto berikutnya",
+    "failed": "Foto ini tidak bisa dimuat.",
+    "open": "Lihat foto",
+    "openOf": "Foto {{name}}"
+  },
+  "deliveryPhotos": {
+    "titleDO": "DO bertanda tangan",
+    "titleSJ": "Surat Jalan bertanda tangan",
+    "none": "Belum ada foto. Ambil setelah klien menandatanganinya.",
+    "add": "Tambah foto",
+    "count_other": "{{count}} foto",
+    "sending": "Mengirim {{n}} dari {{count}}…",
+    "added_other": "{{count}} foto disimpan",
+    "unreadable": "{{name}} tidak terbaca sebagai foto. Pakai JPG atau PNG.",
+    "open": "Foto {{n}}, {{when}}",
+    "has_other": "Ada {{count}} foto surat yang ditandatangani"
+  },
+  "crudToasts": {
+    "labels": {
+      "photo": "Foto",
+      "quotation": "Penawaran"
+    }
+  },
+  "history": {
+    "photoAdded": "{{who}} menambah foto",
+    "photoRemoved": "{{who}} menghapus foto",
+    "photoRestored": "{{who}} mengembalikan foto (Urungkan)",
+    "fields": {
+      "work_notes": "Catatan SPK",
+      "work_designs": "Desain SPK",
+      "quotation": "Dari penawaran"
+    }
+  },
+  "printLayout": {
+    "doc": {
+      "spk": "SPK",
+      "sph": "Penawaran"
+    },
+    "logoHint": {
+      "spk": "Di samping nama perusahaan, atau di tengah di atasnya.",
+      "sph": "Di samping nama perusahaan, atau di tengah di atasnya."
+    }
+  }
+}

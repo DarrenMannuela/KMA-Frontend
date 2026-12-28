@@ -121,7 +121,7 @@ export function KasBonPrintPage() {
   let lastMonthKey: string | null = null
 
   return (
-    <div className="print-shell">
+    <div role="main" className="print-shell">
       <PrintToolbar title={title} onBack={back} onPrint={() => window.print()} />
 
       {/* The page is a fixed physical width (A4); on a phone or tablet it's

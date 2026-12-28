@@ -1,0 +1,73 @@
+{
+  "spk": {
+    "print": "Print SPK",
+    "hint": "The work sheet for the workshop: items by size, designs, deadline and notes, without prices",
+    "designs": {
+      "button": "Designs ({{count}})",
+      "title": "Designs on this SPK",
+      "hint": "Pick the bordir and sablon for this order. Until you pick any, the SPK shows the designs named on the order's Kas Bon lines.",
+      "noneYet": "No designs yet. Add them on a bordir or sablon supplier's page.",
+      "save": "Save ({{count}})",
+      "followKasBon": "Follow the Kas Bon"
+    },
+    "notes": {
+      "label": "Notes for the workshop",
+      "placeholder": "Notes for the workshop: fabric, thread, packing…",
+      "saved": "Saved"
+    },
+    "steps": {
+      "label": "Process steps",
+      "hint": "One row each in the table the workshop signs, split by commas. Empty: no table."
+    }
+  },
+  "photoViewer": {
+    "of": "{{n}} of {{count}}",
+    "fullSize": "Open full size",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "failed": "This photo couldn't be loaded.",
+    "open": "See the photo",
+    "openOf": "Photo of {{name}}"
+  },
+  "deliveryPhotos": {
+    "titleDO": "Signed DO",
+    "titleSJ": "Signed Surat Jalan",
+    "none": "No photo yet. Take one once the client has signed.",
+    "add": "Add photo",
+    "count_one": "{{count}} photo",
+    "count_other": "{{count}} photos",
+    "sending": "Sending {{n}} of {{count}}…",
+    "added_one": "Photo saved",
+    "added_other": "{{count}} photos saved",
+    "unreadable": "{{name}} couldn't be read as a photo. Use a JPG or PNG.",
+    "open": "Photo {{n}}, {{when}}",
+    "has_one": "Has a photo of the signed paper",
+    "has_other": "Has {{count}} photos of the signed paper"
+  },
+  "crudToasts": {
+    "labels": {
+      "photo": "Photo",
+      "quotation": "Quotation"
+    }
+  },
+  "history": {
+    "photoAdded": "{{who}} added a photo",
+    "photoRemoved": "{{who}} removed a photo",
+    "photoRestored": "{{who}} brought a photo back (Undo)",
+    "fields": {
+      "work_notes": "SPK notes",
+      "work_designs": "SPK designs",
+      "quotation": "From quotation"
+    }
+  },
+  "printLayout": {
+    "doc": {
+      "spk": "SPK",
+      "sph": "Quotation"
+    },
+    "logoHint": {
+      "spk": "Beside the company name, or centred above it.",
+      "sph": "Beside the company name, or centred above it."
+    }
+  }
+}

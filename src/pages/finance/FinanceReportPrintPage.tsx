@@ -139,7 +139,7 @@ export function FinanceReportPrintPage() {
   const margin = t.invoiced ? Math.round((t.profit / t.invoiced) * 100) : null
 
   return (
-    <div className="print-shell">
+    <div role="main" className="print-shell">
       {/* Toolbar — hidden when printing */}
       {/* The bar's title is in the app's language; the sheet's own heading prints as before. */}
       <PrintToolbar title={tr(isYear ? 'printPages.reportYear' : 'printPages.reportMonth', { period: periodLabel(period) })} onBack={back} onPrint={() => window.print()} />

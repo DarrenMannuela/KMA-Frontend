@@ -1044,17 +1044,17 @@ export function InvoicePrintPage({ invoiceList }: {
 
   // In the print page's own frame (dark around the paper in dark mode), like
   // the kwitansi and the DO / SJ.
-  if (invoiceLoading) return <div className="print-shell p-8"><LoadingState /></div>
+  if (invoiceLoading) return <div role="main" className="print-shell p-8"><LoadingState /></div>
   // A failed fetch shows Retry, not "Invoice not found"; only the server
   // saying so (a 404: deleted, or an old link) shows that, with the way back.
   if (invoiceError) {
     return (
-      <div className="print-shell p-8">
+      <div role="main" className="print-shell p-8">
         <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => refetchInvoice()} error={invoiceFetchError} back={{ to: '/invoice' }} />
       </div>
     )
   }
-  if (!invoice) return <div className="print-shell p-8"><ErrorState what={t('printSheet.thisInvoice')} notFound back={{ to: '/invoice' }} /></div>
+  if (!invoice) return <div role="main" className="print-shell p-8"><ErrorState what={t('printSheet.thisInvoice')} notFound back={{ to: '/invoice' }} /></div>
 
   // Live, not this invoice's own (possibly stale) down_payment — see allInvoices
   // above. For a DP invoice this is itself, so nothing changes there; only a
@@ -1633,7 +1633,7 @@ export function InvoicePrintPage({ invoiceList }: {
   )
 
   return (
-    <div className="print-shell">
+    <div role="main" className="print-shell">
       {/* Toolbar (screen only); wraps on narrow screens. */}
       <PrintToolbar
         // Back to where it was opened from (an order), else the invoice list.

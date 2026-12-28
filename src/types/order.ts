@@ -9,10 +9,17 @@ export interface Order {
                               // record is later renamed or removed.
   po_number: string | null
   date: string        // ISO date string
+  /** The day the client needs it delivered by, if one was agreed. */
+  deadline?: string | null
   /** Set while the order is cancelled (null/absent = active), with the
    *  reason given, if any. Its unpaid invoices are "cancelled" with it. */
   cancelled_at?: string | null
   cancel_reason?: string | null
+  /** What the workshop should know, on its work sheet (SPK). */
+  work_notes?: string | null
+  /** The bordir and sablon designs on its work sheet, by SupplierDesign id.
+   *  null: nobody chose, so it shows the ones its Kas Bon lines name. */
+  work_designs?: number[] | null
 }
 
 // ─── Matches dto/Items.go ─────────────────────────────────────────────────────
@@ -28,8 +35,13 @@ export interface Item {
 }
 
 // ─── Request / Create DTOs ────────────────────────────────────────────────────
-export type CreateOrderRequest = Order
-export type UpdateOrderRequest = Partial<CreateOrderRequest>
+/** A repeat order is made with its items in one go: all saved, or nothing. */
+export type CreateOrderRequest = Order & {
+  items?: Omit<Item, 'id' | 'order_id' | 'sub_total'>[]
+  /** The quotation it came from, which is marked as having become it. */
+  quotation_id?: string
+}
+export type UpdateOrderRequest = Partial<Order>
 
 export type CreateItemRequest = Omit<Item, 'id'>
 export type UpdateItemRequest = Partial<CreateItemRequest>

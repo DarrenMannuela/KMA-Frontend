@@ -2,8 +2,6 @@ import i18n from '@/i18n/config'
 import type { Invoice } from '@/types'
 import { todayISODate, localDay } from '@/utils/MonthUtils'
 
-export interface OrderStatus { label: string; className: string }
-
 // Colour by meaning (Carbon's status semantics): grey = not started, blue =
 // in progress, red only for a real problem (an invoice past its due date),
 // green = done. Always with its words, never colour alone.
@@ -16,12 +14,14 @@ const TONE = {
   cancelled: 'badge-slate line-through decoration-slate-400',
 }
 
+export interface OrderStatus { label: string; className: string; tone: keyof typeof TONE }
+
 /** An unpaid invoice whose due date has gone by (from the day after it). */
 export const isPastDue = (inv: Pick<Invoice, 'status' | 'due_date'>) =>
   inv.status === 'unpaid' && !!inv.due_date && localDay(inv.due_date) < todayISODate()
 
 const status = (key: string, tone: keyof typeof TONE): OrderStatus =>
-  ({ label: i18n.t(`dashboardKpi.paymentStatus.${key}`), className: TONE[tone] })
+  ({ label: i18n.t(`dashboardKpi.paymentStatus.${key}`), className: TONE[tone], tone })
 
 /** Where an order's payment stands, from its DP and pelunasan invoices. */
 export function orderPaymentStatus(orderId: string, invoices: Invoice[], cancelled = false): OrderStatus {

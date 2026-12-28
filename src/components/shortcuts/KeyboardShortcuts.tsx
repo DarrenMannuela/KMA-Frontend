@@ -4,11 +4,12 @@ import { useAuth } from '@/contexts/auth'
 import { anyDialogOpen } from '@/hooks/useDialog'
 import { isTyping } from '@/utils/isTyping'
 import { findMarked, inCell } from '@/utils/shortcuts'
+import { AREAS, USERS_AREA } from '@/components/layout/areas'
 import { JumpTo } from './JumpTo'
 import { ShortcutsHelp } from './ShortcutsHelp'
 
-// The sidebar's areas, in its order: 1 to 4 (5, Users, for admins).
-const AREAS = ['/', '/orders', '/delivery', '/finance', '/admin/users']
+// 1 to 4 (5, Users, for admins).
+const AREA_KEYS = [...AREAS, USERS_AREA].map(a => a.path)
 
 /** The app-wide keyboard shortcuts, once signed in:
  *  - Ctrl+K / ⌘K: Jump to (any page, order, invoice, client, delivery);
@@ -49,7 +50,7 @@ export function KeyboardShortcuts() {
       if (key === '?') { e.preventDefault(); openHelp(); return }
       if (e.shiftKey) return
 
-      const area = /^[1-5]$/.test(key) ? AREAS[Number(key) - 1] : undefined
+      const area = /^[1-5]$/.test(key) ? AREA_KEYS[Number(key) - 1] : undefined
       if (area) {
         if (area === '/admin/users' && !isAdmin) return
         e.preventDefault()
