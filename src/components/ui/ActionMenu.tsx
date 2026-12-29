@@ -33,7 +33,7 @@ export function ActionMenu({ label, children, className = '' }: { label: string;
       </button>
       {open && (isMobile ? <MenuSheet label={label} onClose={() => setOpen(false)}>{children}</MenuSheet> : (
         <div onClick={() => setOpen(false)}
-          className="absolute right-0 top-[calc(100%+0.375rem)] z-30 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] fade-in dark:border-navy-700 dark:bg-navy-900 dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)]">
+          className="absolute right-0 top-[calc(100%+0.375rem)] z-30 w-56 rounded-2xl border border-transparent bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] fade-in dark:border-navy-700 dark:bg-navy-900 dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)]">
           {children}
         </div>
       ))}

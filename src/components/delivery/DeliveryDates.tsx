@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { CalendarClock, PackageCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PhoneFact } from '@/components/ui/phone'
+import { SOLID, type TileLook } from '@/components/ui/tileLook'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Delivery, Order } from '@/types'
@@ -40,24 +41,25 @@ export function DeliveryDates({ delivery, order, onMove, onMark }: {
   }
 
   return (
-    <div className={`card fade-up grid divide-y divide-slate-100 dark:divide-navy-800 ${order ? 'dock:grid-cols-2 dock:divide-x dock:divide-y-0' : ''}`}>
-      <Row icon={CalendarClock} label={t('deliveryDate.label', { doc })}
+    <div className="card fade-up flex flex-col justify-center gap-4 p-5">
+      <Row icon={CalendarClock} look={passed ? 'gold' : 'sky'} label={t('deliveryDate.label', { doc })}
         value={delivery.date ? long(delivery.date) : '—'}
         note={away == null ? null : <span className={passed ? 'text-amber-700 dark:text-amber-400' : ''}><DayAway days={away} /></span>}
         action={<button type="button" className="btn-secondary btn-sm shrink-0" aria-label={t('deliveryDate.changeOf', { doc })} onClick={onMove}>{t('deliveryDate.change')}</button>} />
       {order && (
-        <Row icon={PackageCheck} label={t('delivered.ofOrder', { id: order.id })} done={!waiting}
+        <Row icon={PackageCheck} look="sand" label={t('delivered.ofOrder', { id: order.id })} done={!waiting}
           value={order.delivered_at ? t('delivered.on', { date: format(new Date(order.delivered_at), 'd MMM yyyy', { locale }) }) : t('delivered.notYet')}
           action={order.delivered_at
-            ? <button type="button" className="btn-ghost btn-sm shrink-0" aria-label={t('delivered.change')} onClick={onMark}>{t('common.edit')}</button>
+            ? <button type="button" className="btn-secondary btn-sm shrink-0" aria-label={t('delivered.change')} onClick={onMark}>{t('common.edit')}</button>
             : <button type="button" className="btn-secondary btn-sm shrink-0" onClick={onMark}>{t('delivered.mark')}</button>} />
       )}
     </div>
   )
 }
 
-function Row({ icon: Icon, label, value, note, done = false, action }: {
+function Row({ icon: Icon, look, label, value, note, done = false, action }: {
   icon: LucideIcon
+  look: TileLook
   label: string
   value: string
   note?: React.ReactNode
@@ -65,13 +67,13 @@ function Row({ icon: Icon, label, value, note, done = false, action }: {
   action: React.ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3 p-3.5 sm:p-4">
-      <Icon size={18} aria-hidden className={`shrink-0 ${done ? 'text-green-600 dark:text-green-400' : 'text-navy-500 dark:text-navy-300'}`} />
+    <div className="flex items-center gap-3">
+      <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${SOLID[done ? 'sage' : look]}`}><Icon size={18} strokeWidth={2.25} /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
-        <p className={`text-sm font-medium ${done ? 'text-green-700 dark:text-green-400' : 'text-navy-900 dark:text-slate-50'}`}>
+        <p className="text-xs text-slate-600 dark:text-slate-300">{label}</p>
+        <p className={`text-base font-semibold leading-6 ${done ? 'text-green-700 dark:text-green-400' : 'text-navy-900 dark:text-slate-50'}`}>
           {value}
-          {note && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{note}</span>}
+          {note && <span className="block text-xs font-normal leading-4 text-slate-600 dark:text-slate-300">{note}</span>}
         </p>
       </div>
       {action}

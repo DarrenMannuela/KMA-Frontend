@@ -2,19 +2,22 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
-import { FileSignature, Printer } from 'lucide-react'
+import { Ban, CalendarX2, Check, FileSignature, Hourglass, Printer, type LucideIcon } from 'lucide-react'
 import { QuotationForm } from '@/components/quotations/QuotationForm'
 import { QuotationStatus } from '@/components/quotations/QuotationStatus'
+import { PocketHead } from '@/components/finance/PocketHead'
 import { CompanyCell } from '@/components/ui/CompanyCell'
 import { OpenLink } from '@/components/ui/OpenLink'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { FilterChips } from '@/components/ui/FilterChips'
+import { PictureTile } from '@/components/ui/PictureTile'
+import type { TileLook } from '@/components/ui/tileLook'
 import { quotationHooks } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import type { Quotation } from '@/types'
 import { formatRp } from '@/utils/money'
-import { isOpenQuotation, newestQuotations, quotationDaysLeft, quotationState, quotationTotal } from '@/utils/quotation'
+import { isOpenQuotation, newestQuotations, quotationDaysLeft, quotationState, quotationTotal, type QuotationState } from '@/utils/quotation'
 
 const FILTERS = ['all', 'open', 'ordered', 'declined'] as const
 type Filter = typeof FILTERS[number]
@@ -22,6 +25,15 @@ const FILTER_KEY = 'quotations-filter'
 
 const matches = (q: Quotation, f: Filter) =>
   f === 'all' || (f === 'open' ? isOpenQuotation(q) : quotationState(q) === f)
+
+/** On a phone: what became of an offer, as the colour and sign of its picture
+ *  (its filter pill has the same). */
+const SIGN: Record<QuotationState, { look: TileLook; icon: LucideIcon }> = {
+  waiting:  { look: 'gold', icon: Hourglass },
+  expired:  { look: 'rose', icon: CalendarX2 },
+  ordered:  { look: 'sage', icon: Check },
+  declined: { look: 'sand', icon: Ban },
+}
 
 /** The price offers sent to clients, and what became of each. */
 export function QuotationsPage() {
@@ -40,6 +52,7 @@ export function QuotationsPage() {
   }
   const rows = useMemo(() => newestQuotations(data ?? []), [data])
   const shown = rows.filter(q => matches(q, filter))
+  const waiting = rows.filter(isOpenQuotation)
   const day = (d: string) => format(new Date(d), 'dd MMM yyyy', { locale })
   const open = (id: string) => `/quotations/${encodeURIComponent(id)}`
 
@@ -54,6 +67,10 @@ export function QuotationsPage() {
   return (
     <CrudPage<Quotation>
       title={t('quotations.title')}
+      phoneHead={<PocketHead title={t('quotations.title')} back={{ to: '/orders', label: t('orders.backToOrders') }} picture="quote" amount={formatRp(waiting.reduce((n, q) => n + quotationTotal(q), 0))}
+        note={waiting.length ? t('phoneOrders.offers', { count: waiting.length }) : t('phoneOrders.noOffers')} />}
+      tableLead
+      phoneLead={(q, size) => { const s = SIGN[quotationState(q)]; return <PictureTile name="quote" look={s.look} mark={s.icon} size={size} /> }}
       icon={FileSignature}
       data={shown}
       isLoading={isLoading}
@@ -62,7 +79,7 @@ export function QuotationsPage() {
       searchKeys={['id', 'company', 'attention', 'order_id']}
       subBar={!rows.length ? undefined : (
         <FilterChips label={t('quotations.filter')} value={filter} all="all" onChange={setFilter}
-          chips={FILTERS.map(f => ({ value: f, label: t(`quotations.filters.${f}`), count: rows.filter(q => matches(q, f)).length }))} />
+          chips={FILTERS.map(f => ({ ...(f === 'all' ? {} : SIGN[f === 'open' ? 'waiting' : f]), value: f, label: t(`quotations.filters.${f}`), count: rows.filter(q => matches(q, f)).length }))} />
       )}
       emptyFilter={filter !== 'all' && rows.length ? { title: t('quotations.noneHere'), action: t('quotations.showAll'), onAction: () => setFilter('all') } : null}
       searchHint={query => {

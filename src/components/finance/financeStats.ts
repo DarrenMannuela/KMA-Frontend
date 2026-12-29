@@ -175,7 +175,7 @@ export interface OrderStat {
   order: Order
   client: string
   clientId: number | null
-  value: number      // what the order's items are worth
+  value: number      // what the order's items are worth (a cancelled one: only what was paid on it)
   invoiced: number
   paid: number
   costs: number      // Kas Bon lines linked to it
@@ -198,9 +198,18 @@ export function orderStats(orders: Order[], items: Item[], invoices: Invoice[], 
     s.paid += isPaid(inv) ? invoiceAmount(inv, invoices) : Math.min(invoiceAmount(inv, invoices), byLines.get(inv.id) ?? 0)
   }
   for (const c of costs) { if (c.order_id) { const s = out.get(c.order_id); if (s) s.costs += c.total } }
-  for (const s of out.values()) s.profit = s.value - s.costs
+  for (const s of out.values()) {
+    // Cancelled: its items won't be sold. What was paid on it before stays (it
+    // was received), and so does what was spent.
+    if (s.order.cancelled_at) s.value = s.invoiced
+    s.profit = s.value - s.costs
+  }
   return out
 }
+
+/** Whether an order belongs in the lists per order and per client: a cancelled
+ *  one only while money was paid or spent on it. */
+export const countsInFinance = (s: OrderStat) => !s.order.cancelled_at || s.value > 0 || s.costs > 0
 
 export interface ClientStat { key: string; clientId: number | null; name: string; orders: number; value: number; invoiced: number; costs: number; profit: number; outstanding: number }
 
@@ -212,7 +221,7 @@ export function clientStats(stats: OrderStat[], open: Receivable[], orders: Orde
   }
   for (const s of stats) {
     const c = get(s.clientId != null ? `c${s.clientId}` : `n${s.client}`, s.client, s.clientId)
-    c.orders += 1
+    if (!s.order.cancelled_at) c.orders += 1
     c.value += s.value
     c.invoiced += s.invoiced
     c.costs += s.costs

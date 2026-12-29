@@ -1,0 +1,16 @@
+{
+  "phoneOrders": {
+    "comingUp": "Closest dates",
+    "offers_one": "{{count}} waiting for an answer",
+    "offers_other": "{{count}} waiting for an answer",
+    "noOffers": "None waiting for an answer",
+    "itemsIn_one": "in {{count}} order",
+    "itemsIn_other": "in {{count}} orders",
+    "clients_one": "{{count}} client",
+    "clients_other": "{{count}} clients",
+    "withRunning_one": "{{count}} with an order running",
+    "withRunning_other": "{{count}} with orders running",
+    "allPaid": "Every invoice is paid",
+    "value": "Order value"
+  }
+}

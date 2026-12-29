@@ -21,7 +21,7 @@ export function PageHeader({ title, subtitle, actions }: {
       <h2 className="sr-only">{title}</h2>
       {/* Takes the rest of the row and wraps, so nothing is cut off. */}
       <div className="flex-1 basis-48 min-w-0">
-        {subtitle && <p className="text-slate-500 text-sm dark:text-slate-400">{subtitle}</p>}
+        {subtitle && <p className="text-slate-600 text-sm dark:text-slate-300">{subtitle}</p>}
       </div>
       {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -44,9 +44,9 @@ export function Card({ id, title, icon: Icon, actions, actionsFullOnPhone = fals
   return (
     <section id={id} className={`card ${className}`}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
+        <div className="flex flex-wrap items-center gap-2 px-5 pt-5">
           {Icon && <Icon className="w-4 h-4 text-navy-500" />}
-          {title && <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-100">{title}</h3>}
+          {title && <h3 className="section-title">{title}</h3>}
           {actions && <div className={`ml-auto flex flex-wrap items-center gap-2 ${actionsFullOnPhone ? 'w-full sm:w-auto' : ''}`}>{actions}</div>}
         </div>
       )}

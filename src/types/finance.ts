@@ -61,15 +61,6 @@ export interface OperationRow {
 }
 
 // ─── Request / Create DTOs ────────────────────────────────────────────────────
-export type CreateFinanceHeaderRequest = FinanceHeader
-export type UpdateFinanceHeaderRequest = Partial<CreateFinanceHeaderRequest>
-
-export type CreateProductionItemRequest = Omit<ProductionItem, 'id' | 'supplier'>
-export type UpdateProductionItemRequest = Partial<CreateProductionItemRequest>
-
-export type CreateOperationItemRequest = Omit<OperationItem, 'id'>
-export type UpdateOperationItemRequest = Partial<CreateOperationItemRequest>
-
 // What the spreadsheet / quick-add UI submits — the hooks layer splits
 // these into a FinanceHeader + item under the hood.
 export type CreateProductionRowRequest = Omit<ProductionRow, 'id' | 'order_id'> & { order_id?: string | null }
@@ -141,12 +132,6 @@ export interface BuktiKasRow {
   order_id: string | null       // item-level: the order this cash was received for
   invoice_id: string | null     // item-level: the invoice this cash pays (it's then paid by it)
 }
-
-export type CreateBuktiKasHeaderRequest = BuktiKasHeader
-export type UpdateBuktiKasHeaderRequest = Partial<CreateBuktiKasHeaderRequest>
-
-export type CreateBuktiKasItemRequest = Omit<BuktiKasItem, 'id'>
-export type UpdateBuktiKasItemRequest = Partial<CreateBuktiKasItemRequest>
 
 export type CreateBuktiKasRowRequest = Omit<BuktiKasRow, 'id' | 'order_id' | 'invoice_id'> & { order_id?: string | null; invoice_id?: string | null }
 

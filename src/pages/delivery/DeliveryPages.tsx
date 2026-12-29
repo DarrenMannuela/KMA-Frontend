@@ -3,14 +3,17 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { arrivalOrder } from '@/hooks/useCreateOnArrival'
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Truck, RotateCcw, Printer, Building2, CalendarClock, Camera } from 'lucide-react'
+import { Truck, RotateCcw, Printer, Building2, CalendarClock, CalendarDays, Camera, Check, FileText, type LucideIcon } from 'lucide-react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { Form, FormField, UppercaseField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
 import { FilterChips } from '@/components/ui/FilterChips'
+import { mostlyOf } from '@/components/ui/garments'
+import { PictureTile } from '@/components/ui/PictureTile'
+import type { TileLook } from '@/components/ui/tileLook'
 import { DayAway } from '@/components/delivery/DeliveryDates'
-import { deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks, useDeliveryPhotos, useOrderStandings } from '@/hooks'
+import { useOrderRemainingItems, deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks, useDeliveryPhotos, useOrderStandings } from '@/hooks'
 import { useDeliveryDate } from '@/hooks/useDeliveryDate'
 import { useListView } from '@/hooks/useListView'
 import { ShopCalendar } from '@/components/orders/ShopCalendar'
@@ -262,13 +265,21 @@ export function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: 
 
   const idPlaceholder = type === 'DO' ? '01/KMA/DO/26' : '01/KMA/SJ/26'
 
-  const handleSubmit = () => {
+  // An order whose items are all on a DO already: said once it's picked, and
+  // asked on saving (the second DO was made without a word, and empty).
+  const contents = useOrderRemainingItems(!editing && type === 'DO' ? form.order_id : null)
+  const allSent = contents.length > 0 && contents.every(i => i.remaining === 0)
+  const sentOn = allSent ? deliveries.filter(d => d.order_id === form.order_id && d.type === 'DO').map(d => d.id).join(', ') : ''
+  const [askAllSent, setAskAllSent] = useState(false)
+
+  const handleSubmit = (sure = false) => {
       if (!form.id.trim()) return
       if (idAlreadyExists) return
       if (type === 'DO' && !form.order_id) return
       if (!form.company?.trim()) return
       if (!form.address?.trim()) return
       if (!form.date) return
+      if (allSent && !sure) { setAskAllSent(true); return }
       const payload = {
         ...form,
         id: form.id.trim(),
@@ -309,8 +320,9 @@ export function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: 
 
   const busy = create.isPending || update.isPending
 
-  return (
-    <Form onSubmit={handleSubmit} className="space-y-4">
+  return (<>
+    {askAllSent && <ConfirmDialog message={t('nothingLeft.ask', { order: form.order_id, docs: sentOn })} confirmLabel={t('nothingLeft.make')} onConfirm={() => { setAskAllSent(false); handleSubmit(true) }} onCancel={() => setAskAllSent(false)} />}
+    <Form onSubmit={() => handleSubmit()} className="space-y-4">
       {/* Type selector */}
       {!editing && (
         // Two cards side by side, each with what it's for: the dropdown's
@@ -345,9 +357,11 @@ export function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: 
             <option value="">{t('delivery.form.selectOrder')}</option>
             {orders.filter(o => !o.cancelled_at || o.id === form.order_id).map(o => <option key={o.id} value={o.id}>{o.id} — {o.company}</option>)}
           </select>
-          <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
+          {allSent ? (
+            <p role="status" className="text-sm text-amber-700 mt-1.5 dark:text-amber-400">{t('nothingLeft.note', { docs: sentOn })}</p>
+          ) : <p className="text-xs text-slate-500 mt-1 dark:text-slate-400">
             {t('delivery.form.doOrderHint')}
-          </p>
+          </p>}
         </FormField>
       )}
 
@@ -502,7 +516,7 @@ export function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: 
         <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
     </Form>
-  )
+  </>)
 }
 
 const VIEWS: ListView[] = ['list', 'calendar']
@@ -512,6 +526,11 @@ const NO_INVOICES: Invoice[] = []
 
 type Near = 'passed' | 'today' | 'coming'
 const NEAR: Near[] = ['passed', 'today', 'coming']
+const WHEN_LOOK: Record<Near, { look: TileLook; icon: LucideIcon }> = {
+  passed: { look: 'gold', icon: CalendarClock },
+  today: { look: 'navy', icon: Truck },
+  coming: { look: 'sky', icon: CalendarDays },
+}
 
 export function DeliveryPage() {
   const { t } = useTranslation()
@@ -591,10 +610,25 @@ export function DeliveryPage() {
     )
   }
 
+  // A phone's row: what's in it, blue on its way, green once its order has
+  // arrived, amber when its day has gone by with nobody saying so.
+  const arrived = new Set(orders.filter(o => o.delivered_at).map(o => o.id))
+  const picture = (r: Delivery, size?: number) => {
+    const own = (lines ?? []).filter(l => l.delivery_id === r.id)
+    const [look, sign] = r.type !== 'DO' ? ['sand', FileText] as const
+      : r.order_id && arrived.has(r.order_id) ? ['sage', Check] as const
+      : whenOf(r) === 'passed' ? ['gold', CalendarClock] as const : ['sky', Truck] as const
+    return <PictureTile name={r.type !== 'DO' ? 'quote' : own.length ? mostlyOf(own) : 'box'} look={look} mark={sign} size={size} />
+  }
+
   return (<>
     <CrudPage<Delivery>
       title={t('delivery.title')}
       icon={Truck}
+      phoneCard
+      tableLead
+      phoneLead={picture}
+      phoneGroup={r => r.date ? format(new Date(r.date), 'MMMM yyyy', { locale: dateLocale }) : t('delivery.columns.date')}
       data={calendar ? sorted : rows}
       isLoading={isLoading || (calendar && !ready)}
       isError={isError}
@@ -605,7 +639,7 @@ export function DeliveryPage() {
       subBar={!calendar && chips.length ? (
           <FilterChips label={t('deliveryDate.filter')} value={when} all="all" onChange={setWhen}
             chips={[{ value: 'all', label: t('deliveryDate.all'), count: sorted?.length ?? 0 },
-              ...chips.map(w => ({ value: w, label: t(`deliveryDate.when.${w}`), count: tally[w], title: t(`deliveryDate.whenHints.${w}`), urgent: w === 'passed' }))]} />
+              ...chips.map(w => ({ ...WHEN_LOOK[w], value: w, label: t(`deliveryDate.when.${w}`), count: tally[w], title: t(`deliveryDate.whenHints.${w}`), urgent: w === 'passed' }))]} />
         ) : undefined}
       // One looked up by number or name is shown as a row (see Orders).
       searchAsList={calendar}
@@ -660,7 +694,7 @@ export function DeliveryPage() {
         { header: t('delivery.columns.address'),         key: 'address', card: 'sheet', wideOnly: 'lg', render: r => <span className="block text-slate-600 xl:min-w-[10rem] table-clamp-3 dark:text-slate-300" title={r.address}>{r.address}</span> },
         { header: t('delivery.columns.date'),            key: 'date', card: 'badge',           wideOnly: 'xl', render: dayCell,
           // Its day, in amber once it has gone by and nobody has said it arrived.
-          cardRender: r => r.date ? <span className={whenOf(r) === 'passed' ? 'text-amber-700 dark:text-amber-400' : ''}>{day(r.date)}</span> : null },
+          cardRender: r => r.date ? <span className={whenOf(r) === 'passed' ? 'font-medium text-amber-700 dark:text-amber-400' : ''}>{format(new Date(r.date), 'EEE, d MMM', { locale: dateLocale })}</span> : null },
       ]}
       formTitle={e => e ? t('delivery.formTitleEdit') : t('delivery.formTitleNew')}
       renderForm={(editing, onClose) => <DeliveryForm editing={editing} initialOrderId={editing ? null : forOrder} onPrefilled={() => setForOrder(null)} onClose={onClose} />}

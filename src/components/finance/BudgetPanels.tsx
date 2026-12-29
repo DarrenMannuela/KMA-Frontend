@@ -6,6 +6,7 @@ import { Form, FormField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
 import { PhoneList, PhoneRow } from '@/components/ui/phone'
+import { PictureTile } from '@/components/ui/PictureTile'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { niceName } from '@/utils/niceName'
 import {
@@ -14,6 +15,7 @@ import {
 import { suggestNextKasBonId } from '@/utils/KasBonId'
 import { localDay, monthLabel } from '@/utils/MonthUtils'
 import type { RecurringCost } from '@/types'
+import { expenseLook } from './costPictures'
 import { Meter } from './FinanceCharts'
 import { budgetLabel, budgetTotal, budgetUsage, monthKey } from './financeStats'
 import { PocketBudget, PocketHead } from './PocketHead'
@@ -84,7 +86,7 @@ export function BudgetPanel({ year, month, costs, categories, picker }: {
     const all = budgetTotal(uses)
     const inMonth = costs.filter(c => localDay(c.date).slice(0, 7) === monthKey(year, month)).reduce((n, c) => n + c.total, 0)
     return (<>
-      <PocketHead title={t('sectionShort.budgets')} period={picker} amount={formatRp(all.budget ? all.spent : inMonth)} note={t('financePhone.spentIn', { month: monthLabel(year, month) })}>
+      <PocketHead picture="piggy" title={t('sectionShort.budgets')} period={picker} amount={formatRp(all.budget ? all.spent : inMonth)} note={t('financePhone.spentIn', { month: monthLabel(year, month) })}>
         {all.budget > 0 && <PocketBudget spent={all.spent} budget={all.budget} text={t('ledgerPhone.ofBudget', { percent: Math.round((all.spent / all.budget) * 100), amount: formatRp(all.budget) })} />}
       </PocketHead>
       <PhoneCard title={t('financePhone.limits')} aside={lines.length > 0 && <button type="button" className="gold-link" onClick={() => setEditing(true)}>{t('common.edit')}</button>}>
@@ -105,7 +107,7 @@ export function BudgetPanel({ year, month, costs, categories, picker }: {
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.budgetsHeading', { month: monthLabel(year, month) })}</h3>
+        <h3 className="section-title">{t('finance.budgets.budgetsHeading', { month: monthLabel(year, month) })}</h3>
         {/* -mr-2: the plain button's text lines up with the card's edge, which
             (with its narrower padding) leaves it room beside the title on a phone. */}
         {lines.length > 0 && <button className="ml-auto -mr-2 btn-ghost btn-sm !px-2" onClick={() => setEditing(true)}><Pencil size={13} aria-hidden className="hidden sm:block" /> {t('finance.budgets.setBudgets')}</button>}
@@ -114,21 +116,27 @@ export function BudgetPanel({ year, month, costs, categories, picker }: {
         <EmptyPanel icon={Scale} title={t('qFinance.budgets.noBudgetsTitle')} body={t('qFinance.budgets.noBudgetsBody')}
           action={<><Pencil size={13} aria-hidden /> {t('finance.budgets.setBudgets')}</>} onAction={() => setEditing(true)} />
       ) : (
-        <ul className="space-y-3">
-          {lines.map(({ b, label, spent: s }) => (
-            <li key={b.id}>
+        <ul className="space-y-4">
+          {lines.map(({ b, label, spent: s }) => {
+            const look = b.category ? expenseLook(b.category) : b.scope === 'production' ? { picture: 'sewing' as const, look: 'gold' as const } : { picture: 'tools' as const, look: 'sky' as const }
+            return (
+            <li key={b.id} className="flex items-center gap-3">
+              <PictureTile name={look.picture} look={look.look} size={40} />
+              <div className="min-w-0 flex-1">
               {/* The figures stay whole: on a phone they sit under the name on
                   every row (not only where they'd break mid-amount beside it). */}
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm mb-1">
-                <span className={`min-w-0 basis-full sm:basis-auto ${b.category ? 'text-slate-700 dark:text-slate-300' : 'font-medium text-navy-900 dark:text-slate-50'}`}>{label}</span>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm mb-1.5">
+                <span className="min-w-0 basis-full font-medium text-navy-900 sm:basis-auto dark:text-slate-50">{label}</span>
                 <span className="ml-auto flex items-baseline gap-2 whitespace-nowrap">
                   <span className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">{formatRp(s)} / {formatRp(b.amount)}</span>
                   <span className={`w-10 text-right text-xs tabular-nums ${s > b.amount ? 'text-red-600 font-semibold dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>{Math.round((s / b.amount) * 100)}%</span>
                 </span>
               </div>
               <Meter value={s} max={b.amount} />
+              </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
       {editing && <BudgetEditor categories={categories} onClose={() => setEditing(false)} />}
@@ -187,7 +195,7 @@ function BudgetEditor({ categories, onClose }: { categories: string[]; onClose: 
             </label>
           )
         })}
-        <div className="flex items-center gap-3 pt-2 border-t border-slate-100 dark:border-navy-800">
+        <div className="flex items-center gap-3 pt-2">
           <input className="field flex-1 min-w-0" aria-label={t('finance.budgets.anotherCategoryPlaceholder')} placeholder={t('finance.budgets.anotherCategoryPlaceholder')} value={newCategory} onChange={e => setNewCategory(e.target.value.toUpperCase())} />
           <input className="field !w-40 text-right font-mono" inputMode="numeric" placeholder="—"
             value={values.__new ? Number(values.__new).toLocaleString('id-ID') : ''}
@@ -263,7 +271,7 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('finance.budgets.recurringCosts')}</h3>
+        <h3 className="section-title">{t('finance.budgets.recurringCosts')}</h3>
         {costs.length > 0 && <>
           {/* On a phone the monthly total goes under the title, so Add stays beside it. */}
           <span className="order-last w-full -mt-2.5 text-xs text-slate-500 sm:order-none sm:w-auto sm:mt-0 dark:text-slate-400">{t('finance.budgets.aMonth', { amount: formatRp(monthlyTotal) })}</span>
@@ -274,14 +282,15 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
         <EmptyPanel icon={Repeat} title={t('qFinance.budgets.noRecurringTitle')} body={t('finance.budgets.noRecurringYet')}
           action={<><Plus size={13} aria-hidden /> {t('qFinance.budgets.addRecurring')}</>} onAction={startNew} />
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-navy-800">
+        <ul>
           {costs.map(c => (
             <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
               <label className="tap-square -m-2 inline-flex items-center justify-center p-2" title={c.active ? t('finance.budgets.active') : t('finance.budgets.paused')}>
                 <input type="checkbox" checked={c.active} aria-label={t('qFinance.budgets.includeEachMonth', { name: c.description || c.category })} onChange={e => save.mutate({ ...c, active: e.target.checked })} />
               </label>
+              {(look => <PictureTile name={look.picture} look={c.active ? look.look : 'sand'} size={40} />)(expenseLook(c.category, c.description))}
               <button className="flex-1 min-w-0 text-left min-h-[2.75rem] dock:min-h-0" onClick={() => setEditing(c)}>
-                <span className={`block truncate ${c.active ? 'text-slate-700 dark:text-slate-300' : 'text-slate-500 line-through dark:text-slate-400'}`}>{c.description || c.category}</span>
+                <span className={`block truncate font-medium ${c.active ? 'text-navy-900 dark:text-slate-50' : 'text-slate-500 line-through dark:text-slate-400'}`}>{c.description || c.category}</span>
                 <span className="block text-xs text-slate-500 dark:text-slate-400">{c.category}{c.last_posted ? ` ${t('finance.budgets.lastAdded', { date: postedLabel(c.last_posted) })}` : ''}</span>
               </button>
               <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatRp(c.price)}</span>
@@ -290,9 +299,9 @@ export function RecurringPanel({ categories }: { categories: string[] }) {
         </ul>
       )}
       {costs.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-navy-800">
+        <div className="mt-3">
           {due.length ? (
-            <button className="btn-primary btn-sm w-full justify-center" onClick={postMonth} disabled={post.isPending}>
+            <button className="btn-primary w-full justify-center" onClick={postMonth} disabled={post.isPending}>
               {t('finance.budgets.addMonthCosts', { month: monthLabel(now.getFullYear(), now.getMonth()), count: due.length, total: formatRp(dueTotal) })}
             </button>
           ) : (

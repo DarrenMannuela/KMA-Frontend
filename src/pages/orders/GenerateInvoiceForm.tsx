@@ -465,7 +465,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         )}
       </div>
 
-      <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
+      <div className="pt-2">
         {/* The client's link goes under the heading when they don't fit on
             one line (a phone), instead of squeezing the heading onto two. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 mb-3">
@@ -531,7 +531,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
+      <div className="pt-2">
         <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.productionInfo')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label={t('invoiceForm.startProduksi')}>
@@ -545,7 +545,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
+      <div className="pt-2">
         <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.financials')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Total (Rp)">
@@ -594,7 +594,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
               </div>
             </>
           )}
-          <div className="flex justify-between font-semibold border-t border-slate-200 pt-1.5 dark:border-navy-700">
+          <div className="flex justify-between font-semibold pt-1.5">
             {/* A DP form shows the balance to come; the others what this bills. */}
             <span>{forcedType === 'dp' ? 'Pelunasan' : t('invoiceForm.remainingToCollect')}</span>
             <span className="font-mono text-navy-900 dark:text-slate-100">{formatRp(ar)}</span>
@@ -602,7 +602,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
+      <div className="pt-2">
         <p className="text-sm font-semibold text-slate-700 mb-3 dark:text-slate-200">{t('invoiceForm.dates')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <FormField label={t('invoiceForm.tanggalInvoice')} required>
@@ -627,14 +627,14 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
         </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-4 dark:border-navy-800">
+      <div className="pt-2">
         <p className="text-sm font-semibold text-slate-700 mb-2 dark:text-slate-200">
           {t('invoiceForm.itemsOnInvoice', { count: items.length })}
         </p>
         {/* overflow-x-auto, not overflow-hidden: a long item name at phone
            width was pushing Qty/Subtotal past the edge and clipping them
            off entirely with no way to reach them — scroll instead of hide. */}
-        <div className="rounded-lg border border-slate-100 overflow-x-auto text-xs dark:border-navy-800">
+        <div className="rounded-2xl bg-[#f6f8fc] overflow-x-auto text-xs dark:bg-white/5">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-navy-950">
               <tr className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -646,7 +646,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
             </thead>
             <tbody>
               {items.map(item => (
-                <tr key={item.id} className="border-t border-slate-50 dark:border-navy-800/60">
+                <tr key={item.id}>
                   <td className="p-2">{item.item_name}</td>
                   <td className="p-2 text-center">{item.size ?? '—'}</td>
                   <td className="p-2 text-right">{item.amount}</td>
@@ -660,7 +660,7 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
 
       {/* Empty required fields are said under each field on save (see Form);
           a taken number and a paid Pelunasan are said above already. */}
-      <div className="form-actions flex gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+      <div className="form-actions flex gap-2 pt-2">
         <button type="submit" className="btn-primary" disabled={busy || idAlreadyExists || blockedByPaidPelunasan || noItems || zeroInvoice}>
           {busy ? t('common.saving') : existingInvoice ? t('orders.detail.updateInvoice') : t('invoiceForm.generateInvoice')}
         </button>

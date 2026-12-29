@@ -7,6 +7,7 @@ import { localizeServerMessage } from '@/api/serverMessages'
 import { usersApi, UsersApiError } from '@/api/usersApi'
 import type { AdminUser } from '@/api/usersApi'
 import { ConfirmDialog } from '@/components/ui'
+import { Initials } from '@/components/ui/Initials'
 import { Modal } from '@/components/ui/Modal'
 import { PageHeader, LoadingState, ErrorState } from '@/components/ui/Page'
 import { PhoneList, PhoneRow } from '@/components/ui/phone'
@@ -105,7 +106,7 @@ export function UsersPage() {
   }
 
   return (
-    <div className={isMobile ? 'px-4 pb-6 pt-1' : 'p-4 md:p-6 space-y-5 max-w-[1400px]'}>
+    <div className={isMobile ? 'px-4 pb-6 pt-1' : 'p-4 md:p-6 space-y-5'}>
       {isMobile ? (
         <PhoneBar>
           <button type="button" onClick={() => setShowForm(true)} className="bar-add" data-kbd="new" aria-label={t('usersAdmin.addUser')}><Plus size={22} aria-hidden /></button>
@@ -151,36 +152,41 @@ export function UsersPage() {
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500 dark:border-navy-800 dark:text-slate-400">
-                <th className="px-5 py-3">{t('usersAdmin.name')}</th>
-                <th className="px-5 py-3">{t('usersAdmin.email')}</th>
-                <th className="px-5 py-3">{t('usersAdmin.role')}</th>
-                <th className="px-5 py-3">{t('common.status')}</th>
-                <th className="px-5 py-3"><span className="sr-only">{t('qShell.users.actions')}</span></th>
+              <tr className="text-left text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <th className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5">{t('usersAdmin.name')}</th>
+                <th className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5">{t('usersAdmin.email')}</th>
+                <th className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5">{t('usersAdmin.role')}</th>
+                <th className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5">{t('common.status')}</th>
+                <th className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5"><span className="sr-only">{t('qShell.users.actions')}</span></th>
               </tr>
             </thead>
             <tbody>
               {users.map(u => (
-                <tr key={u.id} className="group border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-navy-800/60 dark:hover:bg-white/5">
-                  <td className="px-5 py-3 font-medium text-navy-900 dark:text-slate-100">
-                    {u.name}
-                    {isMe(u) && <span className="ml-2 badge bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200">{t('qShell.users.you')}</span>}
+                <tr key={u.id} className="group last:[&>td]:pb-5 hover:bg-[#f4f6fb] dark:hover:bg-white/5">
+                  <td className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5 font-medium text-navy-900 dark:text-slate-100">
+                    <span className="flex items-center gap-3">
+                      <Initials name={u.name} size={36} />
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+                        {u.name}
+                        {isMe(u) && <span className="badge bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200">{t('qShell.users.you')}</span>}
+                      </span>
+                    </span>
                   </td>
-                  <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{u.email}</td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5 text-slate-500 dark:text-slate-400">{u.email}</td>
+                  <td className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                       u.role === 'admin' ? 'bg-navy-50 text-navy-700 dark:bg-navy-500/20 dark:text-navy-100' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
                     }`}>
                       {t(`usersAdmin.roles.${u.role}`, { defaultValue: u.role })}
                     </span>
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5">
                     <span className={`flex items-center gap-1.5 text-xs font-medium ${u.active ? 'text-green-700 dark:text-green-400' : 'text-slate-500 dark:text-slate-400'}`}>
                       <Circle className={`w-2 h-2 ${u.active ? 'fill-green-400 text-green-400' : 'fill-slate-300 text-slate-300 dark:text-navy-700'}`} />
                       {u.active ? t('usersAdmin.active') : t('usersAdmin.deactivated')}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-3 py-3 first:pl-5 last:pr-5 lg:px-5 text-right">
                     {!isMe(u) && <div className="flex items-center justify-end gap-3 can-hover:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                       {u.active ? (
                         <button

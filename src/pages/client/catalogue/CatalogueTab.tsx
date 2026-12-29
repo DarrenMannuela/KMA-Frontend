@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  Copy, Download, FileUp, Image as ImageIcon, Package, Plus, Printer, Search, Trash2, TrendingUp, X,
+  Copy, Download, FileUp, Package, Plus, Printer, Search, Trash2, TrendingUp, X,
 } from 'lucide-react'
 import { ConfirmDialog, EditableCell } from '@/components/ui'
 import { ActionMenu } from '@/components/ui/ActionMenu'
+import { garmentOf } from '@/components/ui/garments'
+import { PictureTile } from '@/components/ui/PictureTile'
 import { PhoneFold } from '@/components/ui/phone'
 import { PhoneSelect } from '@/components/ui/PhoneSelect'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -44,12 +46,8 @@ function Thumb({ item, onOpen }: { item: ClientItem | undefined; onOpen: () => v
     <button onClick={onOpen} title={t('catalogue.openItemPage')} aria-label={`${t('catalogue.openItemPage')}${item ? `: ${item.item_name}` : ''}`} className="shrink-0 rounded-lg">
       {item?.photo_path && !failed ? (
         <img src={item.photo_path} alt="" onError={() => setFailed(true)}
-          className="w-9 h-9 rounded-lg object-cover border border-slate-200 hover:opacity-80 dark:border-navy-700" />
-      ) : (
-        <span className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-500 dark:hover:bg-white/20">
-          <ImageIcon size={15} aria-hidden />
-        </span>
-      )}
+          className="h-10 w-10 rounded-xl object-cover hover:opacity-80" />
+      ) : <PictureTile name={garmentOf(item?.item_name)} look="navy" size={40} className="hover:opacity-80" />}
     </button>
   )
 }
@@ -195,7 +193,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
           <button key={k} title={on ? t('catalogue.leaveOut') : t('catalogue.addThisOne')} aria-pressed={on}
             onClick={() => setSkipped(p => { const n = new Set(p); if (on) n.add(k); else n.delete(k); return n })}
             className={isMobile ? `inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl px-3 text-left text-sm ${on ? 'bg-slate-100 text-navy-900 dark:bg-white/10 dark:text-slate-100' : 'text-slate-500 line-through dark:text-slate-400'}`
-              : `badge gap-1.5 border ${on ? 'bg-navy-50 text-navy-800 border-navy-100 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700' : 'bg-white text-slate-400 border-slate-200 line-through dark:bg-navy-900 dark:text-slate-500 dark:border-navy-700'}`}>
+              : `inline-flex min-h-[2rem] items-center gap-1.5 rounded-full px-3 text-xs font-medium ${on ? 'bg-[#edf0f7] text-navy-900 hover:bg-[#e2e7f2] dark:bg-white/10 dark:text-slate-100 dark:hover:bg-white/15' : 'text-slate-600 line-through hover:bg-[#f4f6fb] dark:text-slate-400 dark:hover:bg-white/5'}`}>
             <span>{name(s[0].item)}</span>
             <span className={s[0].size ? '' : 'opacity-80'}>({s[0].size || t('orders.itemForm.noSize')})</span>
             <span className="opacity-70">{formatRp(s[0].price)}</span>
@@ -240,7 +238,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
       <div className="pt-3">
         <h2 className="sr-only">{t('catalogue.catalogue')}</h2>
         {isLoading ? <LoadingState /> : isError ? <ErrorState what={t('catalogue.errorWhat')} onRetry={onRetry} /> : !items.length ? (
-          <div className="pt-4 text-sm text-slate-500 dark:text-slate-400">
+          <div className="soft-card p-4 text-sm text-slate-600 dark:text-slate-300">
             <p className="text-base font-medium text-navy-900 dark:text-slate-50">{t('catalogue.noItemsYet')}</p>
             <p>{t('catalogue.emptyHint')}</p>
             <button type="button" data-kbd="new" className="btn-primary mt-4 w-full justify-center" onClick={() => setDialog({ kind: 'add' })}>{t('catalogue.addItem')}</button>
@@ -250,7 +248,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
             </div>
           </div>
         ) : (<>
-          <div className="mb-1 flex items-center gap-1">
+          <div className="mb-3 flex items-center gap-1">
             <div className="relative min-w-[6rem] flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
               <input ref={searchRef} data-kbd="search" className="field !pl-9 !pr-3" placeholder={t('catalogue.searchItems')} aria-label={t('catalogue.searchItems')} value={query} onChange={e => setQuery(e.target.value)} />
@@ -278,7 +276,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
           <button type="button" data-kbd="new" className="text-btn" onClick={() => setDialog({ kind: 'add' })}><Plus size={16} aria-hidden /> {t('catalogue.addItem')}</button>
         </>)}
         {notListed.length > 0 && (
-          <div className="mt-4">
+          <div className="soft-card mt-4 overflow-hidden px-4">
             <PhoneFold title={t('catalogue.notListedShort')} summary={notListed.length}>
               {chips}
               <button type="button" className="btn-secondary mt-3 w-full justify-center" disabled={!toAdd.length || save.isPending} onClick={addFromOrders}>{addListed}</button>
@@ -298,7 +296,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
       {/* One card: the toolbar heads the table it works on, rather than a
           card of buttons stacked over a card of rows. */}
       <Card bodyClassName="p-0">
-        <div className="p-4 space-y-3 border-b border-slate-100 dark:border-navy-800">
+        <div className="px-5 pb-2 pt-5 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[180px] max-w-xs">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 dark:text-slate-500" aria-hidden />
@@ -361,10 +359,10 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
         ) : !shown.length ? (
           <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{t('catalogue.nothingMatches')}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm md:min-w-[720px]">
+          <div className="relative overflow-x-auto">
+            <table className="mb-3 w-full text-sm md:min-w-[720px] [&_:is(th,td):first-child]:pl-5">
               <thead>
-                <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
+                <tr className="text-xs text-slate-600 dark:text-slate-300 [&>th]:!font-semibold">
                   <th className="w-10 px-3 py-2.5">
                     <input type="checkbox" aria-label={t('catalogue.selectAllShown')} checked={shown.every(i => selected.has(i.id))}
                       onChange={() => toggle(shown.map(i => i.id))} />
@@ -383,7 +381,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                   const groupSales = g.items.flatMap(i => sales.get(itemKey(i.item_name, i.size)) ?? [])
                   const withPhoto = g.items.find(i => i.photo_path) ?? g.items[0]
                   return [
-                    <tr key={`g-${g.name}`} className="bg-slate-50/70 border-t border-slate-100 dark:bg-white/[0.03] dark:border-navy-800">
+                    <tr key={`g-${g.name}`} className="[&>td]:pb-1.5 [&>td]:pt-3">
                       <td className="px-3 py-2">
                         <input type="checkbox" aria-label={t('catalogue.selectAllSizesOf', { name: g.name })} checked={ids.every(id => selected.has(id))} onChange={() => toggle(ids)} />
                       </td>
@@ -410,7 +408,7 @@ export function CatalogueTab({ client, items, isLoading, isError, onRetry, allPr
                       const itemSales = sales.get(itemKey(item.item_name, item.size))
                       const last = itemSales?.[0]
                       return (
-                        <tr key={item.id} className={`group border-t border-slate-50 dark:border-navy-800/60 ${selected.has(item.id) ? 'bg-navy-50/40 dark:bg-navy-800/40' : 'hover:bg-slate-50/50 dark:hover:bg-white/5'}`}>
+                        <tr key={item.id} className={`group ${selected.has(item.id) ? 'bg-[#edf0fa] dark:bg-white/10' : 'hover:bg-[#f4f6fb] dark:hover:bg-white/5'}`}>
                           <td className="px-3 py-1">
                             <input type="checkbox" aria-label={t('catalogue.selectItem', { name: itemLabel(item) })} checked={selected.has(item.id)} onChange={() => toggle([item.id])} />
                           </td>

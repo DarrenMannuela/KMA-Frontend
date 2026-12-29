@@ -83,7 +83,7 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
 
   const header = (
     <>
-      <h2 id={titleId} className={`min-w-0 font-semibold text-navy-900 dark:text-slate-50 ${isMobile ? 'text-lg leading-snug' : 'font-display text-base'}`}>{title}</h2>
+      <h2 id={titleId} className={`min-w-0 font-semibold text-navy-900 dark:text-slate-50 ${isMobile ? 'text-lg leading-snug' : 'font-display text-lg !font-bold'}`}>{title}</h2>
       <button
         type="button"
         className={isMobile ? 'bar-btn -mr-2.5' : 'btn-ghost !px-2 !py-1.5'}
@@ -153,12 +153,12 @@ export function Modal({ title, onClose, children, size = 'md', guard = true }: M
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/50 backdrop-blur-sm fade-in"
       onClick={e => e.target === e.currentTarget && guardedClose()}
     >
-      <div {...panelProps} className={`bg-white w-full ${sizes[size]} rounded-2xl shadow-2xl fade-up flex flex-col max-h-[90vh] outline-none dark:bg-navy-900`}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0 dark:border-navy-800">{header}</div>
+      <div {...panelProps} className={`bg-white w-full ${sizes[size]} rounded-3xl shadow-2xl fade-up flex flex-col max-h-[90vh] outline-none dark:bg-navy-900`}>
+        <div className="flex items-center justify-between px-6 pt-5 pb-2 shrink-0">{header}</div>
         {/* As on a phone: a long form's Save row stays in view. */}
-        <div ref={contentRef} className="overflow-y-auto flex-1 px-6 py-5
+        <div ref={contentRef} className="overflow-y-auto flex-1 px-6 pt-3 pb-5
           [&_.form-actions]:sticky [&_.form-actions]:-bottom-5 [&_.form-actions]:z-[1] [&_.form-actions]:-mx-6 [&_.form-actions]:px-6 [&_.form-actions]:py-4
-          [&_.form-actions]:bg-white dark:[&_.form-actions]:bg-navy-900 [&_.form-actions]:border-t [&_.form-actions]:border-slate-100 dark:[&_.form-actions]:border-navy-800">{children}</div>
+          [&_.form-actions]:bg-white dark:[&_.form-actions]:bg-navy-900 [&_.form-actions]:shadow-[0_-10px_18px_-14px_rgba(19,26,50,0.28)] dark:[&_.form-actions]:shadow-none">{children}</div>
       </div>
       {discard}
     </div>,

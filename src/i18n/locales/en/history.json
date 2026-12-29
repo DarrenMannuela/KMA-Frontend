@@ -14,17 +14,23 @@
     "about": {
       "order": "Order",
       "invoice": "Invoice",
-      "delivery": "Delivery"
+      "delivery": "Delivery",
+      "kas_bon": "Kas Bon",
+      "bukti_kas": "Bukti Kas"
     },
     "created": {
       "order": "{{who}} created the order",
       "invoice": "{{who}} created the invoice",
-      "delivery": "{{who}} created the delivery"
+      "delivery": "{{who}} created the delivery",
+      "kas_bon": "{{who}} created this Kas Bon",
+      "bukti_kas": "{{who}} created this Bukti Kas"
     },
     "updated": {
       "order": "{{who}} changed the order",
       "invoice": "{{who}} changed the invoice",
-      "delivery": "{{who}} changed the delivery"
+      "delivery": "{{who}} changed the delivery",
+      "kas_bon": "{{who}} changed this Kas Bon",
+      "bukti_kas": "{{who}} changed this Bukti Kas"
     },
     "renamed": "{{who}} changed the number from {{from}} to {{to}}",
     "cancelled": {
@@ -38,7 +44,9 @@
     "deleted": {
       "order": "{{who}} deleted the order",
       "invoice": "{{who}} deleted the invoice",
-      "delivery": "{{who}} deleted the delivery"
+      "delivery": "{{who}} deleted the delivery",
+      "kas_bon": "{{who}} deleted this Kas Bon",
+      "bukti_kas": "{{who}} deleted this Bukti Kas"
     },
     "restored": {
       "order": "{{who}} brought the order back (Undo)",
@@ -88,12 +96,21 @@
       "size": "Size",
       "amount": "Qty",
       "price": "Price",
-      "box_number": "Box"
+      "box_number": "Box",
+      "description": "Description",
+      "material_name": "Name",
+      "category": "Category",
+      "si_unit": "Unit",
+      "supplier": "Supplier",
+      "invoice_id": "Invoice",
+      "money": "Amount"
     },
     "status": {
       "unpaid": "Unpaid",
       "paid": "Paid",
       "cancelled": "Cancelled"
-    }
+    },
+    "open": "History",
+    "linesAdded": "{{who}} added {{count}} lines"
   }
 }

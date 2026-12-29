@@ -4,25 +4,26 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Locale } from 'date-fns'
 import { format, isToday, isYesterday } from 'date-fns'
-import { ChevronDown } from 'lucide-react'
-import { historyApi, type HistoryChange, type HistoryEntry, type PresenceKind } from '@/api'
+import { ChevronDown, History as HistoryIcon } from 'lucide-react'
+import { historyApi, type HistoryChange, type HistoryEntry, type HistoryKind } from '@/api'
 import { useAuth } from '@/contexts/auth'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { formatRp } from '@/utils/money'
 import { PersonAvatar } from '@/components/presence/Presence'
 import { PhoneFold } from '@/components/ui/phone'
+import { Modal } from '@/components/ui/Modal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 
-/* Who changed what on an order, invoice or delivery, newest first: "Budi
+/* Who changed what on an order, invoice, delivery, Kas Bon or Bukti Kas, newest first: "Budi
  * changed Kaos L · Qty: 50 → 60 · 14:32". The server writes an entry with
  * every change (see the backend's HistoryHandler.go); an order's history
  * takes in its invoices and deliveries. */
 
-const MONEY = new Set(['total', 'down_payment', 'discount', 'remaining', 'ar_receivable', 'price'])
+const MONEY = new Set(['total', 'down_payment', 'discount', 'remaining', 'ar_receivable', 'price', 'money'])
 const DATES = new Set(['date', 'deadline', 'delivered_at', 'tanggal', 'due_date', 'paid_date'])
 const TYPES: Record<string, string> = { dp: 'DP', pelunasan: 'Pelunasan', do: 'DO', sj: 'SJ' }
 
-function useHistory(kind: PresenceKind, id: string) {
+function useHistory(kind: HistoryKind, id: string) {
   return useInfiniteQuery({
     queryKey: ['history', kind, id],
     queryFn: ({ pageParam }) => historyApi.list(kind, id, pageParam),
@@ -67,6 +68,7 @@ function sentence(t: TFunction, e: HistoryEntry, who: string) {
     case 'deleted': return t(`history.deleted.${e.kind}`, { who })
     case 'restored': return t(`history.restored.${e.kind}`, { who })
     case 'line_added': return t('history.lineAdded', { who, line })
+    case 'lines_added': return t('history.linesAdded', { who, count: Number(line) || 0 })
     case 'line_changed': return t('history.lineChanged', { who, line })
     case 'line_removed': return t('history.lineRemoved', { who, line })
     case 'line_restored': return t('history.lineRestored', { who, line })
@@ -93,6 +95,7 @@ function details(t: TFunction, locale: Locale, e: HistoryEntry): string[] {
     case 'line_added':
     case 'line_restored':
       return [e.changes.map(c => `${label(c)}: ${shown(t, locale, c.field, c.to)}`).join(' · ')].filter(Boolean)
+    case 'deleted': // what it was
     case 'line_removed':
       return [e.changes.map(c => `${label(c)}: ${shown(t, locale, c.field, c.from)}`).join(' · ')].filter(Boolean)
     default:
@@ -106,7 +109,7 @@ function useWho() {
   return (e: HistoryEntry) => (user && e.user_id === user.id ? t('history.you') : e.user_name || t('history.someone'))
 }
 
-function Entry({ e, pageKind }: { e: HistoryEntry; pageKind: PresenceKind }) {
+function Entry({ e, pageKind }: { e: HistoryEntry; pageKind: HistoryKind }) {
   const { t } = useTranslation()
   const locale = useDateLocale()
   const who = useWho()(e)
@@ -135,7 +138,7 @@ function Entry({ e, pageKind }: { e: HistoryEntry; pageKind: PresenceKind }) {
 }
 
 /** The list itself, with "Show earlier changes" while there are more. */
-export function HistoryList({ kind, id }: { kind: PresenceKind; id: string }) {
+export function HistoryList({ kind, id }: { kind: HistoryKind; id: string }) {
   const { t } = useTranslation()
   const q = useHistory(kind, id)
   if (q.isPending) return <p className="text-sm text-slate-500 dark:text-slate-400" role="status">{t('history.loading')}</p>
@@ -151,7 +154,7 @@ export function HistoryList({ kind, id }: { kind: PresenceKind; id: string }) {
   if (!entries.length) return <p className="text-sm text-slate-500 dark:text-slate-400">{t('history.empty')}</p>
   return (
     <>
-      <ol className="dock:divide-y dock:divide-slate-100 dark:dock:divide-navy-800">
+      <ol>
         {entries.map(e => <Entry key={e.id} e={e} pageKind={kind} />)}
       </ol>
       {q.hasNextPage && (
@@ -163,10 +166,44 @@ export function HistoryList({ kind, id }: { kind: PresenceKind; id: string }) {
   )
 }
 
+/** The whole list in a dialog. */
+export function HistoryDialog({ kind, id, onClose }: { kind: HistoryKind; id: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Modal title={t('history.dialogTitle', { id })} onClose={onClose} guard={false}>
+      <HistoryList kind={kind} id={id} />
+    </Modal>
+  )
+}
+
+/** In a Kas Bon's or Bukti Kas's form: who last did what to it in one line,
+ *  which opens the whole list. Nothing for one entered before this was kept. */
+export function HistoryLine({ kind, id }: { kind: HistoryKind; id: string }) {
+  const { t } = useTranslation()
+  const locale = useDateLocale()
+  const who = useWho()
+  const [open, setOpen] = useState(false)
+  const latest = useHistory(kind, id).data?.pages[0]?.entries[0]
+  if (!latest) return null
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
+        className="tap flex w-full items-start gap-2 text-left text-xs text-slate-500 dark:text-slate-400">
+        <HistoryIcon size={14} aria-hidden className="mt-px shrink-0" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {t('history.latest', { text: sentence(t, latest, who(latest)), time: when(t, locale, latest.at) })}{' '}
+          <span className="font-medium text-navy-700 underline underline-offset-2 dark:text-navy-200">{t('history.open')}</span>
+        </span>
+      </button>
+      {open && <HistoryDialog kind={kind} id={id} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 /** On an order's or delivery's page: closed, it shows the latest change in
  *  one line; open, the whole list. Its heading is words alone, like the
  *  page's other cards (Pembayaran, Barang Pesanan). */
-export function HistoryPanel({ kind, id }: { kind: PresenceKind; id: string }) {
+export function HistoryPanel({ kind, id }: { kind: HistoryKind; id: string }) {
   const { t } = useTranslation()
   const locale = useDateLocale()
   const who = useWho()
@@ -180,10 +217,10 @@ export function HistoryPanel({ kind, id }: { kind: PresenceKind; id: string }) {
   }
   return (
     <section className="card p-5">
-      <h3 className="text-sm">
+      <h2 className="text-sm">
         <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(o => !o)}
           className="tap w-full flex items-center gap-2 text-left">
-          <span className="font-semibold text-navy-900 shrink-0 dark:text-slate-50">{t('history.title')}</span>
+          <span className="section-title shrink-0">{t('history.title')}</span>
           {!open && latest && (
             <span className="flex-1 min-w-0 truncate text-xs font-normal text-slate-500 dark:text-slate-400">
               {t('history.latest', { text: sentence(t, latest, who(latest)), time: when(t, locale, latest.at) })}
@@ -191,7 +228,7 @@ export function HistoryPanel({ kind, id }: { kind: PresenceKind; id: string }) {
           )}
           <ChevronDown size={16} aria-hidden className={`ml-auto shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
-      </h3>
+      </h2>
       {open && <div id={listId} className="mt-3"><HistoryList kind={kind} id={id} /></div>}
     </section>
   )

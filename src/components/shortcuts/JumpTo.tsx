@@ -169,7 +169,7 @@ export function JumpTo({ initial = '', onClose, onShowShortcuts, isAdmin }: { in
       onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t('jumpTo.title')} tabIndex={-1}
         className="flex h-full w-full flex-col bg-white overflow-hidden outline-none dark:bg-navy-950 dock:block dock:h-auto dock:max-w-xl dock:rounded-2xl dock:shadow-[0_24px_60px_-12px_rgba(15,23,42,0.35)] dock:dark:bg-navy-900 dock:dark:ring-1 dock:dark:ring-navy-700">
-        <div className="flex items-center gap-3 px-4 border-b border-slate-100 dark:border-navy-800">
+        <div className="flex items-center gap-3 px-4 bg-[#f4f6fb] dark:bg-white/5">
           <Search size={16} className="text-slate-400 shrink-0" aria-hidden />
           <input
             ref={inputRef}
@@ -227,7 +227,7 @@ export function JumpTo({ initial = '', onClose, onShowShortcuts, isAdmin }: { in
             <p className="px-4 pt-2 pb-1 text-xs text-slate-500 dark:text-slate-400">{t('jumpTo.typeToFind')}</p>
           )}
         </div>
-        <div className="hidden sm:flex items-center gap-4 px-4 py-2.5 border-t border-slate-100 text-xs text-slate-500 dark:border-navy-800 dark:text-slate-400">
+        <div className="hidden sm:flex items-center gap-4 px-4 py-2.5 bg-[#f4f6fb] dark:bg-white/5 text-xs text-slate-500 dark:border-navy-800 dark:text-slate-400">
           <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {t('jumpTo.move')}</span>
           <span className="flex items-center gap-1"><Kbd>Enter</Kbd> {t('jumpTo.open')}</span>
         </div>

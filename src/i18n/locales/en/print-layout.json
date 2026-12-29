@@ -62,6 +62,10 @@
     "removeLine": "Remove this line",
     "attachmentPlaceholder": "Attachment…",
     "thisInvoice": "this invoice",
-    "thisDelivery": "this delivery"
+    "thisDelivery": "this delivery",
+    "notPaidYet": "Not paid yet: this is what the invoice asks for, dated as the invoice. Both can be changed.",
+    "whichPayment": "Receipt for",
+    "allPayments": "Everything received: {{amount}}",
+    "receiptAmount": "Amount on the receipt"
   }
 }

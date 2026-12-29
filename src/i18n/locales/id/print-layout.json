@@ -62,6 +62,10 @@
     "removeLine": "Hapus baris ini",
     "attachmentPlaceholder": "Lampiran…",
     "thisInvoice": "invoice ini",
-    "thisDelivery": "pengiriman ini"
+    "thisDelivery": "pengiriman ini",
+    "notPaidYet": "Belum dibayar: ini jumlah yang ditagih invoice, dengan tanggal invoice. Keduanya bisa diubah.",
+    "whichPayment": "Kwitansi untuk",
+    "allPayments": "Semua yang diterima: {{amount}}",
+    "receiptAmount": "Jumlah di kwitansi"
   }
 }

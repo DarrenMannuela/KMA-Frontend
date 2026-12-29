@@ -78,11 +78,11 @@ export function DeliveryPhotos({ deliveryId, isDO }: { deliveryId: string; isDO:
   // A phone: one of the page's lines, and once there are photos, they're
   // under it with a place to add another.
   if (isMobile) {
-    const thumb = 'block h-20 w-20 overflow-hidden rounded-xl bg-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-navy-400 dark:bg-white/10'
+    const thumb = 'block h-[4.5rem] w-[4.5rem] overflow-hidden rounded-2xl bg-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-navy-400 dark:bg-white/10'
     const status = sending ? t('deliveryPhotos.sending', sending) : t('deliveryPhotos.add')
     return (
       <>
-        {!photos.length ? <PhoneFact label={title} value={<span role="status">{status}</span>} onClick={() => { if (!sending) inputRef.current?.click() }} /> : (
+        {!photos.length ? <PhoneFact label={title} value={<span role="status" className="whitespace-nowrap">{status}</span>} onClick={() => { if (!sending) inputRef.current?.click() }} /> : (
           <li className="px-4 py-3">
             <h2 className="text-base text-slate-500 dark:text-slate-400">{title}</h2>
             {sending && <p role="status" className="text-sm text-slate-500 dark:text-slate-400">{status}</p>}
@@ -110,11 +110,11 @@ export function DeliveryPhotos({ deliveryId, isDO }: { deliveryId: string; isDO:
   }
 
   return (
-    <section className="card p-4 sm:p-5" aria-labelledby="delivery-photos">
+    <section className="card p-5" aria-labelledby="delivery-photos">
       {input}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
         <div className="min-w-0 flex-1 basis-36">
-          <h3 id="delivery-photos" className="text-sm font-semibold text-navy-900 dark:text-slate-50">{title}</h3>
+          <h2 id="delivery-photos" className="section-title">{title}</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400" role="status">
             {sending ? t('deliveryPhotos.sending', sending)
               : photos.length ? t('deliveryPhotos.count', { count: photos.length })
@@ -131,7 +131,7 @@ export function DeliveryPhotos({ deliveryId, isDO }: { deliveryId: string; isDO:
             <li key={p.id}>
               <button type="button" onClick={() => setViewing(i)}
                 aria-label={t('deliveryPhotos.open', { n: i + 1, when: when(p.uploaded_at) })} title={when(p.uploaded_at)}
-                className="block overflow-hidden rounded-lg border border-slate-200 hover:border-navy-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-500 dark:border-navy-700 dark:hover:border-navy-400 dark:focus-visible:outline-gold-400">
+                className="block overflow-hidden rounded-2xl transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400">
                 <img src={p.photo_path} alt="" loading="lazy" className="h-20 w-20 bg-slate-100 object-cover dark:bg-navy-950 sm:h-24 sm:w-24" />
               </button>
             </li>

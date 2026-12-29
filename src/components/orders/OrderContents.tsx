@@ -64,7 +64,7 @@ export function OrderContents({ order, items, invoices, billed, discount }: {
   return (
     <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="min-w-0">
-        <ul className="divide-y divide-slate-200/70 dark:divide-navy-800">
+        <ul>
           {shown.map(g => (
             <li key={g.name} className="flex items-start gap-3 py-2.5 first:pt-0">
               {withPhotos && <ItemThumb src={photoOf(g.name)} name={g.name} onOpen={() => setViewing(g.name)} className="[@media(max-width:359px)]:!h-8 [@media(max-width:359px)]:!w-8" />}
@@ -100,7 +100,7 @@ export function OrderContents({ order, items, invoices, billed, discount }: {
             {t('orderContents.showAll', { count: groups.length })}
           </button>
         )}
-        <div className="flex items-baseline justify-between gap-4 border-t border-slate-200 pt-2.5 dark:border-navy-700">
+        <div className="flex items-baseline justify-between gap-4 pt-2">
           <p className="text-sm font-medium text-navy-900 dark:text-slate-50">
             {t('orders.detail.total')} <span className={`${muted} font-normal tabular-nums`}>{t('delivery.list.pcs', { qty: qty(groups.reduce((n, g) => n + g.ordered, 0)) })}</span>
           </p>

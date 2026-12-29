@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, Link, Navigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Image as ImageIcon, Pencil, X, Check, Trash2 } from 'lucide-react'
+import { Image as ImageIcon, Pencil, X, Check, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { EditableCell, Form, FormField, UppercaseField, YearInput } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Card, ErrorState, LoadingState } from '@/components/ui/Page'
+import { garmentOf } from '@/components/ui/garments'
+import { HeadPanel, HEAD_LINK, HEAD_META, HEAD_TITLE } from '@/components/ui/HeadPanel'
 import { Modal } from '@/components/ui/Modal'
-import { PhoneList, PhoneRow, PhoneSection } from '@/components/ui/phone'
+import { PageHead } from '@/components/ui/PageHead'
+import { PhoneCard, PhoneList, PhoneRow, PhoneSection } from '@/components/ui/phone'
 import { PhoneBar } from '@/components/layout/PhoneBar'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { usePocket } from '@/hooks/usePocket'
 import { useName } from '@/hooks/useName'
 import { niceName } from '@/utils/niceName'
 import { clientHooks, clientItemHooks, clientItemPriceHooks } from '@/hooks'
@@ -46,7 +50,7 @@ function ItemPhotoPanel({ item }: { item: ClientItem }) {
           <img
             src={item.photo_path}
             alt={item.item_name}
-            className="w-full aspect-square rounded-xl object-cover border border-slate-200 dark:border-navy-700"
+            className="w-full aspect-square rounded-2xl object-cover"
             onError={() => setImgFailed(true)}
           />
         </a>
@@ -72,7 +76,7 @@ function ItemPhotoPanel({ item }: { item: ClientItem }) {
             onClick={handleRemove}
             onBlur={() => setConfirmingRemove(false)}
             disabled={remove.isPending}
-            className={`tap text-sm hover:underline disabled:opacity-40 disabled:no-underline ${confirmingRemove ? 'text-red-700 font-medium dark:text-red-300' : 'text-red-500 dark:text-red-400'}`}
+            className={`tap text-sm hover:underline disabled:opacity-40 disabled:no-underline ${confirmingRemove ? 'text-red-700 font-medium dark:text-red-300' : 'text-red-600 dark:text-red-400'}`}
           >
             {remove.isPending ? t('catalogue.item.removing') : confirmingRemove ? t('catalogue.item.clickAgain') : t('catalogue.item.remove')}
           </button>
@@ -192,7 +196,7 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
       <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
+          <tr className="text-xs text-slate-600 dark:text-slate-300">
             <th className="text-left font-medium pl-4 pr-2 sm:px-5 py-2 w-14 sm:w-20">{t('catalogue.item.year')}</th>
             <th className="text-right font-medium px-2 py-2">{t('orders.detail.price')}</th>
             {/* The change column gives way on a phone, so the date and the
@@ -207,7 +211,7 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
             const prev = rows[i + 1]
             const pct = prev ? pctChange(prev.price, p.price) : null
             return (
-              <tr key={p.id} className="group border-t border-slate-50 dark:border-navy-800/60">
+              <tr key={p.id} className="group hover:bg-[#f4f6fb] dark:hover:bg-white/5">
                 <td className="pl-4 pr-2 sm:px-5 py-1 font-mono text-slate-600 dark:text-slate-300">{p.year}</td>
                 <td className="px-1 py-0.5 text-right font-mono whitespace-nowrap">
                   <EditableCell type="number" value={p.price}
@@ -240,7 +244,7 @@ function ItemPrices({ item, prices }: { item: ClientItem; prices: ClientItemPric
       {/* Adding a year's price: under the table rather than as its last
           row, where on a phone it ran off the right edge with its button. */}
       <div role="group" aria-label={t('qOrders.addYearPrice')}
-        className="flex flex-wrap items-center gap-2 px-4 sm:px-5 py-2.5 border-t border-slate-100 bg-slate-50/60 dark:border-navy-800 dark:bg-navy-950/60">
+        className="flex flex-wrap items-center gap-2 mx-3 mb-3 mt-2 rounded-2xl bg-[#f6f8fc] px-3 py-2.5 dark:bg-white/5">
         <YearInput className="field !py-1 !px-2 !w-20" value={newYear} aria-label={t('catalogue.item.year')} onChange={setNewYear} />
         <input className="field !py-1 font-mono text-right flex-1 min-w-[7rem] max-w-[160px]" inputMode="numeric" aria-label={t('orders.detail.price')}
           placeholder={last ? groupDigits(String(last.price)) : t('catalogue.item.pricePlaceholder')}
@@ -284,10 +288,10 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
       {isLoading ? <LoadingState /> : !lines.length ? (
         <p className="px-5 pb-4 text-sm text-slate-500 dark:text-slate-400">{client ? t('catalogue.item.hasntOrdered', { name: client.client_name }) : t('catalogue.item.notOrderedYet')}</p>
       ) : (
-        <div className="max-h-80 overflow-auto">
+        <div className="mb-3 max-h-80 overflow-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
+              <tr className="text-xs text-slate-600 dark:text-slate-300">
                 <th className="text-left font-medium pl-4 pr-2 sm:px-5 py-2">{t('catalogue.item.order')}</th>
                 <th className="text-left font-medium px-2 py-2">{t('common.date')}</th>
                 <th className="text-right font-medium px-2 py-2">{t('orders.detail.qty')}</th>
@@ -300,7 +304,7 @@ function ItemSales({ item, prices, client }: { item: ClientItem; prices: ClientI
                 const listed = priceForYear(prices, new Date(s.date).getFullYear())
                 const off = listed && listed.price !== s.price
                 return (
-                  <tr key={`${s.orderId}-${i}`} className="border-t border-slate-50 dark:border-navy-800/60">
+                  <tr key={`${s.orderId}-${i}`} className="hover:bg-[#f4f6fb] dark:hover:bg-white/5">
                     <td className="pl-4 pr-2 sm:px-5 py-1.5 whitespace-nowrap"><Link to={`/orders/${encodeURIComponent(s.orderId)}`} className="text-navy-700 hover:underline font-mono text-xs dark:text-slate-200">{s.orderId}</Link></td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-slate-500 dark:text-slate-400">{formatDateShort(s.date)}</td>
                     <td className="px-2 py-1.5 text-right font-mono">{s.qty.toLocaleString('id-ID')}</td>
@@ -342,8 +346,8 @@ function PhonePrices({ item, prices }: { item: ClientItem; prices: ClientItemPri
     setForm(null)
   }
   return (
-    <PhoneSection title={t('catalogue.item.pricesByYear')} aside={<button type="button" className="text-btn -my-1.5" onClick={openNew}>{t('catalogue.item.add')}</button>}>
-      {!rows.length && <p className="text-sm text-slate-500 dark:text-slate-400">{t('catalogue.item.noPriceYet')}</p>}
+    <PhoneSection title={t('catalogue.item.pricesByYear')} aside={<button type="button" className="gold-link" onClick={openNew}>{t('catalogue.item.add')}</button>}>
+      {!rows.length && <p className="py-2.5 text-sm text-slate-600 dark:text-slate-300">{t('catalogue.item.noPriceYet')}</p>}
       <PhoneList>
         {rows.map((p, i) => {
           const pct = rows[i + 1] ? pctChange(rows[i + 1].price, p.price) : null
@@ -399,8 +403,8 @@ function PhoneSales({ item, prices, client }: { item: ClientItem; prices: Client
   const lines = sales.get(itemKey(item.item_name, item.size)) ?? []
   const [all, setAll] = useState(false)
   return (
-    <PhoneSection title={t('catalogue.item.orders')} aside={lines.length > 0 && <span className="text-sm text-slate-500 dark:text-slate-400">{t('common.pcs', { count: lines.reduce((n, l) => n + l.qty, 0) })}</span>}>
-      {isLoading ? <LoadingState /> : !lines.length ? <p className="text-sm text-slate-500 dark:text-slate-400">{t('catalogue.item.notOrderedYet')}</p> : (
+    <PhoneSection title={t('catalogue.item.orders')} aside={lines.length > 0 && <span className="text-sm text-slate-600 dark:text-slate-300">{t('common.pcs', { count: lines.reduce((n, l) => n + l.qty, 0) })}</span>}>
+      {isLoading ? <LoadingState /> : !lines.length ? <p className="py-2.5 text-sm text-slate-600 dark:text-slate-300">{t('catalogue.item.notOrderedYet')}</p> : (
         <PhoneList>
           {(all ? lines : lines.slice(0, 5)).map((s, i) => {
             const listed = priceForYear(prices, new Date(s.date).getFullYear())
@@ -422,6 +426,7 @@ export function ClientItemDetailPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const isMobile = useIsMobile()
+  usePocket('sage')
   const clientId = Number(clientIdParam)
   const itemId = Number(itemIdParam)
 
@@ -454,17 +459,20 @@ export function ClientItemDetailPage() {
 
   if (isMobile) {
     return (
-      <div className="px-4 pb-6 pt-1">
+      <div className="px-4 pb-6">
         <PhoneBar title={niceName(client?.client_name) || t('common.client')} back={{ to: back, label: t('catalogue.item.backToCatalogue') }} />
-        <div className="flex items-start gap-4 pt-2">
-          <div className="w-32 shrink-0"><ItemPhotoPanel item={item} /></div>
-          <ItemDetailsPanel item={item} />
-        </div>
+        <PageHead overlap><span aria-hidden className="block h-1" /></PageHead>
+        <PhoneCard className="relative -mt-12 !py-4">
+          <div className="flex items-start gap-4">
+            <div className="w-32 shrink-0"><ItemPhotoPanel item={item} /></div>
+            <ItemDetailsPanel item={item} />
+          </div>
+        </PhoneCard>
         {sizes.length > 1 && (
           <nav aria-label={t('qOrders.sizes', { name: item.item_name })} className="mt-3 flex flex-wrap gap-1.5">
             {sizes.map(s => (
               <Link key={s.id} to={`/clients/${clientId}/items/${s.id}`} aria-current={s.id === item.id ? 'page' : undefined}
-                className={`tap-square rounded-full px-3 text-sm ${s.id === item.id ? 'bg-navy-900 font-medium text-white dark:bg-slate-100 dark:text-navy-950' : 'bg-slate-100 text-navy-900 dark:bg-white/10 dark:text-slate-100'}`}>
+                className={`tap-square rounded-full px-3 text-sm ${s.id === item.id ? 'bg-navy-900 font-medium text-white dark:bg-slate-100 dark:text-navy-950' : 'bg-white text-navy-900 shadow-soft dark:bg-white/10 dark:text-slate-100 dark:shadow-none'}`}>
                 {s.size || t('catalogue.oneSize')}
               </Link>
             ))}
@@ -478,32 +486,26 @@ export function ClientItemDetailPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <button onClick={() => navigate(back)} className="btn-secondary !px-2.5 shrink-0" title={t('catalogue.item.backToCatalogue')} aria-label={t('catalogue.item.backToCatalogue')}>
-          <ArrowLeft size={14} />
-        </button>
-        <div className="min-w-0">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            <Link to={back} className="hover:underline">{client?.client_name ?? t('common.client')}</Link> / {t('catalogue.catalogue')}
-          </p>
-          <h1 className="font-display font-semibold text-navy-900 leading-tight break-words dark:text-slate-50">{itemLabel(item)}</h1>
-        </div>
-        {sizes.length > 1 && (
-          <nav aria-label={t('qOrders.sizes', { name: item.item_name })} className="w-full sm:w-auto sm:ml-auto flex flex-wrap sm:justify-end gap-1">
+      <HeadPanel look="navy" picture={garmentOf(item.item_name)} back={{ run: () => navigate(back), label: t('catalogue.item.backToCatalogue') }}
+        actions={sizes.length > 1 && (
+          <nav aria-label={t('qOrders.sizes', { name: item.item_name })} className="flex max-w-[24rem] flex-wrap justify-end gap-1.5">
             {sizes.map(s => (
               <Link key={s.id} to={`/clients/${clientId}/items/${s.id}`} aria-current={s.id === item.id ? 'page' : undefined}
-                className={`tap-square px-2.5 py-1 rounded-lg text-xs border ${s.id === item.id ? 'bg-navy-900 text-white border-navy-900 dark:bg-white/15 dark:text-slate-50 dark:border-navy-500' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-navy-900 dark:text-slate-300 dark:border-navy-700 dark:hover:border-navy-600'}`}>
+                className={`tap-square rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-navy-500 dark:focus-visible:ring-gold-400 ${s.id === item.id ? 'bg-navy-900 font-medium text-white dark:bg-slate-100 dark:text-navy-950' : 'bg-white text-navy-900 hover:bg-white/70 dark:bg-white/10 dark:text-slate-100 dark:hover:bg-white/15'}`}>
                 {s.size || t('catalogue.oneSize')}
               </Link>
             ))}
           </nav>
         )}
-      </div>
+        title={<>
+          <h2 className={HEAD_TITLE}>{itemLabel(item)}</h2>
+          <p className={HEAD_META}><Link to={back} className={HEAD_LINK}>{client?.client_name ?? t('common.client')}</Link> · {t('catalogue.catalogue')}</p>
+        </>} />
 
       {/* Photo beside the details at every width (on a phone a full-width
           empty photo square took the whole first screen), in one card
           rather than a card each. */}
-      <div className="card p-3 sm:p-4 flex flex-row gap-3 md:gap-5 items-start">
+      <div className="card p-5 flex flex-row gap-5 items-start">
         {/* An empty photo square stays small: at full size, with "No notes"
             beside it, the card was mostly blank space. */}
         <div className={`shrink-0 ${item.photo_path ? 'w-32 sm:w-44 md:w-64' : 'w-28 sm:w-36'}`}>
@@ -512,7 +514,7 @@ export function ClientItemDetailPage() {
         <ItemDetailsPanel item={item} />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
         {pricesLoading ? <LoadingState /> : pricesError ? (
           <ErrorState what={t('catalogue.item.errorWhatPrices')} onRetry={() => refetchPrices()} />
         ) : (

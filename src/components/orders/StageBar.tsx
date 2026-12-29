@@ -1,6 +1,7 @@
-import { CalendarDays, Columns3, Rows3 } from 'lucide-react'
+import { CalendarClock, CalendarDays, Columns3, Rows3 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FilterChips } from '@/components/ui/FilterChips'
+import { STAGE_LOOK } from '@/components/orders/stageLook'
 import { STAGE_FILTERS, type StageFilter } from '@/utils/orderJourney'
 
 /** The stages with how many orders are at each; picking one narrows the list
@@ -17,6 +18,7 @@ export function StageBar({ counts, value, onChange }: {
     <FilterChips label={t('orderStage.filter')} value={value} all="all" onChange={onChange}
       chips={shown.map(f => ({
         value: f, count: counts[f], urgent: f === 'late',
+        ...(f === 'all' ? {} : f === 'late' ? { look: 'red' as const, icon: CalendarClock } : STAGE_LOOK[f]),
         label: f === 'all' ? t('orderStage.all') : f === 'late' ? t('orderStage.late') : t(`orderStage.stages.${f}`),
         title: f === 'all' || f === 'late' ? undefined : t(`orderStage.hints.${f}`),
       }))} />
@@ -48,12 +50,12 @@ export function ViewSwitch({ views, value, onChange, compact = false }: {
     )
   }
   return (
-    <div role="group" aria-label={t('orderStage.view')} className="inline-flex shrink-0 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-white/10">
+    <div role="group" aria-label={t('orderStage.view')} className="inline-flex shrink-0 seg">
       {views.map(v => {
         const Icon = VIEWS[v]
         return (
           <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400 px-3 py-1 ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:focus-visible:outline-gold-400 px-3 py-1.5 ${
               value === v ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 hover:text-navy-700 dark:text-slate-300 dark:hover:text-white'
             }`}>
             <Icon size={14} aria-hidden /> {nameOf(v)}

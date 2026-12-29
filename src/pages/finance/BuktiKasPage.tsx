@@ -1,12 +1,13 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Download, Plus, Pencil, Search, Trash2, X } from 'lucide-react'
+import { Download, History, Plus, Pencil, Search, Trash2, X } from 'lucide-react'
 import { ConfirmDialog, Form, FormField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
 import { ActionMenu } from '@/components/ui/ActionMenu'
 import { PhoneList, PhoneListHeading, PhoneRow } from '@/components/ui/phone'
+import { HeadPanel, HEAD_AMOUNT, HEAD_META } from '@/components/ui/HeadPanel'
 import { PocketHead } from '@/components/finance/PocketHead'
 import { PhoneSearch } from '@/components/ui/PhoneSearch'
 import { PhoneBar } from '@/components/layout/PhoneBar'
@@ -16,6 +17,8 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { buktiKasHooks, orderHooks, invoiceHooks } from '@/hooks'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { suggestNextBuktiKasId } from '@/utils/BuktiKasId'
+import { HistoryDialog, HistoryLine } from '@/components/history/History'
+import { NumberInUseDialog } from '@/components/finance/NumberInUseDialog'
 import { todayISODate, formatDateShort, formatDay, localDay } from '@/utils/MonthUtils'
 import { inPeriod, matchesSearch, orderLabel, previousPeriod, type Period } from '@/components/finance/ledgerModel'
 import { PeriodPicker } from '@/components/finance/PeriodPicker'
@@ -46,6 +49,7 @@ export function BuktiKasPage() {
 
   const [formFor, setFormFor] = useState<{ headerId?: string } | null>(null)
   const [editingRow, setEditingRow] = useState<BuktiKasRow | null>(null)
+  const [historyOf, setHistoryOf] = useState<string | null>(null)
   const [confirmDeleteRow, setConfirmDeleteRow] = useState<BuktiKasRow | null>(null)
 
   // The year by default (a handful a month at most); the way of looking is
@@ -120,7 +124,7 @@ export function BuktiKasPage() {
 
   const download = () => exportLedger(`Bukti Kas ${allMonths ? 'all' : periodSlug(period)}`, [buktiKasSheet(shownRows, orders)])
   return (
-    <div className={isMobile ? 'px-4 pb-6' : 'p-4 md:p-6 space-y-4 max-w-[1400px]'}>
+    <div className={isMobile ? 'px-4 pb-6' : 'p-4 md:p-6 space-y-5'}>
       {isMobile ? (<>
         <PhoneBar>
           <ActionMenu label={t('common.actions')}>
@@ -128,37 +132,36 @@ export function BuktiKasPage() {
           </ActionMenu>
           <button type="button" className="bar-add ml-1" onClick={() => setFormFor({})} aria-label={t('common.addNew')} data-kbd="new"><Plus size={22} aria-hidden /></button>
         </PhoneBar>
-        <PocketHead title={t('topbar.titles.buktiKas')} period={<PeriodPicker value={period} onChange={setPeriod} />} amount={formatRp(shownTotal)} note={`${shown.length} Bukti Kas`} />
+        <PocketHead picture="cash" title={t('topbar.titles.buktiKas')} period={<PeriodPicker value={period} onChange={setPeriod} />} amount={formatRp(shownTotal)} note={`${shown.length} Bukti Kas`} />
         <div className="mt-4"><PhoneSearch label={t('buktiKas.search')} value={search} onChange={setSearch} /></div>
         {allMonths && <p role="status" className="px-1 pt-2 text-sm text-slate-600 dark:text-slate-300">{t('ledger.searchAllMonths', { period: periodLabel(period) })}</p>}
       </>) : (
-        <div className="card divide-y divide-slate-100 dark:divide-navy-800">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-            <div className="flex flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0 dock:flex-initial">
-              <span className="text-xl font-semibold text-navy-900 font-mono tabular-nums dark:text-slate-50">{formatRp(shownTotal)}</span>
-              <span className="text-sm text-slate-500 dark:text-slate-400">{t('buktiKas.summary', { count: shown.length, period: allMonths ? t('ledger.allMonths') : periodLabel(period) })}</span>
+        <HeadPanel look="sage" picture="cash"
+          actions={<>
+            <button className="btn-secondary" disabled={!shown.length} title={t('ledger.exportTitle')} aria-label={t('ledger.export')}
+              onClick={download}>
+              <Download size={15} aria-hidden /> {t('ledger.export')}
+            </button>
+            <button className="btn-primary" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
+              <Plus size={15} aria-hidden /> {t('common.addNew')}
+            </button>
+          </>}
+          title={<>
+            <p className={HEAD_AMOUNT}>{formatRp(shownTotal)}</p>
+            <p className={HEAD_META}>{t('buktiKas.summary', { count: shown.length, period: allMonths ? t('ledger.allMonths') : periodLabel(period) })}</p>
+          </>}
+          foot={
+            <div className="mt-4 flex flex-wrap items-center gap-2 dock:gap-2.5">
+              <div className="relative flex-1 min-w-[12rem]">
+                <Search size={15} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-300" />
+                <input className="field !pl-9" data-kbd="search" aria-keyshortcuts="/" aria-label={t('buktiKas.search')}
+                  placeholder={`${t('buktiKas.search')}   /`} value={search} onChange={e => setSearch(e.target.value)} />
+                {search && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-600 hover:text-navy-900 dark:text-slate-300 dark:hover:text-white" onClick={() => setSearch('')} aria-label={t('ledger.clearSearch')}><X size={14} /></button>}
+              </div>
+              <PeriodPicker value={period} onChange={setPeriod} />
+              {allMonths && <p className={`w-full ${HEAD_META}`}>{t('ledger.searchAllMonths', { period: periodLabel(period) })}</p>}
             </div>
-            <div className="flex items-center gap-2 ml-auto self-start">
-              <button className="btn-secondary btn-sm" disabled={!shown.length} title={t('ledger.exportTitle')} aria-label={t('ledger.export')}
-                onClick={download}>
-                <Download size={14} aria-hidden /> {t('ledger.export')}
-              </button>
-              <button className="btn-primary btn-sm" onClick={() => setFormFor({})} data-kbd="new" aria-keyshortcuts="n" title={t('shortcuts.withKey', { action: t('common.addNew'), key: 'N' })}>
-                <Plus size={14} aria-hidden /> {t('common.addNew')}
-              </button>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 px-4 py-3 dock:gap-2.5">
-            <div className="relative flex-1 min-w-[9rem] dock:min-w-[12rem]">
-              <Search size={14} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input className="field !pl-8 !py-1.5" data-kbd="search" aria-keyshortcuts="/" aria-label={t('buktiKas.search')}
-                placeholder={`${t('buktiKas.search')}   /`} value={search} onChange={e => setSearch(e.target.value)} />
-              {search && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300" onClick={() => setSearch('')} aria-label={t('ledger.clearSearch')}><X size={14} /></button>}
-            </div>
-            <PeriodPicker value={period} onChange={setPeriod} />
-            {allMonths && <p className="w-full text-xs text-slate-500 dark:text-slate-400">{t('ledger.searchAllMonths', { period: periodLabel(period) })}</p>}
-          </div>
-        </div>
+          } />
       )}
 
       {headers.length === 0 ? (
@@ -192,21 +195,22 @@ export function BuktiKasPage() {
           {shown.map((h, hi) => {
             const total = h.rows.reduce((n, r) => n + r.price, 0)
             return (
-              <div key={h.header_id} className="card overflow-hidden">
+              <div key={h.header_id} className="card overflow-hidden pb-2">
                 {/* Number and date with the total on one line, the description
                     under them: inline, a long description wrapped the total onto
                     a line of its own on a phone. The add-line button says what it
                     does (it was a lone "+") and sits at the card's foot on a phone. */}
-                <div className="flex items-start dock:items-center gap-x-3 gap-y-1 px-4 py-3 border-b border-slate-200/80 dark:border-navy-800">
+                <div className="flex items-start dock:items-center gap-x-3 gap-y-1 pl-5 pr-3 pt-3.5 pb-1.5">
                   <div className="min-w-0 flex-1 flex flex-col gap-1 dock:flex-row dock:flex-wrap dock:items-center dock:gap-x-2">
                     <span className="flex items-center gap-2 dock:contents">
                       <span className="id-chip font-mono">{h.header_id}</span>
                       <span className="text-xs font-medium text-slate-600 dark:text-slate-300 dock:order-last">{formatDateShort(h.date)}</span>
                     </span>
-                    <span className="text-sm text-navy-900 font-semibold break-words dark:text-slate-50">{h.description}</span>
+                    <span className="text-base text-navy-900 font-bold break-words dark:text-slate-50">{h.description}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50">{formatRp(total)}</span>
+                    <span className="font-mono text-base font-bold text-navy-900 whitespace-nowrap dark:text-slate-50">{formatRp(total)}</span>
+                    <button className="btn-ghost btn-sm !px-2" onClick={() => setHistoryOf(h.header_id)} aria-haspopup="dialog" title={t('history.dialogTitle', { id: h.header_id })} aria-label={t('history.dialogTitle', { id: h.header_id })}><History size={14} aria-hidden /></button>
                     <button className="btn-ghost btn-sm" onClick={() => setFormFor({ headerId: h.header_id })} title={t('buktiKas.addLineTitle')}>
                       <Plus size={14} aria-hidden /> {t('qFinance.buktiKas.addLine')}
                     </button>
@@ -259,6 +263,8 @@ export function BuktiKasPage() {
           onClose={() => setFormFor(null)}
         />
       )}
+
+      {historyOf && <HistoryDialog kind="bukti_kas" id={historyOf} onClose={() => setHistoryOf(null)} />}
 
       {editingRow && (
         <BuktiKasEditForm row={editingRow} orders={orders} invoices={invoices} onClose={() => setEditingRow(null)}
@@ -316,10 +322,21 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
     setDate(value)
     if (!idTouched && value) setId(suggestNextBuktiKasId(headers, Number(value.slice(0, 4))))
   }
+  // As on Kas Bon: a suggested number someone else has just used moves on to
+  // the next one, and a typed one that's taken is asked about on saving.
+  useEffect(() => {
+    if (existing || idTouched || create.isPending || !headers.some(h => h.id === id)) return
+    setId(suggestNextBuktiKasId(headers, Number(date.slice(0, 4)) || undefined))
+  }, [headers, existing, idTouched, create.isPending, id, date])
+  const [askInUse, setAskInUse] = useState(false)
+  const taken = existing ? undefined : headers.find(h => h.id === id.trim())
+  const nextId = suggestNextBuktiKasId(headers, Number(date.slice(0, 4)) || undefined)
 
   // Empty fields and an amount of 0 are caught by the Form, under each field.
-  const submit = () => {
-    const headerIdTrimmed = id.trim().toUpperCase()
+  const submit = (as?: { id: string }) => {
+    if (taken && !as) { setAskInUse(true); return }
+    setAskInUse(false)
+    const headerIdTrimmed = as?.id ?? id.trim().toUpperCase()
     const priceNum = Number(price)
     create.mutate({
       header_id: headerIdTrimmed, date, description: (description.trim() || itemDescription.trim()).toUpperCase(),
@@ -333,7 +350,11 @@ function BuktiKasLineForm({ headers, orders, invoices, headerId: existingId, onC
 
   return (
     <Modal title={existing ? t('buktiKas.addLineTo', { id: existing.id }) : t('buktiKas.addBuktiKas')} onClose={onClose}>
-      <Form onSubmit={submit} className="space-y-4">
+      {askInUse && taken && (
+        <NumberInUseDialog doc="Bukti Kas" taken={taken} nextId={nextId} onClose={() => setAskInUse(false)}
+          onUseNext={() => { setId(nextId); submit({ id: nextId }) }} onAddTo={() => submit({ id: taken.id })} />
+      )}
+      <Form onSubmit={() => submit()} className="space-y-4">
         {!existing && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label={t('buktiKas.number')} required invalid={t('serverErrors.badDocId')}>
@@ -433,6 +454,7 @@ function BuktiKasEditForm({ row, orders, invoices, onClose, onDelete }: {
         </FormField>
         <PaysInvoice orderId={orderId} invoices={invoices} value={invoiceId} current={row.invoice_id} price={price} lineId={row.id}
           onChange={id => setInvoiceId(id)} />
+        <HistoryLine kind="bukti_kas" id={row.header_id} />
         <div className="form-actions flex items-center gap-2">
           <button type="submit" className="btn-primary" disabled={update.isPending}>
             {update.isPending ? t('common.saving') : t('common.save')}

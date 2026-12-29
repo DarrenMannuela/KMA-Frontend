@@ -8,7 +8,7 @@ import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { formatRp } from '@/utils/money'
 import { fromProduction, fromOperation, inPeriod, previousPeriod, type Period } from '@/components/finance/ledgerModel'
 import { periodLabel } from '@/components/finance/period'
-import { monthly, totals, receivables, orderStats, clientStats, dueOn, AGING } from '@/components/finance/financeStats'
+import { monthly, totals, receivables, orderStats, clientStats, countsInFinance, dueOn, AGING } from '@/components/finance/financeStats'
 import { shortMonthLabel } from '@/utils/MonthUtils'
 import { CATEGORY_COLORS } from '@/constants/supplierCategories'
 import type { Invoice } from '@/types'
@@ -104,7 +104,7 @@ export function FinanceReportPrintPage() {
 
   const inPeriodOrders = useMemo(() => orders.filter(o => inPeriod(o.date, period)), [orders, period])
   const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients, buktiKas), [orders, items, invoices, costs, clients, buktiKas])
-  const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(Boolean).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
+  const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(s => s && countsInFinance(s)).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
   const byClient = useMemo(() => clientStats(periodStats, open, orders), [periodStats, open, orders])
 
   const periodCosts = useMemo(() => costs.filter(c => inPeriod(c.date, period)), [costs, period])
@@ -302,7 +302,7 @@ export function FinanceReportPrintPage() {
                   {periodStats.map(s => (
                     <tr key={s.order.id}>
                       <td style={{ ...tdStyle, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{s.order.id}</td>
-                      <td style={tdStyle}>{s.client}</td>
+                      <td style={tdStyle}>{s.client}{s.order.cancelled_at ? ` (${tr('orderStage.stages.cancelled')})` : ''}</td>
                       <td style={tdStyleRight}>{money(s.value)}</td>
                       <td style={tdStyleRight}>{money(s.costs)}</td>
                       <td style={{ ...tdStyleRight, color: profitColor(s.profit) }}>{money(s.profit)}</td>

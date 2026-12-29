@@ -2,13 +2,20 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
-import { CircleCheck, Copy, FileText, Receipt } from 'lucide-react'
+import { CircleCheck, Copy, FileText, Flag, Plus, Receipt } from 'lucide-react'
 import type { Invoice, Item, Order, Quotation } from '@/types'
 import { PhoneList, PhoneRow, PhoneSection } from '@/components/ui/phone'
+import { garmentOf } from '@/components/ui/garments'
+import { PageHead } from '@/components/ui/PageHead'
+import type { PictureName } from '@/components/ui/pictures'
+import { PictureTile } from '@/components/ui/PictureTile'
 import { RowSheet } from '@/components/ui/RowSheet'
+import type { TileLook } from '@/components/ui/tileLook'
 import { DeadlineText } from '@/components/orders/OrderStage'
+import { invoiceLook } from '@/components/orders/stageLook'
 import { buktiKasHooks } from '@/hooks'
 import { useInvoiceState } from '@/hooks/useInvoiceState'
+import { usePocket } from '@/hooks/usePocket'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { poName } from '@/utils/orderId'
 import { formatRp } from '@/utils/money'
@@ -19,37 +26,55 @@ import { orderPaymentStatus } from '@/utils/orderStatus'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
 
 /* An order's page on a phone, part by part: who it's for, its items, and its
- * invoices. Each is plain rows; what can be done with one is in the sheet it
- * opens, and what can be done with the order in the top bar's ⋯. */
+ * invoices. Each is a card of rows; what can be done with one is in the sheet
+ * it opens, and what can be done with the order in the top bar's ⋯. */
 
 const qty = (n: number) => groupDigits(String(n))
 
-/** Who it's for, when it's wanted, and the day and papers it came with. */
-export function PhoneOrderHead({ order, daysLeft, quotation, onDeadline }: {
+/** Who it's for, what it's worth and when it's wanted, on the colour of the
+ *  stage it's at, with a picture of what's being made. */
+export function PhoneOrderHead({ order, look, picture, total, pieces, daysLeft, quotation, onDeadline }: {
   order: Order
+  look: TileLook | null
+  picture: PictureName
+  total: number
+  pieces: number
   daysLeft: number | null | undefined
   quotation?: Quotation
   onDeadline: () => void
 }) {
   const { t } = useTranslation()
   const locale = useDateLocale()
+  usePocket(look)
   const name = <span className="[overflow-wrap:anywhere]">{niceName(order.company)}</span>
+  const late = daysLeft != null && daysLeft < 0
+  const amount = formatRp(total)
   return (
-    <div className="text-sm text-slate-500 dark:text-slate-400">
-      <p className="text-[1.375rem] font-semibold leading-7 text-navy-900 dark:text-slate-50">
+    <PageHead picture={picture} overlap={!order.cancelled_at}>
+      <p className="text-[1.375rem] font-bold leading-7 tracking-[-0.01em]">
         {order.client_id ? <Link to={`/clients/${order.client_id}`} title={t('common.clientRecord')} className="tap -my-2 rounded-lg outline-none active:opacity-70 focus-visible:ring-2 focus-visible:ring-navy-400">{name}</Link> : name}
       </p>
-      <p className="mt-0.5">
+      <p className="mt-1 text-sm text-navy-900/80 dark:text-white/80">
         {order.date ? format(new Date(order.date), 'd MMM yyyy', { locale }) : '—'}
         {order.po_number && <> · {poName(order.po_number)}</>}
-        {quotation && <> · <Link to={`/quotations/${encodeURIComponent(quotation.id)}`} title={t('quotations.from')} className="tap -my-3 text-navy-600 dark:text-navy-200">{t('quotations.one')} {quotation.id}</Link></>}
+        {quotation && <> · <Link to={`/quotations/${encodeURIComponent(quotation.id)}`} title={t('quotations.from')} className="tap -my-3 font-medium underline decoration-gold-500 decoration-2 underline-offset-4">{t('quotations.one')} {quotation.id}</Link></>}
       </p>
+      {total > 0 && (
+        <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
+          <span className="sr-only">{t('phoneOrders.value')} </span>
+          <span className="whitespace-nowrap font-mono text-[1.75rem] font-bold leading-none tracking-[-0.02em]" style={{ fontSize: `min(1.75rem, calc((100vw - 7.75rem) / ${(amount.length * 0.55).toFixed(1)}))` }}>{amount}</span>
+          <span className="whitespace-nowrap text-sm text-navy-900/80 dark:text-white/80">{t('common.pcs', { count: pieces })}</span>
+        </p>
+      )}
       {!order.cancelled_at && (
-        <button type="button" className="text-btn -my-1.5" onClick={onDeadline} title={t(order.deadline ? 'orderStage.deadline.change' : 'orderStage.deadline.set')}>
-          {order.deadline ? <DeadlineText deadline={order.deadline} daysLeft={daysLeft} label /> : t('orderStage.deadline.set')}
+        <button type="button" onClick={onDeadline} title={t(order.deadline ? 'orderStage.deadline.change' : 'orderStage.deadline.set')} className="group -mb-1 mt-1.5 flex min-h-[2.75rem] items-center rounded-full outline-none">
+          <span className={`inline-flex min-h-[2.125rem] items-center gap-2 rounded-full px-3 text-sm font-semibold group-active:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-navy-500 ${late ? 'bg-red-600 text-white' : 'bg-white text-navy-900 dark:bg-white/15 dark:text-white'}`}>
+            <Flag size={14} strokeWidth={2.5} aria-hidden className="shrink-0" />
+            {order.deadline ? <DeadlineText deadline={order.deadline} daysLeft={daysLeft} label plain /> : t('orderStage.deadline.set')}
+          </span>
         </button>
       )}
-    </div>
+    </PageHead>
   )
 }
 
@@ -57,11 +82,11 @@ export function PhoneOrderHead({ order, daysLeft, quotation, onDeadline }: {
  *  thirty items hid what comes after them. */
 const FIRST = 6
 
-export function PhoneOrderItems({ groups, total, locked, thumb, shipped, onAdd, onEdit, onCopy, onDelete }: {
+export function PhoneOrderItems({ groups, locked, thumb, shipped, onAdd, onEdit, onCopy, onDelete }: {
   groups: { name: string; items: Item[] }[]
-  total: number
   /** The order is cancelled: nothing in it changes. */
   locked: boolean
+  /** Its photo from the client's catalogue, if there is one. */
   thumb: (name: string) => React.ReactNode
   /** How much of it is on a DO, once something is. */
   shipped: (...items: Item[]) => React.ReactNode
@@ -75,20 +100,22 @@ export function PhoneOrderItems({ groups, total, locked, thumb, shipped, onAdd, 
   const [open, setOpen] = useState<string[]>([])
   const [item, setItem] = useState<Item | null>(null)
   const shown = all ? groups : groups.slice(0, FIRST)
-  const count = groups.reduce((n, g) => n + g.items.reduce((m, i) => m + i.amount, 0), 0)
   const each = (i: Item) => <>{qty(i.amount)} × {formatRp(i.price)}</>
   const act = (run: (i: Item) => void) => () => { const i = item!; setItem(null); run(i) }
   return (
-    <PhoneSection title={t('orders.detail.itemsShort')} aside={!locked && groups.length > 0 && <button type="button" className="text-btn" onClick={onAdd}>{t('orders.detail.addItem')}</button>}>
+    <PhoneSection title={t('orders.detail.itemsShort')} aside={!locked && groups.length > 0 && <button type="button" className="gold-link" onClick={onAdd}>{t('orders.detail.addItem')}</button>}>
       {!groups.length ? (
-        <div className="pt-1 text-sm text-slate-500 dark:text-slate-400">
-          <p>{t('orders.detail.payment.noItemsYet')}</p>
-          {!locked && <button type="button" className="text-btn" onClick={onAdd}>{t('orders.detail.addItem')}</button>}
+        <div className="flex items-center gap-3.5 py-2.5 text-sm text-slate-600 dark:text-slate-300">
+          <PictureTile name="hanger" look="sand" />
+          <div>
+            <p>{t('orders.detail.payment.noItemsYet')}</p>
+            {!locked && <button type="button" className="text-btn -mb-2 -mt-1.5 font-semibold" onClick={onAdd}>{t('orders.detail.addItem')}</button>}
+          </div>
         </div>
       ) : (<>
         <PhoneList>
           {shown.map(g => {
-            const lead = thumb(g.name) || undefined
+            const lead = thumb(g.name) || <PictureTile name={garmentOf(g.name)} look="navy" />
             if (g.items.length === 1) {
               const i = g.items[0]
               return <PhoneRow key={g.name} wrap lead={lead} name={`${niceName(i.item_name)}${i.size ? ` · ${i.size}` : ''}`} amount={formatRp(i.sub_total)}
@@ -103,7 +130,7 @@ export function PhoneOrderItems({ groups, total, locked, thumb, shipped, onAdd, 
                 meta={<>{samePrice ? <>{qty(pcs)} × {formatRp(g.items[0].price)}</> : t('common.pcs', { count: pcs })} · {t('orders.detail.sizesCount', { count: g.items.length })}{shipped(...g.items)}</>}
                 expanded={unfolded} onClick={() => setOpen(o => unfolded ? o.filter(n => n !== g.name) : [...o, g.name])}>
                 {unfolded && (
-                  <ul className={`relative z-[1] mt-2 -mb-1 ${lead ? 'pl-[3.25rem]' : ''}`}>
+                  <ul className="relative z-[1] -mb-1 mt-2 pl-14">
                     {g.items.map(i => (
                       <li key={i.id}>
                         <button type="button" aria-haspopup="dialog" onClick={() => setItem(i)}
@@ -119,11 +146,7 @@ export function PhoneOrderItems({ groups, total, locked, thumb, shipped, onAdd, 
             )
           })}
         </PhoneList>
-        {groups.length > shown.length && <button type="button" className="text-btn" onClick={() => setAll(true)}>{t('orders.detail.moreItems', { count: groups.length - shown.length })}</button>}
-        <div className="-mx-4 flex items-baseline justify-between gap-3 px-4 pt-3">
-          <span className="text-sm text-slate-500 dark:text-slate-400">{t('orders.detail.total')} · {t('common.pcs', { count })}</span>
-          <span className="font-mono text-lg font-semibold text-navy-900 dark:text-slate-50">{formatRp(total)}</span>
-        </div>
+        {groups.length > shown.length && <button type="button" className="text-btn font-semibold" onClick={() => setAll(true)}>{t('orders.detail.moreItems', { count: groups.length - shown.length })}</button>}
       </>)}
       {item && (
         <RowSheet title={niceName(item.item_name)} onClose={() => setItem(null)}
@@ -174,20 +197,21 @@ export function PhoneOrderBilling({ orderId, cancelled, hasItems, delivered, ful
   }
   const row = (type: 'dp' | 'pelunasan', inv: Invoice) => {
     const state = stateOf(inv), left = leftOf(inv)
-    return <PhoneRow key={type} name={nameOf(type)} amount={formatRp(invoiceAmount(inv, allInvoices))} onClick={() => setOpen(type)} opens="dialog"
+    const { look, icon: Icon } = invoiceLook(inv)
+    return <PhoneRow key={type} lead={<PictureTile name="invoice" look={look} mark={Icon} />} name={nameOf(type)} amount={formatRp(invoiceAmount(inv, allInvoices))} onClick={() => setOpen(type)} opens="dialog"
       meta={left != null ? t('invoiceList.leftToPay', { amount: formatRp(left) }) : inv.status === 'paid' ? state.text : <span className={state.className}>{state.text}</span>} />
   }
   const make = (type: 'dp' | 'pelunasan' | 'cod') => (
-    <li key={type} className="px-4">
-      <button type="button" className="text-btn" onClick={() => onOpenForm(type)}>{t(type === 'dp' ? 'orders.detail.generateDpInvoice' : type === 'cod' ? 'orders.detail.generateCodInvoice' : 'orders.detail.generatePelunasanInvoice')}</button>
-    </li>
+    <PhoneRow key={type} onClick={() => onOpenForm(type)} opens="dialog"
+      lead={<span aria-hidden className="grid h-11 w-11 place-items-center rounded-[32%] bg-slate-100 text-navy-700 dark:bg-white/10 dark:text-navy-100"><Plus size={20} /></span>}
+      name={t(type === 'dp' ? 'orders.detail.generateDpInvoice' : type === 'cod' ? 'orders.detail.generateCodInvoice' : 'orders.detail.generatePelunasanInvoice')} />
   )
   const inv = open === 'dp' ? dpInvoice : open === 'pelunasan' ? pelunasanInvoice : null
   const go = (path: string) => navigate(path, { state: { backTo: pathname } })
   return (
-    <PhoneSection title={t('orders.detail.payment.title')} aside={<span className={status.className}>{status.label}</span>}>
+    <PhoneSection title={t('orders.detail.payment.title')} aside={<span className={`text-sm ${status.className}`}>{status.label}</span>}>
       {!dpInvoice && !pelunasanInvoice && cancelled ? (
-        <p className="pt-1 text-sm text-slate-500 dark:text-slate-400">{t('orders.detail.cancel.neverInvoiced')}</p>
+        <p className="py-2 text-sm text-slate-600 dark:text-slate-300">{t('orders.detail.cancel.neverInvoiced')}</p>
       ) : (
         <PhoneList>
           {dpInvoice && row('dp', dpInvoice)}

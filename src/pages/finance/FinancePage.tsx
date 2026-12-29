@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { AlertCircle, CheckCircle2, ChevronRight, Coins, Download, Hourglass, MessageCircle, PiggyBank, Printer, Receipt, Repeat, Scale, TrendingUp, Unlink, Wallet } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Coins, Download, Hourglass, MessageCircle, PiggyBank, Printer, Receipt, Repeat, Scale, TrendingUp, Unlink, Wallet } from 'lucide-react'
 import { creditsOf, paidByLines } from '@/utils/paidInParts'
 import { format, parseISO } from 'date-fns'
 import { formatRp } from '@/utils/money'
@@ -12,6 +12,7 @@ import { PageHeader, Card, LoadingState, ErrorState } from '@/components/ui/Page
 import { ScrollX } from '@/components/ui/ScrollX'
 import { ActionMenu } from '@/components/ui/ActionMenu'
 import { PhoneList, PhoneRow } from '@/components/ui/phone'
+import { SOLID, TILE_LOOK, type TileLook } from '@/components/ui/tileLook'
 import { PhoneBar } from '@/components/layout/PhoneBar'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useName } from '@/hooks/useName'
@@ -32,7 +33,7 @@ import { periodLink, periodParam, sheetParams } from '@/components/finance/ledge
 import { financeView } from '@/components/finance/pockets'
 import { PhoneFinanceHome, PhoneFinanceView, type FinanceNote } from '@/components/finance/PhoneFinance'
 import {
-  monthly, totals, cashFlow, receivables, orderStats, clientStats, dueOn, AGING, budgetTotal, budgetUsage, budgetLabel, monthKey,
+  monthly, totals, cashFlow, receivables, orderStats, clientStats, countsInFinance, dueOn, AGING, budgetTotal, budgetUsage, budgetLabel, monthKey,
 } from '@/components/finance/financeStats'
 import { TrendChart, CashFlowChart, Legend, RankBars, SplitBar } from '@/components/finance/FinanceCharts'
 import { MonthTable } from '@/components/finance/MonthTable'
@@ -48,19 +49,19 @@ const MONTH_VIEW_KEY = 'kma.finance.monthView'
 // `exact`: the figure to the rupiah, shown on hover over the rounded one
 // ("2,4 M"), so a total can be checked without printing the report;
 // `subExact`: the line under it with its figures to the rupiah, the same way.
-function Kpi({ label, value, exact, sub, subExact, icon: Icon, tone = 'default', className = '' }: {
-  label: string; value: string; exact?: number; sub?: React.ReactNode; subExact?: string; icon: React.ElementType; tone?: 'default' | 'good' | 'bad'; className?: string
+function Kpi({ label, value, exact, sub, subExact, icon: Icon, look, className = '' }: {
+  label: string; value: string; exact?: number; sub?: React.ReactNode; subExact?: string; icon: React.ElementType; look: TileLook; className?: string
 }) {
-  const color = tone === 'good' ? 'text-green-700 dark:text-green-400' : tone === 'bad' ? 'text-red-600 dark:text-red-400' : 'text-navy-900 dark:text-slate-50'
   return (
-    <div className={`card p-4 min-w-0 ${className}`}>
-      <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-        <Icon size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />{label}
+    <div className={`min-w-0 rounded-3xl p-4 ${TILE_LOOK[look].tile} ${className}`}>
+      <div className="flex items-center gap-2.5 text-sm font-medium">
+        <span aria-hidden className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${TILE_LOOK[look].icon}`}><Icon size={16} strokeWidth={2.25} /></span>
+        <span className="min-w-0 leading-tight">{label}</span>
       </div>
-      <div className={`mt-1.5 text-xl font-semibold font-mono tabular-nums truncate ${color}`} title={exact != null ? formatRp(exact) : undefined}>{value}</div>
+      <div className="mt-2.5 truncate font-mono text-2xl font-bold leading-8 tracking-[-0.015em] tabular-nums" title={exact != null ? formatRp(exact) : undefined}>{value}</div>
       {/* Wraps rather than cutting off: "146 jt diterima · 46% dari tagihan"
           lost its point at the ellipsis on a phone and in a laptop's fifth column. */}
-      {sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400" title={subExact}>{sub}</div>}
+      {sub && <div className="mt-0.5 text-xs opacity-90" title={subExact}>{sub}</div>}
     </div>
   )
 }
@@ -68,14 +69,15 @@ function Kpi({ label, value, exact, sub, subExact, icon: Icon, tone = 'default',
 function Attention({ icon: Icon, tone, children, action, onAction }: {
   icon: React.ElementType; tone: 'bad' | 'warn' | 'info'; children: React.ReactNode; action: string; onAction: () => void
 }) {
-  const color = tone === 'bad' ? 'text-red-600 dark:text-red-400' : tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : 'text-navy-500 dark:text-navy-300'
   return (
-    // The button wraps under the text when both don't fit (a narrow window).
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-      {/* The icon alone, in the row's colour: a tinted square round it was a box in the card's box. */}
-      <Icon size={16} aria-hidden className={`shrink-0 ${color}`} />
-      <span className="flex-1 min-w-[min(14rem,100%)] text-sm text-slate-700 dark:text-slate-300">{children}</span>
-      <button className="btn-ghost btn-sm shrink-0 ml-auto" onClick={onAction}>{action} <ChevronRight size={14} /></button>
+    // What to do about it under the text where the card is narrow (beside the
+    // months), at its right where it's wide.
+    <li className="flex items-start gap-3 py-2.5 md:items-center xl:items-start">
+      <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${SOLID[tone === 'bad' ? 'red' : tone === 'warn' ? 'gold' : 'navy']}`}><Icon size={17} strokeWidth={2.25} /></span>
+      <div className="flex min-w-0 flex-1 flex-col items-start md:flex-row md:items-center md:gap-4 xl:flex-col xl:items-start xl:gap-0">
+        <span className="min-w-0 flex-1 text-sm text-slate-700 [overflow-wrap:anywhere] dark:text-slate-200">{children}</span>
+        <button type="button" className="gold-link !min-h-[2rem]" onClick={onAction}>{action}</button>
+      </div>
     </li>
   )
 }
@@ -146,6 +148,8 @@ export function FinancePage() {
   // An upright tablet gets the phone's rows too: the tables were 966px wide
   // in a 658px card there, and scrolled sideways.
   const rowCards = useMediaQuery('(max-width: 1023px)') || isMobile
+  // Where the money goes stands in the side column from here on.
+  const wide = useMediaQuery('(min-width: 1280px)') && !isMobile
   const showOwed = () => document.getElementById('owed')?.scrollIntoView({ behavior: 'smooth' })
   const dateLocale = useDateLocale()
   // "06 Mei 2026", as every other list shows a date (the export keeps the
@@ -196,7 +200,7 @@ export function FinancePage() {
   const lateClass = (days: number) => days > 30 ? 'text-red-600 font-semibold dark:text-red-400' : days > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
   const inPeriodOrders = useMemo(() => orders.filter(o => inPeriod(o.date, period)), [orders, period])
   const stats = useMemo(() => orderStats(orders, items, invoices, costs, clients, buktiKas), [orders, items, invoices, costs, clients, buktiKas])
-  const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(Boolean).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
+  const periodStats = useMemo(() => inPeriodOrders.map(o => stats.get(o.id)!).filter(s => s && countsInFinance(s)).sort((a, b) => b.value - a.value), [inPeriodOrders, stats])
   const byClient = useMemo(() => clientStats(periodStats, open, orders), [periodStats, open, orders])
   const periodCosts = useMemo(() => costs.filter(c => inPeriod(c.date, period)), [costs, period])
   const periodBuktiKas = useMemo(() => buktiKas.filter(b => inPeriod(b.date, period)), [buktiKas, period])
@@ -312,8 +316,8 @@ export function FinancePage() {
   const monthTools = (
     <>
       {monthView === 'chart' && <Legend items={trendLegend(t)} />}
-      <span className="text-xs text-slate-500 hidden md:inline dark:text-slate-400">{monthView === 'chart' ? t('financeOverview.clickMonth') : t('monthTable.hint')}</span>
-      <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
+      <span className="text-xs text-slate-500 hidden md:inline xl:hidden 2xl:inline dark:text-slate-400">{monthView === 'chart' ? t('financeOverview.clickMonth') : t('monthTable.hint')}</span>
+      <div className="flex w-full sm:w-auto sm:inline-flex seg">
         {(['chart', 'table'] as const).map(v => (
           <button key={v} type="button" aria-pressed={monthView === v} onClick={() => setMonthView(v)} className={`tap flex-1 sm:flex-none justify-center px-2.5 py-1 text-xs font-medium rounded-md ${monthView === v ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 dark:text-slate-400'}`}>{t(v === 'chart' ? 'monthTable.chart' : 'monthTable.table')}</button>
         ))}
@@ -332,7 +336,7 @@ export function FinancePage() {
     )
   )
   const whereTools = (
-    <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10">
+    <div className="flex w-full sm:w-auto sm:inline-flex seg">
       {([['supplier', t('financeOverview.suppliers')], ['material', 'Bahan'], ['category', t('common.operations')]] as [Breakdown, string][]).map(([k, label]) => (
         <button key={k} type="button" aria-pressed={breakdown === k} onClick={() => setBreakdown(k)} className={`tap flex-1 sm:flex-none justify-center px-2.5 py-1 text-xs font-medium rounded-md ${breakdown === k ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 dark:text-slate-400'}`}>{label}</button>
       ))}
@@ -341,10 +345,11 @@ export function FinancePage() {
   const whereBody = (
     <>
       <RankBars
+        narrow={wide && monthView === 'chart'}
         items={where}
         onSelect={id => (breakdown === 'supplier' ? openSheet('production', { group: id }) : breakdown === 'material' ? openSheet('production', { q: id }) : openSheet('operations', { group: id }))}
       />
-      <p className={`mt-3 text-slate-500 dark:text-slate-400 ${isMobile ? 'px-2 text-sm' : 'text-xs'}`}>{t(isMobile ? 'financePhone.tapRow' : 'financeOverview.clickRow')}{unlinked > 0 && ` ${t('financeOverview.unlinkedInPeriod', { amount: formatRp(unlinked).replace(' ', '\u00a0') })}`}</p>
+      <p className={`mt-3 text-slate-500 dark:text-slate-400 px-2 ${isMobile ? 'text-sm' : 'text-xs'}`}>{t(isMobile ? 'financePhone.tapRow' : 'financeOverview.clickRow')}{unlinked > 0 && ` ${t('financeOverview.unlinkedInPeriod', { amount: formatRp(unlinked).replace(' ', '\u00a0') })}`}</p>
     </>
   )
   const owedList = (
@@ -373,7 +378,7 @@ export function FinancePage() {
           })}
         </Rows>
       ) : (
-      <ScrollX>
+      <ScrollX className="-mx-2">
         <table className="kma-table text-xs [&_td]:!px-2 [&_th]:!px-2 [&_td]:whitespace-nowrap">
         <thead><tr><th>{t('common.client')}</th><th>{t('financeOverview.columns.invoice')}</th><th>{t('financeOverview.columns.order')}</th><th>{t('financeOverview.columns.due')}</th><th className="!text-right">{t('financeOverview.columns.late')}</th><th className="!text-right">{t('financeOverview.columns.amount')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
         <tbody>
@@ -460,7 +465,7 @@ export function FinancePage() {
           <Rows phone={isMobile}>
             {(showAllOrders ? periodStats : periodStats.slice(0, preview(periodStats.length))).map(s => (
               <PhoneRow key={s.order.id} to={`/orders/${encodeURIComponent(s.order.id)}`} name={nameOf(s.client)} amount={shortRp(s.value)}
-                meta={<>{s.order.id} · {madeOf(s.profit, s.value, s.costs)}</>} />
+                meta={<>{s.order.id} · {s.order.cancelled_at ? t('orderStage.stages.cancelled') : madeOf(s.profit, s.value, s.costs)}</>} />
             ))}
           </Rows>
         ) : (
@@ -470,7 +475,7 @@ export function FinancePage() {
           <tbody>
             {(showAllOrders ? periodStats : periodStats.slice(0, preview(periodStats.length))).map(s => (
               <tr key={s.order.id} className="cursor-pointer" onClick={() => navigate(`/orders/${encodeURIComponent(s.order.id)}`)}>
-                <td><span className="font-mono text-xs">{s.order.id}</span> <span className="text-xs text-slate-500 truncate dark:text-slate-400">{s.client}</span></td>
+                <td><span className="font-mono text-xs">{s.order.id}</span> <span className="text-xs text-slate-500 truncate dark:text-slate-400">{s.client}{s.order.cancelled_at ? ` · ${t('orderStage.stages.cancelled')}` : ''}</span></td>
                 <td className="!text-right font-mono tabular-nums" title={formatRp(s.value)}>{shortRp(s.value)}</td>
                 <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400" title={s.costs ? formatRp(s.costs) : undefined}>{s.costs ? shortRp(s.costs) : <span className="text-amber-700 text-xs dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
                 <td className={`!text-right font-mono tabular-nums ${profitTone(s.profit, s.costs)}`} title={formatRp(s.profit)}>{shortRp(s.profit)} {s.costs > 0 && <span className="text-[11px] text-slate-500 dark:text-slate-400">{pct(s.profit, s.value)}</span>}</td>
@@ -574,8 +579,9 @@ export function FinancePage() {
     )
   }
 
+  const byChart = monthView === 'chart'
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-[1400px]">
+    <div className="p-4 md:p-6 space-y-5">
       <PageHeader
         title={t('financeOverview.title')}
         subtitle={t('financeOverview.subtitle', { period: periodLabel(period) })}
@@ -591,70 +597,75 @@ export function FinancePage() {
         }
       />
 
-      <Card title={t('financeOverview.needsAttention', { month: monthLabel(now.getFullYear(), now.getMonth()) })} icon={AlertCircle} bodyClassName="px-5 pb-2">
-        {attention ? (
-          <ul className="divide-y divide-slate-100 dark:divide-navy-800">
-            {late.length > 0 && (
-              <Attention icon={Hourglass} tone="bad" action={t('financeOverview.seeWho')} onAction={showOwed}>
-                <Trans i18nKey="financeOverview.overdueInvoices" count={late.length} values={{ amount: formatRp(late.reduce((n, r) => n + r.amount, 0)), days: late[0].daysLate, client: late[0].client }} components={{ b: <b /> }} />
-              </Attention>
-            )}
-            {tight.map(u => (
-              <Attention key={u.budget.id} icon={Scale} tone={u.share > 1 ? 'bad' : 'warn'} action={t('financeOverview.budgets')} onAction={() => navigate('/finance/budgets')}>
-                <Trans i18nKey="financeOverview.budgetTight" values={{ label: budgetLabel(u.budget, t), percent: Math.round(u.share * 100), spent: formatRp(u.spent), budget: formatRp(u.budget.amount) }} components={{ b: <b /> }} />
-              </Attention>
-            ))}
-            {recurringDue.length > 0 && (
-              <Attention icon={Repeat} tone="info" action={t('financeOverview.addThem')} onAction={() => navigate('/finance/budgets')}>
-                {t('financeOverview.recurringDue', { count: recurringDue.length, amount: formatRp(recurringDue.reduce((n, c) => n + c.price, 0)) })}
-              </Attention>
-            )}
-            {clientCredits.slice(0, 3).map(c => (
-              <Attention key={c.to} icon={Coins} tone="info" action={t('financeOverview.openClient')} onAction={() => navigate(c.to)}>
-                <Trans i18nKey="financeOverview.clientCredit" values={{ client: c.name, amount: formatRp(c.amount) }} components={{ b: <b /> }} />
-              </Attention>
-            ))}
-            {unlinkedNow > 0 && (
-              <Attention icon={Unlink} tone="info" action={t('financeOverview.linkThem')} onAction={() => navigate(unlinkedLink)}>
-                {t('financeOverview.unlinkedThisMonth', { amount: formatRp(unlinkedNow) })}
-              </Attention>
-            )}
-          </ul>
-        ) : (
-          <p className="flex items-center gap-2 py-3 text-sm text-green-700 dark:text-green-400"><CheckCircle2 size={16} /> {t('financeOverview.nothingNeedsAttention')}</p>
-        )}
-      </Card>
-
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Kpi label={t('financeCharts.invoiced')} icon={Receipt} value={shortRp(tot.invoiced)} exact={tot.invoiced} sub={prevT ? delta(tot.invoiced, prevT.invoiced, t) ?? formatRp(tot.invoiced) : formatRp(tot.invoiced)} />
-        <Kpi label={t('financeCharts.spent')} icon={Wallet} value={shortRp(tot.cost)} exact={tot.cost} sub={t('financeOverview.spentSub', { production: shortRp(tot.production), operation: shortRp(tot.operation) })}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 xl:gap-4">
+        <Kpi label={t('financeCharts.invoiced')} icon={Receipt} look="navy" value={shortRp(tot.invoiced)} exact={tot.invoiced} sub={prevT ? delta(tot.invoiced, prevT.invoiced, t) ?? formatRp(tot.invoiced) : formatRp(tot.invoiced)} />
+        <Kpi label={t('financeCharts.spent')} icon={Wallet} look="gold" value={shortRp(tot.cost)} exact={tot.cost} sub={t('financeOverview.spentSub', { production: shortRp(tot.production), operation: shortRp(tot.operation) })}
           subExact={t('financeOverview.spentSub', { production: formatRp(tot.production), operation: formatRp(tot.operation) })} />
-        <Kpi label={t('common.profit')} icon={TrendingUp} value={shortRp(tot.profit)} exact={tot.profit} tone={tot.profit < 0 ? 'bad' : 'good'} sub={tot.invoiced ? t('financeOverview.marginSub', { percent: Math.round(margin * 100) }) : undefined} />
-        <Kpi label={t('financeOverview.cashInMinusOut')} icon={PiggyBank} value={shortRp(tot.cashIn - tot.cost)} tone={tot.cashIn - tot.cost < 0 ? 'bad' : 'good'} sub={tot.otherCash > 0
+        <Kpi label={t('common.profit')} icon={TrendingUp} look={tot.profit < 0 ? 'rose' : 'sage'} value={shortRp(tot.profit)} exact={tot.profit} sub={tot.invoiced ? t('financeOverview.marginSub', { percent: Math.round(margin * 100) }) : undefined} />
+        <Kpi label={t('financeOverview.cashInMinusOut')} icon={PiggyBank} look={tot.cashIn - tot.cost < 0 ? 'rose' : 'sky'} value={shortRp(tot.cashIn - tot.cost)} sub={tot.otherCash > 0
           ? t('financeOverview.cashSubOther', { paidIn: shortRp(tot.cashIn), invoices: shortRp(tot.cashIn - tot.otherCash) })
           : t('financeOverview.cashSub', { paidIn: shortRp(tot.cashIn), share: pct(tot.cashIn, tot.invoiced) })} exact={tot.cashIn - tot.cost}
           subExact={tot.otherCash > 0
             ? t('financeOverview.cashSubOther', { paidIn: formatRp(tot.cashIn), invoices: formatRp(tot.cashIn - tot.otherCash) })
             : t('financeOverview.cashSub', { paidIn: formatRp(tot.cashIn), share: pct(tot.cashIn, tot.invoiced) })} />
         {/* Five cards in two columns left this one alone on a half-empty row. */}
-        <Kpi className="col-span-2 lg:col-span-1" label={t('financeOverview.owedToYou')} icon={Hourglass} value={shortRp(owed)} exact={owed} tone={overdue > 0 ? 'bad' : 'default'} sub={overdue > 0 ? t('financeOverview.overdueAmount', { amount: shortRp(overdue) }) : t('financeOverview.nothingOverdue')}
+        <Kpi className="col-span-2 lg:col-span-1" label={t('financeOverview.owedToYou')} icon={Hourglass} look={overdue > 0 ? 'rose' : 'sand'} value={shortRp(owed)} exact={owed} sub={overdue > 0 ? t('financeOverview.overdueAmount', { amount: shortRp(overdue) }) : t('financeOverview.nothingOverdue')}
           subExact={overdue > 0 ? t('financeOverview.overdueAmount', { amount: formatRp(overdue) }) : undefined} />
       </div>
 
-      <Card
-        id="months"
-        title={t('financeOverview.monthByMonth', { year })}
-        actionsFullOnPhone
-        actions={monthTools}
-      >
-        {monthChart}
-      </Card>
-
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
-        <Card id="where" title={t('financeOverview.whereMoneyGoes')} actionsFullOnPhone actions={whereTools}>{whereBody}</Card>
-        <Card id="cash" title={t('financeOverview.cashInOut', { period: periodLabel(period) })} actions={<Legend items={cashLegend(t)} />}>
-          <CashFlowChart data={flow} />
-        </Card>
+      {/* The two charts on the left; what needs doing and where the money
+          goes beside them. The months as a table need the whole width. */}
+      <div className={`flex flex-col gap-5 xl:grid xl:items-start ${byChart ? 'xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:grid-cols-[minmax(0,1fr)_25rem]' : 'xl:grid-cols-2'}`}>
+        <div className={byChart ? 'contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5' : 'contents'}>
+          <Card
+            id="months"
+            className={byChart ? 'order-2' : 'order-2 xl:order-1 xl:col-span-2'}
+            title={t('financeOverview.monthByMonth', { year })}
+            actionsFullOnPhone
+            actions={monthTools}
+          >
+            {monthChart}
+          </Card>
+          <Card id="cash" className="order-4" title={t('financeOverview.cashInOut', { period: periodLabel(period) })} actions={<Legend items={cashLegend(t)} />}>
+            <CashFlowChart data={flow} />
+          </Card>
+        </div>
+        <div className={byChart ? 'contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5' : 'contents'}>
+          <Card title={t('financeOverview.needsAttention', { month: monthLabel(now.getFullYear(), now.getMonth()) })} className={byChart ? 'order-1' : 'order-1 xl:order-2 xl:col-span-2'} bodyClassName="px-5 pb-3 pt-0">
+            {attention ? (
+              <ul>
+                {late.length > 0 && (
+                  <Attention icon={Hourglass} tone="bad" action={t('financeOverview.seeWho')} onAction={showOwed}>
+                    <Trans i18nKey="financeOverview.overdueInvoices" count={late.length} values={{ amount: formatRp(late.reduce((n, r) => n + r.amount, 0)), days: late[0].daysLate, client: late[0].client }} components={{ b: <b /> }} />
+                  </Attention>
+                )}
+                {tight.map(u => (
+                  <Attention key={u.budget.id} icon={Scale} tone={u.share > 1 ? 'bad' : 'warn'} action={t('financeOverview.budgets')} onAction={() => navigate('/finance/budgets')}>
+                    <Trans i18nKey="financeOverview.budgetTight" values={{ label: budgetLabel(u.budget, t), percent: Math.round(u.share * 100), spent: formatRp(u.spent), budget: formatRp(u.budget.amount) }} components={{ b: <b /> }} />
+                  </Attention>
+                ))}
+                {recurringDue.length > 0 && (
+                  <Attention icon={Repeat} tone="info" action={t('financeOverview.addThem')} onAction={() => navigate('/finance/budgets')}>
+                    {t('financeOverview.recurringDue', { count: recurringDue.length, amount: formatRp(recurringDue.reduce((n, c) => n + c.price, 0)) })}
+                  </Attention>
+                )}
+                {clientCredits.slice(0, 3).map(c => (
+                  <Attention key={c.to} icon={Coins} tone="info" action={t('financeOverview.openClient')} onAction={() => navigate(c.to)}>
+                    <Trans i18nKey="financeOverview.clientCredit" values={{ client: c.name, amount: formatRp(c.amount) }} components={{ b: <b /> }} />
+                  </Attention>
+                ))}
+                {unlinkedNow > 0 && (
+                  <Attention icon={Unlink} tone="info" action={t('financeOverview.linkThem')} onAction={() => navigate(unlinkedLink)}>
+                    {t('financeOverview.unlinkedThisMonth', { amount: formatRp(unlinkedNow) })}
+                  </Attention>
+                )}
+              </ul>
+            ) : (
+              <p className="flex items-center gap-2 py-3 text-sm text-green-700 dark:text-green-400"><CheckCircle2 size={16} /> {t('financeOverview.nothingNeedsAttention')}</p>
+            )}
+          </Card>
+          <Card id="where" className="order-3 [&>div:last-child]:px-3" title={t('financeOverview.whereMoneyGoes')} actionsFullOnPhone actions={whereTools}>{whereBody}</Card>
+        </div>
       </div>
 
       <Card

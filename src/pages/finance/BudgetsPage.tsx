@@ -20,7 +20,7 @@ export function BudgetsPage() {
   const categories = useMemo(() => [...new Set(operations.data.map(r => r.category).filter(Boolean))].sort(), [operations.data])
 
   return (
-    <div className={isMobile ? 'px-4 pb-6' : 'p-4 md:p-6 max-w-[1200px]'}>
+    <div className={isMobile ? 'px-4 pb-6' : 'p-4 md:p-6'}>
       {!isMobile && (
         <PageHeader
           icon={PiggyBank}

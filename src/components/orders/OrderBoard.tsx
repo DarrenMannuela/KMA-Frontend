@@ -7,7 +7,9 @@ import { groupDigits } from '@/utils/NumberFormat'
 import { formatRp } from '@/utils/money'
 import type { OrderStatus } from '@/utils/orderStatus'
 import type { Order } from '@/types'
+import { SOLID } from '@/components/ui/tileLook'
 import { DeadlineText } from './OrderStage'
+import { STAGE_LOOK } from './stageLook'
 
 /** Finished orders shown before "See all": the board is for what's running. */
 const DONE_SHOWN = 6
@@ -49,23 +51,25 @@ export function OrderBoard({ orders, standings, value, payment, onShowDone }: {
       <ScrollX className="-mx-4 px-4 md:-mx-6 md:px-6 pb-2">
         <div className="grid grid-flow-col auto-cols-[minmax(13.5rem,1fr)] gap-3 min-w-full w-max xl:w-full items-start">
           {STAGES.map(stage => {
+            const { look, icon: Icon } = STAGE_LOOK[stage]
             const all = columns.get(stage)!
             const list = stage === 'done' ? all.slice(0, DONE_SHOWN) : all
             return (
-              <section key={stage} aria-labelledby={`board-${stage}`} className="min-w-0 rounded-xl bg-slate-100/80 p-2 dark:bg-white/[0.04]">
-                <h3 id={`board-${stage}`} title={t(`orderStage.hints.${stage}`)} className="flex items-baseline justify-between gap-2 px-2 pt-1 pb-2 text-sm font-semibold text-navy-900 dark:text-slate-50">
-                  {t(`orderStage.stages.${stage}`)}
-                  <span className="text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">{all.length}</span>
+              <section key={stage} aria-labelledby={`board-${stage}`} className="min-w-0 rounded-3xl bg-[#e6ebf5] p-2.5 dark:bg-white/[0.04]">
+                <h3 id={`board-${stage}`} title={t(`orderStage.hints.${stage}`)} className="section-title flex items-center gap-2.5 px-1.5 pb-2.5 pt-1">
+                  <span aria-hidden className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${SOLID[look]}`}><Icon size={16} strokeWidth={2.25} /></span>
+                  <span className="min-w-0 flex-1 truncate">{t(`orderStage.stages.${stage}`)}</span>
+                  <span className="text-sm tabular-nums text-slate-600 dark:text-slate-300">{all.length}</span>
                 </h3>
                 {all.length === 0 ? (
-                  <p className="px-2 pb-3 pt-1 text-xs text-slate-500 dark:text-slate-400">{t('orderStage.columnEmpty')}</p>
+                  <p className="px-2 pb-3 pt-1 text-xs text-slate-600 dark:text-slate-300">{t('orderStage.columnEmpty')}</p>
                 ) : (
                   <ul className="space-y-2">
                     {list.map(o => <li key={o.id}><BoardCard order={o} standing={standings.get(o.id)!} value={value(o.id)} payment={payment(o)} /></li>)}
                   </ul>
                 )}
                 {all.length > list.length && (
-                  <button type="button" onClick={onShowDone} className="mt-1 w-full rounded-lg px-2 py-2 text-xs font-medium text-navy-600 hover:bg-white hover:text-navy-800 dark:text-navy-200 dark:hover:bg-white/5">
+                  <button type="button" onClick={onShowDone} className="mt-1.5 w-full rounded-xl px-2 py-2 text-xs font-semibold text-navy-700 hover:bg-white hover:text-navy-900 dark:text-navy-200 dark:hover:bg-white/5">
                     {t('orderStage.showAllDone', { count: all.length })}
                   </button>
                 )}
@@ -74,7 +78,7 @@ export function OrderBoard({ orders, standings, value, payment, onShowDone }: {
           })}
         </div>
       </ScrollX>
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('orderStage.boardHint')}</p>
+      <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{t('orderStage.boardHint')}</p>
     </div>
   )
 }
@@ -84,13 +88,13 @@ function BoardCard({ order, standing, value, payment }: { order: Order; standing
   const { shipped, ordered, daysLeft, stage } = standing
   return (
     <Link to={`/orders/${encodeURIComponent(order.id)}`}
-      className="block rounded-lg border border-slate-200/80 bg-white px-3 py-2.5 transition-colors hover:border-navy-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:border-navy-800 dark:bg-navy-900 dark:hover:border-navy-600 dark:focus-visible:outline-gold-400">
+      className="block rounded-2xl bg-white p-3.5 shadow-soft transition-shadow hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-500 dark:bg-navy-900 dark:shadow-none dark:hover:bg-navy-800 dark:focus-visible:outline-gold-400">
       <span className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="id-chip">{order.id}</span>
         {/* Once it's delivered, the deadline has done its job. */}
         {daysLeft != null && <span className="text-xs text-slate-600 dark:text-slate-300"><DeadlineText deadline={order.deadline} daysLeft={daysLeft} compact /></span>}
       </span>
-      <span className="mt-1 block text-sm font-medium leading-snug text-navy-900 line-clamp-2 dark:text-slate-50" title={order.company ?? undefined}>{order.company ?? '—'}</span>
+      <span className="mt-1 block text-sm font-semibold leading-snug text-navy-900 line-clamp-2 dark:text-slate-50" title={order.company ?? undefined}>{order.company ?? '—'}</span>
       {stage === 'delivering' && (shipped >= ordered || !shipped) && (
         <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{t('delivered.notYet')}</span>
       )}

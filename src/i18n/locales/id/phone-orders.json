@@ -1,0 +1,12 @@
+{
+  "phoneOrders": {
+    "comingUp": "Jadwal terdekat",
+    "offers_other": "{{count}} menunggu jawaban",
+    "noOffers": "Tidak ada yang menunggu jawaban",
+    "itemsIn_other": "di {{count}} pesanan",
+    "clients_other": "{{count}} klien",
+    "withRunning_other": "{{count}} dengan pesanan berjalan",
+    "allPaid": "Semua invoice sudah lunas",
+    "value": "Nilai pesanan"
+  }
+}

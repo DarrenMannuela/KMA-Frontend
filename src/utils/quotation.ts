@@ -50,14 +50,22 @@ export function quotationPhone(q: Quotation, contacts: ClientContact[]): string 
   return (reachable.find(c => named && c.name.trim().toUpperCase() === named) ?? reachable.find(c => c.is_primary) ?? reachable[0])?.phone_number ?? null
 }
 
-/** The offer as a WhatsApp message, in Indonesian (it's for the client). */
+/** The terms under the prices, a line each, without a number or dash typed
+ *  before them (the paper and the message put their own). */
+export const quotationTerms = (q: Quotation) =>
+  (q.notes ?? '').split('\n').map(s => s.trim().replace(/^(\d+[.)]|[-•])\s*/, '')).filter(Boolean)
+
+/** The offer as a WhatsApp message, in Indonesian (it's for the client).
+ *  With its terms, as on the paper: "Harga belum termasuk PPN" was left out. */
 export function quotationMessage(q: Quotation): string {
   const lines = q.items.map(l => `- ${l.item_name}${l.size ? ` (${l.size})` : ''}: ${groupDigits(String(l.amount))} pcs x ${formatRp(l.price)}`)
+  const terms = quotationTerms(q)
   return [
     `Halo ${q.attention?.trim() || q.company}, berikut penawaran harga no. ${q.id} dari Kreasi Makmur Abadi:`,
     ...lines,
     `Total: ${formatRp(quotationTotal(q))}`,
     ...(q.valid_until ? [`Berlaku sampai ${paperDate(q.valid_until)}.`] : []),
+    ...(terms.length ? ['Keterangan:', ...terms.map(s => `- ${s}`)] : []),
     'Terima kasih.',
   ].join('\n')
 }

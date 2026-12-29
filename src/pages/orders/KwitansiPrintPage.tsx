@@ -10,7 +10,9 @@ import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { invoicesApi, ordersApi } from '@/api'
-import { invoiceHooks } from '@/hooks'
+import { invoiceHooks, buktiKasHooks } from '@/hooks'
+import { formatRp } from '@/utils/money'
+import { formatDateShort } from '@/utils/MonthUtils'
 import { useScaleToFit } from '@/hooks/useScaleToFit'
 import { usePrintLightBody } from '@/hooks/usePrintLightBody'
 import { useLineOrder } from '@/hooks/useLineOrder'
@@ -59,6 +61,8 @@ const PAGE_STYLE: CSSProperties = {
 // The receipt's own TERLAMPIR lines, in their usual order.
 const OWN_LINES = ['sj', 'invoice', 'dp', 'sisa'] as const
 
+const headerDate = (d: string) => format(new Date(d), 'd MMM yyyy').toUpperCase()
+
 // One label width for every "label : value" row, so the colons line up; it
 // grows with the text size (--kw-label, set from the layout).
 const LABEL_COL_W = 'w-[var(--kw-label,150px)]'
@@ -76,8 +80,8 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 
 /** A one-line field that wraps onto more lines instead of running past the
  *  box (a long client name, the amount in words), on screen and on paper. */
-function WrapField({ value, onChange, caret }: {
-  value: string; onChange: (v: string) => void
+function WrapField({ label, value, onChange, caret }: {
+  label: string; value: string; onChange: (v: string) => void
   /** Where the caret is while typing here (null when elsewhere); given a
    *  place on mount, typing carries on there (this took the place of a
    *  one-line field mid-word). */
@@ -102,6 +106,7 @@ function WrapField({ value, onChange, caret }: {
     <textarea
       ref={ref}
       rows={1}
+      aria-label={label}
       value={value}
       onChange={e => { track?.(e); onChange(e.target.value.replace(/\s*\n\s*/g, ' ')) }}
       onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
@@ -129,6 +134,7 @@ function RekeningField({ label, value, onChange }: {
         <input
           value={value}
           onChange={e => onChange(e.target.value)}
+          aria-label={label}
           // font: inherit has no Tailwind utility — without it the input
           // falls back to the browser's default form-control font instead
           // of matching the surrounding Arial receipt text.
@@ -195,11 +201,33 @@ function EditableHeaderField({ label, value, onChange, placeholder, font }: {
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}
+          aria-label={label}
           style={{ font: 'inherit', width }}
           className="border-none bg-transparent p-0 placeholder:font-normal placeholder:text-slate-300"
         />
       </span>
     </div>
+  )
+}
+
+// "RP. 4.000.000,-": the figure can be typed over for this copy.
+function AmountField({ value, onChange, font, label }: { value: string; onChange: (digits: string) => void; font: string; label: string }) {
+  const text = value ? Number(value).toLocaleString('id-ID') : ''
+  // The field's own slack is taken back after it, so ",-" stays against the figure.
+  const width = useAutoWidthInput(text || '0', font, 20)
+  return (
+    <>
+      RP.{' '}
+      <input
+        value={text}
+        onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 12))}
+        inputMode="numeric"
+        aria-label={label}
+        style={{ font: 'inherit', letterSpacing: 'inherit', width, marginRight: '-6px' }}
+        className="border-none bg-transparent p-0"
+      />
+      <span className="relative">,-</span>
+    </>
   )
 }
 
@@ -246,12 +274,26 @@ export function KwitansiPrintPage() {
   const pelunasanInvoice = invoice?.type === 'pelunasan'
     ? invoice
     : allInvoices.find(i => i.order_id === invoice?.order_id && i.type === 'pelunasan')
-  // The order's discount, on the invoice that bills the balance (the
-  // Pelunasan, or a full invoice itself): the receipt's figure is the total
-  // after it. It used to be the total before, Rp 100.000 more than the
-  // invoice asked for on a COD invoice with that discount.
-  const fullInvoice = invoice?.type === 'dp' && (invoice.down_payment ?? 0) === 0
-  const orderDiscount = (pelunasanInvoice ?? (fullInvoice ? invoice : undefined))?.discount ?? 0
+
+  // ── What was paid, and when ──
+  // The receipt is for the money: a paid invoice's amount on the day it was
+  // paid; one being paid in instalments (Bukti Kas lines), what has come in
+  // so far, or any one of them. Not paid yet, what it asks for, dated as the
+  // invoice (the kwitansi often goes along with it). It used to be the
+  // order's full total with the invoice's date, whatever was paid.
+  const { data: receivedLines = [], isLoading: receivedLoading, isError: isReceivedError, refetch: refetchReceived } = buktiKasHooks.useList()
+  const payments = receivedLines.filter(l => l.invoice_id === invoiceId).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+  const [paymentId, setPaymentId] = useState<number | null>(null)
+  const onePayment = payments.find(p => p.id === paymentId)
+  const soFar = payments.reduce((n, p) => n + p.price, 0)
+  const partPaid = !!invoice && invoice.status !== 'paid' && soFar > 0
+  const asked = invoice ? invoiceAmount(invoice, allInvoices) : 0
+  const received = onePayment ? onePayment.price : partPaid ? soFar : asked
+  const receivedOn = onePayment?.date ?? (partPaid ? payments[payments.length - 1].date : (invoice?.status === 'paid' && invoice.paid_date) || invoice?.tanggal)
+  // Typed over for this copy; null follows the above.
+  const [typedAmount, setTypedAmount] = useState<string | null>(null)
+  const [typedDate, setTypedDate] = useState<string | null>(null)
+  const amount = typedAmount === null ? received : Number(typedAmount)
 
   // ── Typed by hand for each print: receipt number, purpose and signer ──
   const [kwitansiNo, setKwitansiNo] = useState('')
@@ -287,15 +329,10 @@ export function KwitansiPrintPage() {
   }, [invoice, receivedFromTouched])
 
   // The auto-generated terbilang (amount in words) is editable too, for the
-  // rare case it needs a human correction — same "trust it until touched"
-  // pattern as the fields above.
-  const [amountWords, setAmountWords] = useState('')
-  const [amountWordsTouched, setAmountWordsTouched] = useState(false)
-  useEffect(() => {
-    if (amountWordsTouched || !invoice) return
-    const amt = invoice.total ? Math.max(0, invoice.total - orderDiscount) : invoiceAmount(invoice, allInvoices)
-    setAmountWords(numberToWordsID(amt).toUpperCase())
-  }, [invoice, allInvoices, amountWordsTouched, orderDiscount])
+  // rare case it needs a human correction; a new amount has its own words.
+  const [typedWords, setTypedWords] = useState<string | null>(null)
+  const amountWords = typedWords ?? numberToWordsID(Math.round(amount)).toUpperCase()
+  const pickPayment = (id: number | null) => { setPaymentId(id); setTypedAmount(null); setTypedDate(null); setTypedWords(null) }
 
   // Extra TERLAMPIR (attachment) lines, besides the receipt's own — for
   // anything attached to this particular receipt that isn't already covered
@@ -310,12 +347,12 @@ export function KwitansiPrintPage() {
     lineOrder.add(key)
   }
 
-  if (isLoading) return <div role="main" className="print-shell p-8"><LoadingState /></div>
+  if (isLoading || receivedLoading) return <div role="main" className="print-shell p-8"><LoadingState /></div>
   // A failed fetch shows Retry rather than "not found" or a wrong payment status.
-  if (isError || isOrderError || isAllInvoicesError) {
+  if (isError || isOrderError || isAllInvoicesError || isReceivedError) {
     return (
       <div role="main" className="print-shell p-8">
-        <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => { refetch(); refetchOrder(); refetchAllInvoices() }} error={invoiceFetchError} back={{ to: '/invoice' }} />
+        <ErrorState what={t('printSheet.thisInvoice')} onRetry={() => { refetch(); refetchOrder(); refetchAllInvoices(); refetchReceived() }} error={invoiceFetchError} back={{ to: '/invoice' }} />
       </div>
     )
   }
@@ -323,12 +360,7 @@ export function KwitansiPrintPage() {
 
   // What this receipt is for (see invoiceAmount: a 0% DP is a full payment).
   const isFullInvoice = invoice.type === 'dp' && (invoice.down_payment ?? 0) === 0
-  const amount = invoiceAmount(invoice, allInvoices)
-  const purposeLabel = invoice.type === 'dp' && !isFullInvoice ? 'DOWN PAYMENT (D/P)' : 'PELUNASAN'
-
-  // The big figure is the order's full total after its discount, with the
-  // DP/Pelunasan split below.
-  const printAmount = invoice.total ? Math.max(0, invoice.total - orderDiscount) : amount
+  const purposeLabel = `${received < asked ? 'ANGSURAN ' : ''}${invoice.type === 'dp' && !isFullInvoice ? 'DOWN PAYMENT (D/P)' : 'PELUNASAN'}`
 
   // ── D/P line — live, not dpInvoice's own field read directly, so this
   //    still works out even if dpInvoice itself couldn't be resolved above. ──
@@ -347,10 +379,14 @@ export function KwitansiPrintPage() {
   //    trusting the Pelunasan's own stored remaining/ar_receivable — that's a
   //    snapshot from when it was created (or last saved), which goes stale if
   //    the DP invoice is corrected afterwards. ──
-  // A full invoice is its own balance, discount and all.
-  const sisaAmount = pelunasanInvoice
+  // A full invoice is its own balance, discount and all. On the receipt of
+  // an instalment, what's left after it (and those before it).
+  const paidUpTo = invoice.type === 'dp' && !isFullInvoice ? 0
+    : onePayment ? payments.slice(0, payments.indexOf(onePayment) + 1).reduce((n, p) => n + p.price, 0)
+    : partPaid ? soFar : 0
+  const sisaAmount = Math.max(0, (pelunasanInvoice
     ? balanceDue(pelunasanInvoice, allInvoices)
-    : isFullInvoice ? balanceDue(invoice, allInvoices) : (invoice.total ?? 0) - dpAmount
+    : isFullInvoice ? balanceDue(invoice, allInvoices) : (invoice.total ?? 0) - dpAmount) - paidUpTo)
   // A full invoice's own status and dates, there being no Pelunasan. A paid
   // Pelunasan reads LUNAS like the D/P line, not its due date as if still owed.
   const sisaDueLabel = isFullInvoice
@@ -461,7 +497,7 @@ export function KwitansiPrintPage() {
               <div className="min-w-[200px] space-y-1" style={{ fontSize: `${L.detailsSize}px` }}>
                 <EditableHeaderField label="No" value={kwitansiNo} onChange={setKwitansiNo} placeholder="052/KMA/08/26" font={fontAt('bold', L.detailsSize)} />
                 <HeaderField label="INV">{invoice.id}</HeaderField>
-                <HeaderField label="TGL">{format(new Date(invoice.tanggal), 'd MMM yyyy').toUpperCase()}</HeaderField>
+                <EditableHeaderField label="TGL" value={typedDate ?? headerDate(receivedOn ?? invoice.tanggal)} onChange={v => setTypedDate(v.toUpperCase())} font={fontAt('bold', L.detailsSize)} />
               </div>
             )
             if (L.logoPosition === 'center') {
@@ -490,10 +526,10 @@ export function KwitansiPrintPage() {
           <div className="border-2 border-black">
             <div className="px-4 border-b border-black" style={{ paddingTop: `${gap(14)}px`, paddingBottom: `${gap(14)}px`, fontSize: `${L.detailsSize}px`, ['--kw-label' as string]: `${Math.round(150 * L.detailsSize / 13)}px` }}>
               <InfoRow label="Sudah terima dari">
-                <WrapField value={receivedFrom} onChange={v => { setReceivedFromTouched(true); setReceivedFrom(v.toUpperCase()) }} />
+                <WrapField label="Sudah terima dari" value={receivedFrom} onChange={v => { setReceivedFromTouched(true); setReceivedFrom(v.toUpperCase()) }} />
               </InfoRow>
               <InfoRow label="Banyaknya Uang">
-                <WrapField value={amountWords} onChange={v => { setAmountWordsTouched(true); setAmountWords(v.toUpperCase()) }} />
+                <WrapField label="Banyaknya Uang" value={amountWords} onChange={v => setTypedWords(v.toUpperCase())} />
               </InfoRow>
             </div>
 
@@ -504,7 +540,7 @@ export function KwitansiPrintPage() {
               {measureTextWidth(`${purposeLabel} UNTUK ${purposeText}, TERLAMPIR:`, fontAt('400', L.bodySize)) > PURPOSE_LINE_PX ? (
                 <div className="mb-1.5">
                   {purposeLabel} UNTUK
-                  <WrapField value={purposeText} onChange={v => { setPurposeTouched(true); setPurposeText(v.toUpperCase()) }} caret={purposeCaret} />
+                  <WrapField label={`${purposeLabel} UNTUK`} value={purposeText} onChange={v => { setPurposeTouched(true); setPurposeText(v.toUpperCase()) }} caret={purposeCaret} />
                   TERLAMPIR:
                 </div>
               ) : (
@@ -539,9 +575,24 @@ export function KwitansiPrintPage() {
             </div>
 
             <div className="px-4" style={{ paddingTop: `${gap(16)}px`, paddingBottom: `${gap(16)}px` }}>
+              {/* On screen only: which payment it's for, or that there's none yet. */}
+              {payments.length > 1 && (
+                <div role="group" aria-label={t('printSheet.whichPayment')} className="print:hidden mb-2 flex flex-wrap gap-1.5">
+                  {[null, ...payments].map(p => (
+                    <button key={p?.id ?? 'all'} type="button" aria-pressed={paymentId === (p?.id ?? null)} onClick={() => pickPayment(p?.id ?? null)}
+                      className="sheet-btn aria-pressed:!bg-navy-900 aria-pressed:!text-white" style={{ fontSize: '11px', padding: '3px 8px' }}>
+                      {p ? `${formatDateShort(p.date)} · ${formatRp(p.price)}` : t('printSheet.allPayments', { amount: formatRp(invoice.status === 'paid' ? asked : soFar) })}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {invoice.status === 'unpaid' && !payments.length && (
+                <p className="print:hidden mb-2 text-xs text-amber-700">{t('printSheet.notPaidYet')}</p>
+              )}
               {/* The amount follows the title's size. */}
               <div className="font-bold" style={{ fontSize: `${L.titleSize}px`, marginBottom: `${gap(14)}px` }}>
-                RP. {Math.round(printAmount).toLocaleString('id-ID')},-
+                <AmountField value={typedAmount ?? String(Math.round(received))} font={fontAt('bold', L.titleSize)} label={t('printSheet.receiptAmount')}
+                  onChange={d => { setTypedAmount(d); setTypedWords(null) }} />
               </div>
 
               <div className="flex gap-7 items-center mb-3">

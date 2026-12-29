@@ -65,7 +65,7 @@ export function PeriodPicker({ value, onChange, modes = ['month', 'year', 'all',
          `sm:` up, where it sits inline next to other filter controls. */}
       {/* A single mode (Budgets: months only) has nothing to switch between:
           its lone "Month" tab read as a control that did nothing. */}
-      {modes.length > 1 && <div className="flex w-full sm:w-auto sm:inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/10" role="tablist" aria-label={t('finance.periodPicker.periodLabel')}>
+      {modes.length > 1 && <div className="flex w-full sm:w-auto sm:inline-flex seg" role="tablist" aria-label={t('finance.periodPicker.periodLabel')}>
         {MODE_KEYS.filter(m => modes.includes(m.mode)).map(m => (
           <button
             key={m.mode}

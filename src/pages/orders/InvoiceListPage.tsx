@@ -1,11 +1,14 @@
 import { invoiceAmount, isFullInvoice as isFull } from '@/utils/invoiceAmount'
 import { useState } from 'react'
-import { FileText, Eye, Receipt, CircleCheck, RotateCcw } from 'lucide-react'
+import { Ban, CalendarClock, Check, FileText, Eye, Receipt, CircleCheck, RotateCcw, type LucideIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { PhoneSelect } from '@/components/ui/PhoneSelect'
+import { FilterChips } from '@/components/ui/FilterChips'
+import { PictureTile } from '@/components/ui/PictureTile'
+import type { TileLook } from '@/components/ui/tileLook'
+import { PocketHead } from '@/components/finance/PocketHead'
 import { formatRp } from '@/utils/money'
 import { invoiceHooks, buktiKasHooks } from '@/hooks'
 import { MarkPaidDialog } from '@/components/orders/MarkPaid'
@@ -23,6 +26,10 @@ import { paidByLines, stillOwed, overpaid } from '@/utils/paidInParts'
 // An invoice cancelled with its order is struck off (grey), under All only.
 const statusBadge = (r: Invoice) => r.status === 'cancelled' ? 'badge-slate line-through decoration-slate-400' : r.status === 'paid' ? 'badge-green' : isPastDue(r) ? 'badge-red' : 'badge-blue'
 
+// On a phone the same, as the colour and sign of the invoice's picture.
+const signOf = (r: Invoice): { look: TileLook; mark: LucideIcon } =>
+  r.status === 'paid' ? { look: 'sage', mark: Check } : r.status === 'cancelled' ? { look: 'sand', mark: Ban }
+    : isPastDue(r) ? { look: 'red', mark: CalendarClock } : { look: 'violet', mark: FileText }
 
 export function InvoiceListPage() {
   const { data, isLoading, isError, refetch } = invoiceHooks.useList()
@@ -47,6 +54,8 @@ export function InvoiceListPage() {
   }
   const filteredData = data?.filter(inv => statusFilter === 'all' || inv.status === statusFilter)
 
+  const countOf = (f: 'unpaid' | 'paid' | 'all') => (data ?? []).filter(inv => f === 'all' || inv.status === f).length
+
   const typeBadge = (r: Invoice) => (
     <span className={`badge ${invoiceTypeTag(r.type)}`}>
       {isFull(r) ? t('invoiceList.fullInvoice') : r.type === 'dp' ? t('common.downPayment') : 'Pelunasan'}
@@ -67,6 +76,8 @@ export function InvoiceListPage() {
 
   // Marking paid asks the date it was paid (today unless changed); marking
   // unpaid clears it, so a paid date always means paid.
+  const owing = (data ?? []).filter(r => r.status === 'unpaid')
+  const late = owing.filter(isPastDue).length
   const markPaid = useMarkPaid()
   const [payFor, setPayFor] = useState<Invoice | null>(null)
   const toggleStatus = (row: Invoice) => {
@@ -100,6 +111,10 @@ export function InvoiceListPage() {
     <>
     <CrudPage<Invoice>
       title={t('invoiceList.title')}
+      phoneHead={<PocketHead title={t('invoiceList.title')} back={{ to: '/orders', label: t('orders.backToOrders') }} picture="invoice" amount={formatRp(owing.reduce((n, r) => n + stillOwed(r, data ?? [], byLines), 0))}
+        note={owing.length ? [t('dashboardKpi.unpaidInvoices', { count: owing.length }), late && t('phoneHome.overdue', { count: late })].filter(Boolean).join(' · ') : t('phoneOrders.allPaid')} />}
+      tableLead
+      phoneLead={(r, size) => <PictureTile name="invoice" {...signOf(r)} size={size} />}
       icon={FileText}
       data={filteredData}
       isLoading={isLoading}
@@ -116,25 +131,8 @@ export function InvoiceListPage() {
         if (!hidden) return null
         return { text: t('invoiceList.hiddenByFilter', { count: hidden }), action: t('invoiceList.showAll'), onAction: () => setStatusFilter('all') }
       }}
-      filterBar={isMobile
-        ? <PhoneSelect label={t('qOrders.invoiceFilter')} value={statusFilter} onChange={setStatusFilter}
-            options={(['unpaid', 'paid', 'all'] as const).map(f => ({ value: f, label: t(`invoiceList.filters.${f}`) }))} />
-        : <div role="group" aria-label={t('qOrders.invoiceFilter')} className="flex gap-1 bg-slate-100 rounded-lg p-1 dark:bg-white/10">
-          {(['unpaid', 'paid', 'all'] as const).map(f => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={statusFilter === f}
-              onClick={() => setStatusFilter(f)}
-              className={`tap flex-1 sm:flex-none justify-center min-w-[2.75rem] px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors ${
-                statusFilter === f ? 'bg-white shadow-sm text-navy-900 dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 hover:text-navy-700 dark:text-slate-300 dark:hover:text-white'
-              }`}
-            >
-              {t(`invoiceList.filters.${f}`)}
-            </button>
-          ))}
-        </div>
-      }
+      filterBar={<FilterChips label={t('qOrders.invoiceFilter')} value={statusFilter} all="all" onChange={setStatusFilter}
+        chips={([['unpaid', 'violet', FileText], ['paid', 'sage', Check], ['all', undefined, undefined]] as const).map(([f, look, icon]) => ({ value: f, label: t(`invoiceList.filters.${f}`), count: countOf(f), look, icon }))} />}
       columns={[
         { header: t('common.invoiceNo'), key: 'id', card: 'meta',
           cardRender: r => <span className="whitespace-nowrap"><span className="id-chip font-mono">{r.id}</span><PresenceDots kind="invoice" id={r.id} /></span>,

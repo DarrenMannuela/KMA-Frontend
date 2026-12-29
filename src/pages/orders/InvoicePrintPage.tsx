@@ -9,7 +9,7 @@ import i18n from '@/i18n/config'
 import { friendlyError } from '@/utils/friendlyError'
 import { notePresenceEdit, usePresenceHere } from '@/utils/presence'
 import { PresenceNotice } from '@/components/presence/Presence'
-import { HistoryList } from '@/components/history/History'
+import { HistoryDialog } from '@/components/history/History'
 import { parseDate } from '@/utils/tableText'
 import type { Item } from '@/types'
 import { Receipt, Plus, PackageSearch, X, Rows3, Paintbrush, FileSpreadsheet, PanelLeftOpen, PanelLeftClose, ListTree, History, Check, FoldVertical, Eraser, RotateCcw, FileText } from 'lucide-react'
@@ -19,7 +19,7 @@ import { FormField, ConfirmDialog } from '@/components/ui'
 import { formatRp } from '@/utils/money'
 import { Modal } from '@/components/ui/Modal'
 import { useRekening } from '@/utils/RekeningStore'
-import { itemHooks, clientItemHooks, clientItemPriceHooks, invoiceHooks } from '@/hooks'
+import { itemHooks, clientItemHooks, clientItemPriceHooks, invoiceHooks, useShippedWarning } from '@/hooks'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useScaleToFit } from '@/hooks/useScaleToFit'
 import { usePrintLightBody } from '@/hooks/usePrintLightBody'
@@ -637,6 +637,8 @@ export function InvoicePrintPage({ invoiceList }: {
   const qc = useQueryClient()
   const [sheetBusy, setSheetBusy] = useState(false)
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<Item | null>(null)
+  const shippedWarning = useShippedWarning()
+  const [askShipped, setAskShipped] = useState<{ message: string; save: () => void } | null>(null)
   const sheetCells = useRef(new Map<string, HTMLElement>())
   const sheetRef = (row: number, col: number) => (el: HTMLElement | null) => {
     const key = `${row}:${col}`
@@ -683,7 +685,19 @@ export function InvoicePrintPage({ invoiceList }: {
 
   // One cell of an item row. A name typed on a group's first row renames
   // the whole group (all its sizes); typed on another row, just that row.
-  const saveItemCell = (item: Item, field: 'name' | 'size' | 'qty' | 'price', raw: string, wholeGroup: Item[] | null) =>
+  const saveItemCell = (item: Item, field: 'name' | 'size' | 'qty' | 'price', raw: string, wholeGroup: Item[] | null) => {
+    const typed = raw.trim().toUpperCase()
+    // Under what its DOs already carry: asked first. (On Batal the cell
+    // shows what it was.)
+    const warning = field === 'qty' ? shippedWarning(item, { amount: Number(raw) || 0 })
+      : field === 'size' ? shippedWarning(item, { size: typed })
+      : field === 'name' && typed ? (wholeGroup ?? [item]).map(i => shippedWarning(i, { item_name: typed })).find(Boolean) ?? null
+      : null
+    const save = () => writeItemCell(item, field, raw, wholeGroup)
+    if (warning) setAskShipped({ message: warning, save })
+    else save()
+  }
+  const writeItemCell = (item: Item, field: 'name' | 'size' | 'qty' | 'price', raw: string, wholeGroup: Item[] | null) =>
     sheetEdit(async () => {
       if (field === 'name') {
         const name = raw.trim().toUpperCase()
@@ -1074,6 +1088,9 @@ export function InvoicePrintPage({ invoiceList }: {
   // Each fixed column's content this render, for auto-fit. KETERANGAN takes the
   // remaining width.
   const hasDp = liveDownPayment > 0
+  // A DP invoice asks for the D/P, so its J/T is that row's (beside PELUNASAN
+  // it read as the date for the rest, which isn't billed yet).
+  const dueOnDp = invoice.type === 'dp' && hasDp
   // Headings may wrap ("HARGA NET / PCS" over two lines), so only their
   // longest word counts; a folded item's list of sizes wraps too, so only
   // its longest size counts. Everything else is sized to fit on one line.
@@ -1447,7 +1464,7 @@ export function InvoicePrintPage({ invoiceList }: {
         rowHeightPx: ROW_HEIGHT_PX * PL.bodySize / BASE_FONT_PX,
         measure: measureTextWidth,
         totalNote,
-        dp: { show: hasDp, percent: dpPercent, amount: liveDownPayment, paidLabel: invoice.type === 'pelunasan' ? dpPaidLabel.value : null },
+        dp: { show: hasDp, percent: dpPercent, amount: liveDownPayment, paidLabel: invoice.type === 'pelunasan' ? dpPaidLabel.value : null, due: dueOnDp },
         balance: liveBalanceDue,
         jatuhTempo: jatuhTempo.value,
         notes,
@@ -1712,9 +1729,7 @@ export function InvoicePrintPage({ invoiceList }: {
         </div>
       )}
       {historyOpen && (
-        <Modal title={t('history.dialogTitle', { id: invoice.id })} onClose={() => setHistoryOpen(false)} guard={false}>
-          <HistoryList kind="invoice" id={invoice.id} />
-        </Modal>
+        <HistoryDialog kind="invoice" id={invoice.id} onClose={() => setHistoryOpen(false)} />
       )}
 
       {/* The page is a fixed physical width: it scrolls here (and .scale-wrap shrinks
@@ -2031,7 +2046,8 @@ export function InvoicePrintPage({ invoiceList }: {
             {/* TOTAL, then the D/P, then PELUNASAN, in one tbody that never splits.
                 The left part has no lines of its own, as in the Excel: a free note
                 beside TOTAL, the LUNAS mark beside a paid D/P, and the payment terms
-                (J/T, or e.g. CASH ON DELIVERY) beside PELUNASAN. */}
+                (J/T, or e.g. CASH ON DELIVERY) beside what the invoice asks for: the
+                D/P on a DP invoice, else PELUNASAN. */}
             <tbody ref={totalsRef} style={{ pageBreakInside: 'avoid' }}>
               <tr>
                 <td colSpan={3} {...cellProps('total', 'ket', { ...openCell, borderTop: LINE, position: 'relative' })}>
@@ -2044,7 +2060,12 @@ export function InvoicePrintPage({ invoiceList }: {
               </tr>
               {hasDp && (
                 <tr>
-                  <td colSpan={3} {...cellProps('dp', 'ket', { ...openCell, position: 'relative' })}>{freeText('dp', 'ket', '')}{rowHandle('dp')}</td>
+                  <td colSpan={3} {...cellProps('dp', 'ket', { ...openCell, position: 'relative' })}>
+                    {dueOnDp && !layout.texts['dp|ket']
+                      ? <SheetCell value={jatuhTempo.value} onSave={jatuhTempo.setValue} align="right" bold placeholder="J/T : —" />
+                      : freeText('dp', 'ket', '')}
+                    {rowHandle('dp')}
+                  </td>
                   <td {...cellProps('dp', 'qty', { ...sumCell, textAlign: 'right' })}>
                     {invoice.type === 'pelunasan'
                       ? <span style={{ fontWeight: 'normal' }}><SheetCell value={dpPaidLabel.value} onSave={dpPaidLabel.setValue} align="right" /></span>
@@ -2067,7 +2088,9 @@ export function InvoicePrintPage({ invoiceList }: {
               )}
               <tr>
                 <td colSpan={4} {...cellProps('pelunasan', 'ket', { ...openCell, textAlign: 'right', position: 'relative' })}>
-                  <SheetCell value={jatuhTempo.value} onSave={jatuhTempo.setValue} align="right" bold placeholder="J/T : —" />
+                  {dueOnDp
+                    ? freeText('pelunasan', 'ket', '', 'right')
+                    : <SheetCell value={jatuhTempo.value} onSave={jatuhTempo.setValue} align="right" bold placeholder="J/T : —" />}
                   {rowHandle('pelunasan')}
                 </td>
                 <td {...cellProps('pelunasan', 'hargaNet', { ...sumCell, textAlign: 'center' })}>{freeText('pelunasan', 'hargaNet', 'PELUNASAN', 'center')}</td>
@@ -2190,10 +2213,15 @@ export function InvoicePrintPage({ invoiceList }: {
 
       {confirmDeleteItem && (
         <ConfirmDialog
-          message={t('invoiceSheet.deleteConfirm', { name: `${confirmDeleteItem.item_name} ${confirmDeleteItem.size ?? ''}`.trim() })}
+          message={`${t('invoiceSheet.deleteConfirm', { name: `${confirmDeleteItem.item_name} ${confirmDeleteItem.size ?? ''}`.trim() })} ${shippedWarning(confirmDeleteItem, null) ?? ''}`.trim()}
           onConfirm={() => { deleteItemRow(confirmDeleteItem); setConfirmDeleteItem(null) }}
           onCancel={() => setConfirmDeleteItem(null)}
         />
+      )}
+
+      {askShipped && (
+        <ConfirmDialog message={askShipped.message} confirmLabel={t('shipped.save')}
+          onConfirm={() => { askShipped.save(); setAskShipped(null) }} onCancel={() => setAskShipped(null)} />
       )}
 
       <ZoomButton zoom={zoom} hidden={layoutOpen || formatMode} />

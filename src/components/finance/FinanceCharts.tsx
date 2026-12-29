@@ -221,10 +221,12 @@ export function CashFlowChart({ data }: { data: { label: string; cashIn: number;
 
 
 /** A ranked list with bars: where the money went. */
-export function RankBars({ items, onSelect, empty }: {
+export function RankBars({ items, onSelect, empty, narrow = false }: {
   items: { id: string; label: string; value: number; sub?: string; color?: string }[]
   onSelect?: (id: string) => void
   empty?: string
+  /** In a narrow column: the amount goes under the name. */
+  narrow?: boolean
 }) {
   const { t } = useTranslation()
   const nameOf = useName()
@@ -235,16 +237,17 @@ export function RankBars({ items, onSelect, empty }: {
     <ul className="space-y-1">
       {items.map(i => (
         <li key={i.id}>
-          <button className="w-full text-left rounded-lg px-2 py-1.5 hover:bg-slate-50 group dark:hover:bg-white/5" onClick={() => onSelect?.(i.id)} disabled={!onSelect}>
+          <button className="w-full text-left rounded-xl px-2 py-1.5 hover:bg-[#f4f6fb] group dark:hover:bg-white/5" onClick={() => onSelect?.(i.id)} disabled={!onSelect}>
             <div className="flex items-baseline gap-2 text-sm">
               {i.color && <span className="w-2 h-2 rounded-full shrink-0 self-center" style={{ background: i.color }} />}
               {/* Up to two lines: beside an amount in the billions a phone
                   had room for "PT. TEKSTIL…" alone. */}
               <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] text-slate-700 group-hover:text-navy-900 dark:text-slate-300 dark:group-hover:text-slate-50" title={i.label}>{nameOf(i.label)}</span>
               {i.sub && <span className="text-xs text-slate-500 truncate dark:text-slate-400">{i.sub}</span>}
-              <span className="ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatRp(i.value)}</span>
-              <span className="w-10 shrink-0 text-right text-xs text-slate-500 tabular-nums dark:text-slate-400">{Math.round((i.value / total) * 100)}%</span>
+              {!narrow && <span className="ml-auto shrink-0 whitespace-nowrap font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatRp(i.value)}</span>}
+              <span className={`shrink-0 text-right text-xs text-slate-500 tabular-nums dark:text-slate-400 ${narrow ? 'ml-auto' : 'w-10'}`}>{Math.round((i.value / total) * 100)}%</span>
             </div>
+            {narrow && <p className={`font-mono text-sm font-semibold tabular-nums text-navy-900 dark:text-slate-50 ${i.color ? 'pl-4' : ''}`}>{formatRp(i.value)}</p>}
             <div className="mt-1 h-1.5 rounded-full bg-slate-100 overflow-hidden dark:bg-white/10">
               <div className="h-full rounded-full bg-navy-500 group-hover:bg-navy-700 dark:group-hover:bg-navy-400 transition-colors" style={{ width: `${(i.value / max) * 100}%` }} />
             </div>

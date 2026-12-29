@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { ExternalLink, Plus, Trash2, TrendingUp } from 'lucide-react'
 import { EditableCell } from '@/components/ui'
 import { Modal } from '@/components/ui/Modal'
-import { PhoneList, PhoneRow } from '@/components/ui/phone'
+import { garmentOf } from '@/components/ui/garments'
+import { PhoneCard, PhoneList, PhoneRow } from '@/components/ui/phone'
+import { PictureTile } from '@/components/ui/PictureTile'
 import type { Sale } from '@/hooks/catalogue'
 import type { ClientItem, ClientItemPrice } from '@/types'
 import { formatRp } from '@/utils/money'
@@ -36,6 +38,7 @@ export function PhoneCatalogue({ groups, year, pricesByItem, sales, soldText, on
   const then = (run: () => void) => () => { setOpen(null); run() }
   return (
     <>
+      <PhoneCard>
       <PhoneList>
         {groups.map(g => {
           const prices = g.items.map(priceOf), set = prices.filter((p): p is number => !!p)
@@ -44,13 +47,14 @@ export function PhoneCatalogue({ groups, year, pricesByItem, sales, soldText, on
           const photo = g.items.find(i => i.photo_path)?.photo_path
           return (
             <PhoneRow key={g.name} name={niceName(g.name)} onClick={() => setOpen(g.name)} opens="dialog"
-              lead={photo ? <img src={photo} alt="" loading="lazy" className="h-10 w-10 rounded-lg bg-slate-100 object-cover dark:bg-white/10" /> : undefined}
+              lead={photo ? <img src={photo} alt="" loading="lazy" className="h-11 w-11 rounded-2xl bg-slate-100 object-cover dark:bg-white/10" /> : <PictureTile name={garmentOf(g.name)} look="navy" />}
               amount={!set.length ? null : same ? formatRp(low) : <><span className="font-body text-sm font-normal text-slate-500 dark:text-slate-400">{t('catalogue.from')}</span> {formatRp(low)}</>}
               meta={g.items.map(i => i.size || t('catalogue.oneSize')).join(', ')}
               badge={set.length < g.items.length && <span className="text-amber-700 dark:text-amber-400">{t('catalogue.noPrice')}</span>} />
           )
         })}
       </PhoneList>
+      </PhoneCard>
       {group && (
         <Modal title={niceName(group.name)} onClose={() => setOpen(null)} guard={false}>
           {group.items[0].notes && <p className="-mt-1 pb-2 text-sm text-slate-500 dark:text-slate-400">{niceName(group.items[0].notes)}</p>}

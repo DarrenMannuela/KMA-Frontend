@@ -20,7 +20,7 @@ import type { QuotationItem } from '@/types'
 import { groupDigits } from '@/utils/NumberFormat'
 import { formatRp } from '@/utils/money'
 import { printFontStacks } from '@/utils/printLayout'
-import { isOpenQuotation, paperDate, quotationMessage, quotationPhone, quotationTotal } from '@/utils/quotation'
+import { isOpenQuotation, paperDate, quotationMessage, quotationPhone, quotationTerms, quotationTotal } from '@/utils/quotation'
 import { waLink } from '@/utils/whatsapp'
 
 const LINE = '1px solid #000'
@@ -82,7 +82,7 @@ export function QuotationPrintPage() {
   const th: React.CSSProperties = { border: LINE, padding: '5px 7px', fontWeight: 'bold' }
   const td: React.CSSProperties = { borderLeft: LINE, borderRight: LINE, padding: '4px 7px', verticalAlign: 'top' }
   const right: React.CSSProperties = { textAlign: 'right', whiteSpace: 'nowrap' }
-  const terms = (q.notes ?? '').split('\n').map(s => s.trim()).filter(Boolean)
+  const terms = quotationTerms(q)
 
   return (
     <div role="main" className="print-shell">
@@ -198,7 +198,7 @@ export function QuotationPrintPage() {
               <div style={{ marginTop: gap(14) }}>
                 <div style={{ fontWeight: 'bold' }}>KETERANGAN :</div>
                 {terms.length === 1 ? <div>{terms[0]}</div> : (
-                  <ol style={{ margin: 0, paddingLeft: '20px', listStyle: 'decimal' }}>{terms.map((s, i) => <li key={i}>{s.replace(/^(\d+[.)]|[-•])\s*/, '')}</li>)}</ol>
+                  <ol style={{ margin: 0, paddingLeft: '20px', listStyle: 'decimal' }}>{terms.map((s, i) => <li key={i}>{s}</li>)}</ol>
                 )}
               </div>
             )}

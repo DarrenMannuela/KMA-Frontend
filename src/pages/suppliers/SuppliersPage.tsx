@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Users, BookOpen } from 'lucide-react'
 import { CrudPage } from '@/components/ui/CrudPage'
+import { supplierLook } from '@/components/finance/costPictures'
 import { PocketHead } from '@/components/finance/PocketHead'
+import { PictureTile } from '@/components/ui/PictureTile'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { initialsOf } from '@/utils/niceName'
 import { Form, FormField, UppercaseField } from '@/components/ui'
 import { productionHooks, supplierHooks } from '@/hooks'
 import { lineTotal } from '@/hooks/finance'
@@ -128,10 +129,11 @@ export function SuppliersPage() {
       searchKeys={['supplier_name', 'category_label', 'supplier_category']}
       undoDeletes
       phoneHead={isMobile && data ? (
-        <PocketHead title={t('topbar.titles.suppliers')} amount={formatRp(data.reduce((n, s) => n + s.bought, 0))}
+        <PocketHead picture="shop" title={t('topbar.titles.suppliers')} amount={formatRp(data.reduce((n, s) => n + s.bought, 0))}
           note={`${t('suppliersArea.boughtIn', { year })} · ${t('financePhone.suppliers', { count: data.length })}`} />
       ) : null}
-      phoneLead={r => <span aria-hidden className={`grid h-10 w-10 place-items-center rounded-full text-sm font-semibold ${CATEGORY_BADGE[r.supplier_category] ?? CATEGORY_BADGE.general_supplier}`}>{initialsOf(r.supplier_name)}</span>}
+      tableLead
+      phoneLead={(r, size) => { const l = supplierLook(r.supplier_category); return <PictureTile name={l.picture} look={l.look} size={size} /> }}
       rowActions={r => (
         <button onClick={() => setCatalogueFor(r)} className="btn-ghost btn-sm !px-2" title={t('suppliersArea.catalogueButton')} aria-label={t('suppliersArea.catalogueButton')}>
           <BookOpen className="w-4 h-4" />

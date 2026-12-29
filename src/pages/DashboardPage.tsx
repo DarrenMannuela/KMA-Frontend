@@ -356,7 +356,7 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1400px]">
+    <div className="p-4 md:p-6 space-y-6">
 
       {/* ── What's waiting, first: the day's to-dos from every order's
            next step (a quiet line when there's nothing). ─────────────── */}

@@ -1,0 +1,25 @@
+{
+  "shipped": {
+    "less": "{{name}}: {{shipped}} pcs are already on {{docs}}. Saving leaves the order at {{left}} pcs and lowers its bill, but the DO still says {{shipped}} pcs.",
+    "gone": "{{name}}: {{shipped}} pcs are already on {{docs}}. This item will go from the order and lower its bill, but the DO still says {{shipped}} pcs.",
+    "andMore": "{{ids}} and {{count}} more",
+    "save": "Save anyway"
+  },
+  "numberInUse": {
+    "title": "{{id}} is already used",
+    "body": "This number belongs to the {{doc}} \"{{description}}\" of {{date}}. Save as a new {{doc}}, or add to that one?",
+    "useNext": "Save as {{id}}",
+    "addTo": "Add to {{id}}"
+  },
+  "nothingLeft": {
+    "note": "Everything on this order is already on {{docs}}.",
+    "ask": "Everything on order {{order}} is already on {{docs}}. Make a new DO anyway?",
+    "make": "Make it anyway"
+  },
+  "offline": {
+    "notice": "No connection, can't save yet"
+  },
+  "orderDelete": {
+    "also": "This also deletes {{docs}}."
+  }
+}

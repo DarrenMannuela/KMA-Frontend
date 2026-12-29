@@ -13,6 +13,8 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { formatRp } from '@/utils/money'
 import { useClientSummaries } from './useClientSummaries'
+import { PocketHead } from '@/components/finance/PocketHead'
+import { Initials } from '@/components/ui/Initials'
 
 /** A name as it's saved: no spaces around it, one between words. */
 const tidyName = (n: string) => n.trim().replace(/\s+/g, ' ')
@@ -106,6 +108,10 @@ export function ClientsPage() {
   return (
     <CrudPage<Client>
       title={t('clientsArea.title')}
+      phoneHead={<PocketHead title={t('clientsArea.title')} back={{ to: '/orders', label: t('orders.backToOrders') }} picture="building" amount={t('phoneOrders.clients', { count: data?.length ?? 0 })}
+        note={t('phoneOrders.withRunning', { count: [...summaries.values()].filter(s => s.running > 0).length })} />}
+      tableLead
+      phoneLead={(r, size) => <Initials name={r.client_name} size={size} />}
       icon={Building2}
       data={data}
       isLoading={isLoading}

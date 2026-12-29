@@ -2,7 +2,40 @@ import { useEffect, useRef } from 'react'
 
 // Open dialogs, innermost last: only the top one answers Escape and keeps Tab,
 // so a ConfirmDialog over a Modal closes alone.
-const stack: object[] = []
+interface OpenDialog { close: () => void }
+const stack: OpenDialog[] = []
+
+/* The phone's (or browser's) Back while a dialog is open closes the dialog, as
+ * Escape does, asking first about something typed; it used to leave the page
+ * and take the form with it. The browser has already gone back by the time it
+ * says so, so this goes forward again, keeps the router from hearing of either
+ * step, and then closes the dialog on top. Registered as the app loads, so it
+ * hears Back before the router does. `idx` is where the router says each page
+ * is in the history. */
+let pageIdx: number | null = null
+let returning: OpenDialog | null = null
+const historyIdx = () => (window.history.state as { idx?: number } | null)?.idx ?? null
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', e => {
+    if (returning) {
+      e.stopImmediatePropagation()
+      // Back pressed twice in a row: not there yet.
+      const at = historyIdx()
+      if (pageIdx !== null && at !== null && at !== pageIdx) { window.history.go(pageIdx - at); return }
+      const dialog = returning
+      returning = null
+      // Outside this event: the question may be the browser's own, which waits.
+      setTimeout(() => { if (stack[stack.length - 1] === dialog) dialog.close() })
+      return
+    }
+    const top = stack[stack.length - 1]
+    const here = historyIdx()
+    if (!top || pageIdx === null || here === null || here === pageIdx) return
+    e.stopImmediatePropagation()
+    returning = top
+    window.history.go(pageIdx - here)
+  }, true)
+}
 
 /** Whether any dialog is open (app-wide shortcuts stay quiet while one is). */
 export const anyDialogOpen = () => stack.length > 0
@@ -39,8 +72,9 @@ export function useDialog(
   onEscapeRef.current = onEscape
 
   useEffect(() => {
-    const token = {}
+    const token: OpenDialog = { close: () => onEscapeRef.current() }
     stack.push(token)
+    pageIdx = historyIdx()
     const opened = panelRef.current
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const previous = active && opened?.contains(active) ? focusedBefore : active

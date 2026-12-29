@@ -152,11 +152,21 @@ interface CrudPageProps<T extends { id: string | number }> {
   /** Changes how the rows are shown (list, board, calendar). Beside the
    *  search, on a phone too. */
   switcher?: React.ReactNode
-  /** Phones: over the search, the page's own top (Finance's pockets). The list
-   *  is then a white card on the page. */
+  /** Phones: over the search, the page's own top (a pocket's head, Orders'
+   *  shortcuts). The list is then a white card on the page. */
   phoneHead?: React.ReactNode
+  /** Phones: the white card, for a page with no head of its own. */
+  phoneCard?: boolean
   /** Phones: a picture before each row's name. */
-  phoneLead?: (row: T) => React.ReactNode
+  phoneLead?: (row: T, size?: number) => React.ReactNode
+  /** The same picture before the first column of a computer's table (a smaller
+   *  one, where the screen is wide enough). */
+  tableLead?: boolean
+  /** Phones: under a row's two lines, what can't wait about it. */
+  phoneNote?: (row: T) => React.ReactNode
+  /** Phones: the heading a row belongs under (its month), a card for each.
+   *  The rows have to come in that order. */
+  phoneGroup?: (row: T) => string
   /** A row of its own between the toolbar and the list (Orders' stages). */
   subBar?: React.ReactNode
   /** Drawn in place of the table or cards, from the rows the search leaves
@@ -176,7 +186,7 @@ interface CrudPageProps<T extends { id: string | number }> {
 export function CrudPage<T extends { id: string | number }>({
   title, icon: Icon, data = [], isLoading, isError = false, onRetry, embedded = false,
   columns, formTitle, renderForm, formSize = 'md', canEdit = () => true, onDelete,
-  deleteMessage, searchKeys = [], searchText, contents, rowActions, rowHref, paperLabel, undoDeletes = false, onEditClick, onAddClick, filterBar, switcher, subBar, view, searchAsList = false, emptyFilter = null, onCellEdit, searchHint, phoneHead, phoneLead,
+  deleteMessage, searchKeys = [], searchText, contents, rowActions, rowHref, paperLabel, undoDeletes = false, onEditClick, onAddClick, filterBar, switcher, subBar, view, searchAsList = false, emptyFilter = null, onCellEdit, searchHint, phoneHead, phoneCard = false, phoneLead, tableLead = false, phoneNote, phoneGroup,
 }: CrudPageProps<T>) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<T | null>(null)
@@ -376,8 +386,51 @@ export function CrudPage<T extends { id: string | number }>({
     </div>
   )
 
+  // On a phone: the list as a white card, or one for each month.
+  const soft = isMobile && (!!phoneHead || phoneCard)
+  const groups = soft && phoneGroup && !isLoading && !isError && pageRows.length
+    ? pageRows.reduce<{ name: string; rows: T[] }[]>((out, row) => {
+        const name = phoneGroup(row), last = out[out.length - 1]
+        if (last?.name === name) last.rows.push(row)
+        else out.push({ name, rows: [row] })
+        return out
+      }, [])
+    : null
+  // Phone width: two lines a row. The name with the amount, then the number
+  // and what's next with the status, and nothing to press but the row itself:
+  // it opens the record, whose own page (or sheet) has everything that can be
+  // done with it. Names run on one line and end in "…"; the record shows them
+  // whole.
+  const phoneRow = (row: T) => {
+    const cell = (c: Column<T>) => c.cardRender
+      ? c.cardRender(row)
+      : c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key as string] ?? '—')
+    const placeOf = (c: Column<T>) => c === titleCol ? 'title' : c.card ?? (c.secondary ? 'sheet' : 'meta')
+    const amountCol = columns.find(c => placeOf(c) === 'amount')
+    const badgeCol = columns.find(c => placeOf(c) === 'badge')
+    // An empty value (a bare "—") is left off the line.
+    const meta = columns.filter(c => placeOf(c) === 'meta').map(c => [c, cell(c)] as const).filter(([, v]) => v !== '—' && v !== '' && v != null)
+    const amount = amountCol && cell(amountCol), badge = badgeCol && cell(badgeCol)
+    // While searching, what matched inside it (an order's items).
+    const inside = query ? contents?.line(row, query) : null
+    return (
+      <PhoneRow key={row.id} name={titleOf(row)} amount={amount} badge={badge} lead={phoneLead?.(row)} note={phoneNote?.(row)}
+        meta={meta.length > 0 && meta.map(([c, v], i) => <Fragment key={String(c.key)}>{i > 0 && ' · '}{v}</Fragment>)}
+        {...(opensPage ? { to: rowHref!(row) } : { onClick: () => setSheetRow(row), opens: 'dialog' as const })}>
+        {inside && <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">{inside}</p>}
+      </PhoneRow>
+    )
+  }
+  const showMore = !isLoading && !isError && sorted.length > pageRows.length && (
+    <div className={`flex justify-center px-4 py-3 ${isMobile ? '' : ''}`}>
+      <button className={`btn-secondary btn-sm ${groups ? '!bg-white shadow-soft dark:!bg-white/10' : ''}`} onClick={() => setLimit(l => l + step)}>
+        {t('common.showMoreLeft', { n: sorted.length - pageRows.length })}
+      </button>
+    </div>
+  )
+
   return (
-    <div className={embedded ? 'pt-4' : isMobile && phoneHead ? 'px-4 pb-6' : 'px-4 pb-6 pt-3 dock:p-6'}>
+    <div className={embedded ? 'pt-4' : soft ? 'px-4 pb-6' : 'px-4 pb-6 pt-3 dock:p-6'}>
       {/* One toolbar instead of a second title block: the top bar already
           names the page. The heading stays for screen readers. */}
       <h2 className="sr-only">{title}</h2>
@@ -388,7 +441,7 @@ export function CrudPage<T extends { id: string | number }>({
         {phoneHead}
         {/* (A short list inside a page needs no search: only its Add.) */}
         {(!embedded || data.length > 8 || search || subBar || filterBar) && (
-          <div className={`mb-1 flex items-center gap-2 ${phoneHead ? 'mt-4' : ''}`}>
+          <div className={`mb-1 flex flex-wrap items-center gap-2 ${phoneHead ? 'mt-4' : ''}`}>
             {(!embedded || data.length > 8 || search) && searchBox}
             {subBar}
             {filterBar}
@@ -400,7 +453,7 @@ export function CrudPage<T extends { id: string | number }>({
           {switcher}
           {filterBar}
           <div className="ml-auto flex items-center gap-3 shrink-0">
-            <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400" aria-live="polite">
+            <span className="text-xs text-slate-600 tabular-nums dark:text-slate-300" aria-live="polite">
               {/* Blank while loading: "0 data" read as an empty list for a moment. */}
               {!isLoading && t('common.record', { count: filtered.length })}
             </span>
@@ -419,8 +472,19 @@ export function CrudPage<T extends { id: string | number }>({
         </p>
       )}
 
-      {view && !(searchAsList && query) && !isLoading && !isError && filtered.length > 0 ? view(sorted) : (
-      <div className={`${isMobile && phoneHead ? 'soft-card mt-3 py-1.5' : 'card'} fade-up delay-2 overflow-hidden`}>
+      {view && !(searchAsList && query) && !isLoading && !isError && filtered.length > 0 ? (isMobile ? <div className="mt-3">{view(sorted)}</div> : view(sorted))
+        : groups ? (
+        <div className="fade-up delay-2">
+          {groups.map((g, i) => (
+            <section key={g.name} aria-label={g.name} className={i ? 'pt-5' : 'pt-3'}>
+              <h3 className="px-1 pb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">{g.name}</h3>
+              <ul className="soft-card overflow-hidden py-1.5">{g.rows.map(phoneRow)}</ul>
+            </section>
+          ))}
+          {showMore}
+        </div>
+      ) : (
+      <div className={`${soft ? 'soft-card mt-3 py-1.5' : 'card'} fade-up delay-2 overflow-hidden`}>
         {isLoading ? (
           <TableSkeleton columns={isMobile ? 2 : columns.filter(c => !c.mobileOnly).length + 1} />
         ) : isError ? (
@@ -437,33 +501,7 @@ export function CrudPage<T extends { id: string | number }>({
                 action={<button className="btn-secondary btn-sm" onClick={emptyFilter.onAction}>{emptyFilter.action}</button>} />
             : <EmptyState icon={Icon} title={t('common.noItemsYet', { items: title.toLowerCase() })} action={addButton()} />
         ) : isMobile ? (
-          // Phone width: two lines a row. The name with the amount, then the
-          // number and what's next with the status, and nothing to press but
-          // the row itself: it opens the record, whose own page (or sheet)
-          // has everything that can be done with it. Names run on one line
-          // and end in "…"; the record shows them whole.
-          <ul>
-            {pageRows.map(row => {
-              const cell = (c: Column<typeof row>) => c.cardRender
-                ? c.cardRender(row)
-                : c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key as string] ?? '—')
-              const placeOf = (c: Column<typeof row>) => c === titleCol ? 'title' : c.card ?? (c.secondary ? 'sheet' : 'meta')
-              const amountCol = columns.find(c => placeOf(c) === 'amount')
-              const badgeCol = columns.find(c => placeOf(c) === 'badge')
-              // An empty value (a bare "—") is left off the line.
-              const meta = columns.filter(c => placeOf(c) === 'meta').map(c => [c, cell(c)] as const).filter(([, v]) => v !== '—' && v !== '' && v != null)
-              const amount = amountCol && cell(amountCol), badge = badgeCol && cell(badgeCol)
-              // While searching, what matched inside it (an order's items).
-              const inside = query ? contents?.line(row, query) : null
-              return (
-                <PhoneRow key={row.id} name={titleOf(row)} amount={amount} badge={badge} lead={phoneLead?.(row)}
-                  meta={meta.length > 0 && meta.map(([c, v], i) => <Fragment key={String(c.key)}>{i > 0 && ' · '}{v}</Fragment>)}
-                  {...(opensPage ? { to: rowHref!(row) } : { onClick: () => setSheetRow(row), opens: 'dialog' as const })}>
-                  {inside && <p className="mt-0.5 truncate text-sm text-slate-500 dark:text-slate-400">{inside}</p>}
-                </PhoneRow>
-              )
-            })}
-          </ul>
+          <ul>{pageRows.map(phoneRow)}</ul>
         ) : (
           <ScrollX mask={false}>
 
@@ -518,12 +556,7 @@ export function CrudPage<T extends { id: string | number }>({
                   navigate(rowHref!(row))
                 } : undefined}
               >
-                {tableColumns.map((c, ci) => (
-                  // Editable cells carry their own padding (the box that
-                  // shows on hover and focus), so the cell adds only 1px
-                  // and their text lines up with the column's header. (The
-                  // table's own td padding outranks a plain utility, hence !.)
-                  <td key={String(c.key)} className={`${onCellEdit ? '!px-px !py-1' : ''} ${c.wideOnly ? WIDE_CLASS[String(c.wideOnly)] : ''} ${c.align === 'right' ? 'text-right' : ''}`}>
+                {tableColumns.map((c, ci) => { const lead = tableLead && ci === 0 && phoneLead?.(row, 36); const cell = <>
                     {!onCellEdit ? (
                       c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key as string] ?? '—')
                     ) : c.edit ? (
@@ -555,9 +588,16 @@ export function CrudPage<T extends { id: string | number }>({
                     {/* Takes the column's width rather than setting it: a
                         long list of items ends in "…". */}
                     {inside && contents!.column === c.key && contentsToggle(row, inside, `w-0 min-w-full rounded py-0.5 ${onCellEdit ? '-mt-1 mb-1 px-2.5' : 'mt-0.5'}`)}
+                  </>; return (
+                  // Editable cells carry their own padding (the box that
+                  // shows on hover and focus), so the cell adds only 1px
+                  // and their text lines up with the column's header. (The
+                  // table's own td padding outranks a plain utility, hence !.)
+                  <td key={String(c.key)} className={`${onCellEdit ? '!px-px !py-1' : ''} ${c.wideOnly ? WIDE_CLASS[String(c.wideOnly)] : ''} ${c.align === 'right' ? 'text-right' : ''}`}>
+                    {lead ? <div className={`flex items-center ${onCellEdit ? 'xl:pl-2.5' : ''}`}><span className={`hidden shrink-0 xl:block ${onCellEdit ? 'mr-0.5' : 'mr-3'}`}>{lead}</span><div className="min-w-0 flex-1">{cell}</div></div> : cell}
                   </td>
-                ))}
-                <td className="text-right sticky right-0 z-[1] bg-white dark:bg-navy-900 [[data-fade-right]_&]:shadow-[-8px_0_12px_-6px_rgba(15,23,42,0.22)] [tr:hover>&]:bg-slate-50 dark:[tr:hover>&]:bg-[#1f2539]">
+                ) })}
+                <td className="text-right sticky right-0 z-[1] bg-white dark:bg-navy-900 [[data-fade-right]_&]:shadow-[-8px_0_12px_-6px_rgba(15,23,42,0.22)] [tr:hover>&]:bg-[#f4f6fb] dark:[tr:hover>&]:bg-[#1f253c]">
                   {/* Quiet until the row is pointed at or tabbed into, so a
                       column of icons doesn't compete with the data; still
                       visible (and on touch screens, full strength). */}
@@ -593,15 +633,9 @@ export function CrudPage<T extends { id: string | number }>({
         </table>
           </ScrollX>
         )}
-        {!isLoading && !isError && sorted.length > pageRows.length && (
-          <div className="flex justify-center px-4 py-3 border-t border-slate-100 dark:border-navy-800">
-            <button className="btn-secondary btn-sm" onClick={() => setLimit(l => l + step)}>
-              {t('common.showMoreLeft', { n: sorted.length - pageRows.length })}
-            </button>
-          </div>
-        )}
+        {showMore}
         {onCellEdit && !isMobile && filtered.length > 0 && (
-          <div className="px-4 py-2 border-t border-slate-100 bg-slate-50/60 text-xs text-slate-500 dark:border-navy-800 dark:bg-navy-950/60 dark:text-slate-400">
+          <div className="px-5 pb-4 pt-2 text-xs text-slate-500 dark:text-slate-400">
             {t('common.inlineEditHint')}
           </div>
         )}

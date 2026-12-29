@@ -4,7 +4,10 @@ import { Plus, Pencil, Check, X, Copy, Box, Replace, Trash2, PackagePlus } from 
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField } from '@/components/ui'
-import { PhoneFold, PhoneList, PhoneRow } from '@/components/ui/phone'
+import { garmentOf } from '@/components/ui/garments'
+import { PhoneCard, PhoneFold, PhoneList, PhoneRow } from '@/components/ui/phone'
+import { PictureTile } from '@/components/ui/PictureTile'
+import { SOLID, type TileLook } from '@/components/ui/tileLook'
 import { RowSheet } from '@/components/ui/RowSheet'
 import { niceName } from '@/utils/niceName'
 import { Modal } from '@/components/ui/Modal'
@@ -33,19 +36,13 @@ const wholeNumber = (raw: string) => Number(raw.replace(/\D/g, '').slice(0, 7))
 const ADD_PROBLEM = 'delivery-add-problem'
 const emptyQuickAddItem = () => ({ item_name: '', size: '', amount: 1, box_number: null as number | null })
 
-// Alternating badge colors just to make adjacent boxes visually distinct at
-// a glance when scrolling a long list — the number itself is still the
-// source of truth, this is purely a scan-ability aid. Only the box's number
-// disc takes the colour: a whole header band per box in a different tint
-// (blue, teal, purple…) stacked down the page read as noisy.
-const BOX_BADGE_COLORS_LIGHT = [
-  'bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-navy-200',
-  'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
-  'bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-400',
-  'bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400',
-  'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
-  'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400',
-]
+// The number of each box in a colour of its own, so a box is found again while
+// scrolling a long list. Only its disc has it: a whole band of colour over
+// every box read as noisy.
+const BOX_LOOKS: TileLook[] = ['navy', 'sky', 'sage', 'violet', 'gold', 'rose']
+
+/** The tables' cells on a computer. */
+const ROWS = '[&_:is(th,td)]:px-3 [&_:is(th,td)]:py-2.5 [&_:is(th,td):first-child]:pl-5 [&_:is(th,td):last-child]:pr-4 [&_th]:font-semibold'
 
 // A fixed-height hint line under every field, so rows line up whether or not
 // a hint shows.
@@ -176,6 +173,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
   // each add, so line after line is typed without reaching for the mouse
   // (a phone's dialog does this itself). It used to stay on the button.
   const panelRef = useRef<HTMLDivElement>(null)
+  const phoneFormRef = useRef<HTMLDivElement>(null)
   const focusPanel = () => panelRef.current?.querySelector<HTMLElement>('select, input:not([type=hidden]), textarea')?.focus()
   useEffect(() => { if (open && !isMobile) focusPanel() }, [open, isMobile, duplicatingFrom])
 
@@ -217,7 +215,9 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
         // The problem it had before is fixed: its message goes.
         toast.dismiss(ADD_PROBLEM)
         setSplitFrom(null)
-        markSaved(panelRef.current ?? document.activeElement)
+        // (On a phone the button that had the focus is disabled while it
+        // saves, so the focus is no longer in the form to go by.)
+        markSaved(panelRef.current ?? phoneFormRef.current)
         // Only the item-level fields reset — the delivery itself is fixed
         // by the page, so the next box/item can be typed straight away
         // without reopening the panel.
@@ -245,27 +245,31 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
   // One line in every box: said on the line itself, not in a heading over each.
   const oneEach = isDO && boxGroups.length > 1 && boxGroups.every(([, list]) => list.length === 1)
   const rowOf = (i: DeliveryItem) => (
-    <PhoneRow key={i.id} wrap name={nameOf(i)} amount={groupDigits(String(i.amount))} onClick={() => setSheetItem(i)} opens="dialog"
+    <PhoneRow key={i.id} wrap lead={<PictureTile name={isDO ? garmentOf(i.item_name) : 'quote'} look={isDO ? 'navy' : 'sand'} size={40} />} name={nameOf(i)} amount={groupDigits(String(i.amount))} onClick={() => setSheetItem(i)} opens="dialog"
       meta={!isDO ? i.box_number != null && t('delivery.items.packageColon', { number: i.box_number })
         : oneEach && (i.box_number == null ? t('delivery.items.noBoxAssigned') : t('delivery.items.box', { number: i.box_number }))} />
   )
   // A phone: what's in each box as plain rows, and what's done with a line in
   // the sheet it opens. Its totals are only worth a look with several boxes.
   const phoneItems = !isLoading && !isError && (<>
-    {items.length === 0 && <p className="pt-1 text-sm text-slate-500 dark:text-slate-400">{t('delivery.items.noneYet')}</p>}
-    {isDO && !oneEach ? boxGroups.map(([boxKey, boxItems]) => (
-      <div key={boxKey} className="pt-3">
+    {items.length === 0 && (
+      <PhoneCard className="flex items-center gap-3.5 !py-4 text-sm text-slate-600 dark:text-slate-300"><PictureTile name={isDO ? 'box' : 'quote'} look="sand" /><p>{t('delivery.items.noneYet')}</p></PhoneCard>
+    )}
+    {/* A card for each box, with its number and how many are in it. */}
+    {isDO && !oneEach ? <div className="space-y-3">{boxGroups.map(([boxKey, boxItems]) => (
+      <PhoneCard key={boxKey}>
         {(boxGroups.length > 1 || boxKey !== 'unassigned') && (
-          <h3 className="flex items-baseline justify-between gap-3 text-sm font-medium text-slate-600 dark:text-slate-300">
-            {boxKey === 'unassigned' ? t('delivery.items.noBoxAssigned') : t('delivery.items.box', { number: boxKey })}
-            <span className="font-normal text-slate-500 dark:text-slate-400">{t('common.pcs', { count: boxItems.reduce((n, i) => n + i.amount, 0) })}</span>
+          <h3 className="flex items-center gap-2.5 pb-1 pt-1.5 text-base font-bold text-navy-900 dark:text-white">
+            <PictureTile name="box" look="sand" size={32} />
+            <span className="min-w-0 flex-1">{boxKey === 'unassigned' ? t('delivery.items.noBoxAssigned') : t('delivery.items.box', { number: boxKey })}</span>
+            <span className="text-sm font-normal text-slate-600 dark:text-slate-300">{t('common.pcs', { count: boxItems.reduce((n, i) => n + i.amount, 0) })}</span>
           </h3>
         )}
         <PhoneList>{boxItems.map(rowOf)}</PhoneList>
-      </div>
-    )) : <PhoneList>{items.map(rowOf)}</PhoneList>}
+      </PhoneCard>
+    ))}</div> : items.length > 0 && <PhoneCard><PhoneList>{items.map(rowOf)}</PhoneList></PhoneCard>}
     {isDO && boxGroups.length > 1 && (
-      <PhoneFold title={t('delivery.items.recapShort')} summary={`${t('delivery.items.boxCount', { count: boxGroups.length })} · ${t('common.pcs', { count: recap.reduce((n, r) => n + r.total, 0) })}`}>
+      <PhoneCard className="mt-3 !py-0"><PhoneFold title={t('delivery.items.recapShort')} summary={`${t('delivery.items.boxCount', { count: boxGroups.length })} · ${t('common.pcs', { count: recap.reduce((n, r) => n + r.total, 0) })}`}>
         <ul className="text-sm">
           {recap.map(r => (
             <li key={`${r.item_name}|${r.size ?? ''}`} className="flex items-baseline justify-between gap-3 py-1.5">
@@ -274,20 +278,20 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             </li>
           ))}
         </ul>
-      </PhoneFold>
+      </PhoneFold></PhoneCard>
     )}
   </>)
 
   return (
-    <div className={isMobile ? 'pt-7' : 'space-y-4'}>
+    <div className={isMobile ? 'pt-5' : 'space-y-4'}>
       {isMobile ? (<>
-        <div className="flex min-h-[2rem] items-center justify-between gap-3">
-          <h2 className="section-title">{isDO ? t('delivery.items.contents') : t('delivery.items.documentsHeader')}</h2>
-          <button type="button" className="text-btn" onClick={openAdd}>{isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}</button>
+        <div className="flex min-h-[2.75rem] items-center justify-between gap-3 px-1">
+          <h2 className="phone-heading">{isDO ? t('delivery.items.contents') : t('delivery.items.documentsHeader')}</h2>
+          <button type="button" className="gold-link" onClick={openAdd}>{isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}</button>
         </div>
         {phoneItems}
         {canAddAll && (
-          <button type="button" className="btn-secondary mt-4 w-full justify-center" onClick={() => { setAddAllBox(null); setAddAllOpen(true) }}>{t('delivery.items.addAllLeft')}</button>
+          <button type="button" className="btn-secondary mt-3 w-full justify-center !bg-white shadow-soft dark:!bg-white/10 dark:shadow-none" onClick={() => { setAddAllBox(null); setAddAllOpen(true) }}><PackagePlus size={17} aria-hidden /> {t('delivery.items.addAllLeft')}</button>
         )}
         {sheetItem && (() => {
           const i = items.find(x => x.id === sheetItem.id) ?? sheetItem
@@ -305,7 +309,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
         })()}
       </>) : (
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="font-semibold text-navy-900 text-sm dark:text-slate-50">
+        <h2 className="section-title">
           {isDO ? t('delivery.items.boxContents', { count: items.length }) : t('delivery.items.documents', { count: items.length })}
         </h2>
         {/* Opens the add panel and, while it's open on a computer, closes it:
@@ -313,11 +317,11 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Only while something of the order is still to send. */}
           {canAddAll && (
-            <button className="btn-secondary flex items-center gap-1 !py-1.5 text-sm" onClick={() => { setAddAllBox(null); setAddAllOpen(true) }}>
+            <button className="btn-secondary" onClick={() => { setAddAllBox(null); setAddAllOpen(true) }}>
               <PackagePlus size={14} aria-hidden /> {t('delivery.items.addAllLeft')}
             </button>
           )}
-          <button className={`${open ? 'btn-secondary' : 'btn-primary'} flex items-center gap-1 !py-1.5 text-sm`} onClick={open ? () => { setOpen(false); setSplitFrom(null) } : openAdd} aria-expanded={open}>
+          <button className={open ? 'btn-secondary' : 'btn-primary'} onClick={open ? () => { setOpen(false); setSplitFrom(null) } : openAdd} aria-expanded={open}>
             {open
               ? <><X size={14} /> {t('common.close')}</>
               : <><Plus size={14} /> {isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}</>}
@@ -331,7 +335,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
           <Form onSubmit={() => addAll.mutate({ lines: leftToSend, box: addAllBox })} className="space-y-4">
             <p className="text-sm text-slate-600 dark:text-slate-300">{t('delivery.items.addAllIntro', { id: deliveryId })}</p>
             <div>
-              <ul className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-64 overflow-auto text-sm dark:border-navy-700 dark:divide-navy-800">
+              <ul className="rounded-2xl bg-[#f6f8fc] py-1 max-h-64 overflow-auto text-sm dark:bg-white/5">
                 {leftToSend.map(l => (
                   <li key={`${l.item_name}|${l.size ?? ''}`} className="flex items-start justify-between gap-3 px-3 py-2">
                     <span className="font-medium min-w-0 break-words">{l.item_name}{l.size ? ` · ${l.size}` : ''}</span>
@@ -365,6 +369,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
           title={splitFrom ? t('delivery.items.splitTitle') : isDO ? (duplicatingFrom ? t('delivery.items.duplicateItem') : t('delivery.items.addItem')) : (duplicatingFrom ? t('delivery.items.duplicateDocument') : t('delivery.items.addDocument'))}
           onClose={() => { setOpen(false); setSplitFrom(null) }}
         >
+          <div ref={phoneFormRef}>
           <Form onSubmit={handleAdd} className="space-y-4">
             <div className="space-y-2">
               <span className="inline-flex items-center gap-1.5 text-xs bg-navy-50 text-navy-700 border border-navy-100 rounded-full px-2.5 py-1 dark:bg-navy-800 dark:text-navy-200 dark:border-navy-700">
@@ -437,12 +442,13 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
               </button>
             </div>
           </Form>
+          </div>
         </Modal>
       )}
 
       {open && !isMobile && (
         <div ref={panelRef}>
-        <Form onSubmit={handleAdd} className="card p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-navy-950">
+        <Form onSubmit={handleAdd} className="card p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <div className="col-span-1 sm:col-span-2 md:col-span-4 -mb-1 space-y-2">
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {t('delivery.items.addingToThisDeliveryStayOpenHint', { thing: isDO ? t('delivery.items.item') : t('delivery.items.document') })}
@@ -515,7 +521,7 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
           </FormField>
 
           <div className="flex flex-col justify-end">
-            <button type="submit" className="btn-primary w-full" disabled={create.isPending}>
+            <button type="submit" className="btn-primary w-full justify-center" disabled={create.isPending}>
               {create.isPending ? t('delivery.items.adding') : isDO ? t('delivery.items.addItem') : t('delivery.items.addDocument')}
             </button>
             <FieldHint />
@@ -542,65 +548,61 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
             </div>
           )}
 
-          {isDO && recap.length > 0 && (
-            <div className="card overflow-hidden border-navy-100 dark:border-navy-700">
-              <div className="flex items-center justify-between px-4 py-3 bg-navy-50 border-b border-navy-100 gap-2 flex-wrap dark:bg-navy-800 dark:border-navy-700">
-                <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('delivery.items.recapAllBoxes')}</h3>
-                <span className="text-xs text-navy-600 dark:text-navy-300">{t('delivery.items.boxCount', { count: boxGroups.length })} · {t('common.pcs', { count: recap.reduce((s, r) => s + r.total, 0) })}</span>
-              </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm min-w-[420px]">
-                    <thead>
-                      <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
-                        <th className="text-left p-3">{t('delivery.items.itemHeader')}</th>
-                        <th className="text-left p-3">{t('delivery.items.sizeHeader')}</th>
-                        <th className="text-right p-3">{t('delivery.items.totalQty')}</th>
+          {isDO ? (
+            // The boxes on the left; what they add up to beside them, or above
+            // them where there's no room.
+            <div className={recap.length > 0 ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_23rem]' : ''}>
+              {recap.length > 0 && (
+                <section className="card p-5 xl:order-last" aria-labelledby="box-recap">
+                  <h3 id="box-recap" className="section-title">{t('delivery.items.recapAllBoxes')}</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{t('delivery.items.boxCount', { count: boxGroups.length })} · {t('common.pcs', { count: recap.reduce((s, r) => s + r.total, 0) })}</p>
+                  <table className="mt-2 w-full text-sm">
+                    <thead className="sr-only">
+                      <tr>
+                        <th>{t('delivery.items.itemHeader')}</th>
+                        <th>{t('delivery.items.sizeHeader')}</th>
+                        <th>{t('delivery.items.totalQty')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {recap.map(r => (
-                        <tr key={`${r.item_name}|${r.size ?? ''}`} className="border-b border-slate-50 last:border-0 dark:border-navy-800/60">
-                          <td className="p-3 font-medium">{r.item_name}</td>
-                          <td className="p-3">{r.size ?? '—'}</td>
-                          <td className="p-3 text-right font-mono font-semibold">{r.total}</td>
+                        <tr key={`${r.item_name}|${r.size ?? ''}`}>
+                          <td className="py-1.5 pr-3 font-medium text-navy-900 [overflow-wrap:anywhere] dark:text-slate-50">{r.item_name}</td>
+                          <td className="py-1.5 pr-3 text-slate-600 dark:text-slate-300">{r.size ?? '—'}</td>
+                          <td className="py-1.5 text-right font-mono font-semibold">{r.total}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </div>
-            </div>
-          )}
-
-          {isDO ? (
-            boxGroups.map(([boxKey, boxItems], i) => {
-              const boxTotal = boxItems.reduce((s, it) => s + it.amount, 0)
-              const badgeColorLight = boxKey === 'unassigned' ? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300' : BOX_BADGE_COLORS_LIGHT[i % BOX_BADGE_COLORS_LIGHT.length]
-              return (
-                <div key={boxKey} className="rounded-xl overflow-hidden border border-slate-200 dark:border-navy-700">
-                  <div className="flex items-center justify-between px-4 py-3 gap-2 flex-wrap bg-slate-50 border-b border-slate-100 dark:bg-navy-950/50 dark:border-navy-800">
-                    <div className="flex items-center gap-2.5">
-                      <span className={`flex items-center justify-center w-7 h-7 rounded-full font-bold text-xs shrink-0 ${badgeColorLight}`}>
-                        {boxKey === 'unassigned' ? <Box size={14} /> : boxKey}
-                      </span>
-                      <h3 className="font-semibold text-sm text-navy-900 dark:text-slate-50">
-                        {boxKey === 'unassigned' ? t('delivery.items.noBoxAssigned') : t('delivery.items.box', { number: boxKey })}
-                      </h3>
+                </section>
+              )}
+              <div className="min-w-0 space-y-4">
+                {boxGroups.map(([boxKey, boxItems], i) => (
+                  <div key={boxKey} className="card overflow-hidden pb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-1 pt-4">
+                      <div className="flex items-center gap-3">
+                        <span className={`grid h-9 min-w-9 shrink-0 place-items-center rounded-full px-2 text-sm font-bold tabular-nums ${boxKey === 'unassigned' ? SOLID.sand : SOLID[BOX_LOOKS[i % BOX_LOOKS.length]]}`}>
+                          {boxKey === 'unassigned' ? <Box size={16} aria-hidden /> : boxKey}
+                        </span>
+                        <h3 className="section-title">
+                          {boxKey === 'unassigned' ? t('delivery.items.noBoxAssigned') : t('delivery.items.box', { number: boxKey })}
+                        </h3>
+                      </div>
+                      <span className="text-xs text-slate-600 dark:text-slate-300">{t('delivery.items.itemCount', { count: boxItems.length })} · {t('common.pcs', { count: boxItems.reduce((s, it) => s + it.amount, 0) })}</span>
                     </div>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">{t('delivery.items.itemCount', { count: boxItems.length })} · {t('common.pcs', { count: boxTotal })}</span>
-                  </div>
-                    // Only the table scrolls, so the action buttons stay reachable on phones.
+                    {/* Only the table scrolls, so the action buttons stay reachable. */}
                     <div className="overflow-x-auto">
-                      {/* Fixed widths, so the columns line up from one box to the next
-                          (each table sized itself to its own contents). */}
-                      <table className="w-full text-sm min-w-[560px] table-fixed">
-                        <colgroup><col /><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[12rem] lg:w-[22rem]" /></colgroup>
-                        <thead>
-                          <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
-                            <th className="text-left p-3">{t('delivery.items.itemHeader')}</th>
-                            <th className="text-left p-3">{t('delivery.items.sizeHeader')}</th>
-                            <th className="text-right p-3">{t('delivery.items.amountHeader')}</th>
-                            <th className="text-right p-3">{t('delivery.items.boxHeader')}</th>
-                            <th className="p-3"><span className="sr-only">{t('qShell.delivery.actions')}</span></th>
+                      {/* Fixed widths, so the columns line up from one box to the
+                          next. Their headings are over the first box only. */}
+                      <table className={`w-full text-sm min-w-[560px] table-fixed ${ROWS}`}>
+                        <colgroup><col /><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[12rem] 2xl:w-[22rem]" /></colgroup>
+                        <thead className={i ? 'sr-only' : ''}>
+                          <tr className="text-xs text-slate-600 dark:text-slate-300">
+                            <th className="text-left">{t('delivery.items.itemHeader')}</th>
+                            <th className="text-left">{t('delivery.items.sizeHeader')}</th>
+                            <th className="text-right">{t('delivery.items.amountHeader')}</th>
+                            <th className="text-right">{t('delivery.items.boxHeader')}</th>
+                            <th><span className="sr-only">{t('qShell.delivery.actions')}</span></th>
                           </tr>
                         </thead>
                         <tbody>
@@ -618,24 +620,25 @@ export function DeliveryItemsManager({ deliveryId }: DeliveryItemsManagerProps) 
                         </tbody>
                       </table>
                     </div>
-                </div>
-              )
-            })
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : items.length > 0 && (
-            <div className="card overflow-hidden">
-              <div className="flex items-center justify-between p-3 border-b border-slate-100 bg-slate-50 gap-2 flex-wrap dark:border-navy-800 dark:bg-navy-950">
-                <h3 className="font-semibold text-navy-900 text-sm dark:text-slate-50">{t('delivery.items.documentsHeader')}</h3>
-                <span className="text-xs text-slate-500 dark:text-slate-400">{t('delivery.items.documentsCount', { count: items.length })}</span>
+            <div className="card overflow-hidden pb-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pb-1 pt-4">
+                <h3 className="section-title">{t('delivery.items.documentsHeader')}</h3>
+                <span className="text-xs text-slate-600 dark:text-slate-300">{t('delivery.items.documentsCount', { count: items.length })}</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[480px] table-fixed">
-                  <colgroup><col /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[12rem] lg:w-[22rem]" /></colgroup>
+                <table className={`w-full text-sm min-w-[480px] table-fixed ${ROWS}`}>
+                  <colgroup><col /><col className="w-[12%]" /><col className="w-[10%]" /><col className="w-[12rem] 2xl:w-[22rem]" /></colgroup>
                   <thead>
-                    <tr className="text-xs text-slate-500 border-b border-slate-100 dark:text-slate-400 dark:border-navy-800">
-                      <th className="text-left p-3">{t('delivery.items.documentHeader')}</th>
-                      <th className="text-right p-3">{t('delivery.items.amountHeader')}</th>
-                      <th className="text-right p-3">{t('delivery.items.packageHeader')}</th>
-                      <th className="p-3"><span className="sr-only">{t('qShell.delivery.actions')}</span></th>
+                    <tr className="text-xs text-slate-600 dark:text-slate-300">
+                      <th className="text-left">{t('delivery.items.documentHeader')}</th>
+                      <th className="text-right">{t('delivery.items.amountHeader')}</th>
+                      <th className="text-right">{t('delivery.items.packageHeader')}</th>
+                      <th><span className="sr-only">{t('qShell.delivery.actions')}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -735,17 +738,24 @@ function DeliveryItemRow({
     update.mutate({ id: item.id, body }, { onSuccess: cancelEdit })
   }
 
+  const picture = (
+    <span className="flex items-center gap-3">
+      <PictureTile name={isDO ? garmentOf(item.item_name) : 'quote'} look={isDO ? 'navy' : 'sand'} size={36} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{item.item_name}</span>
+    </span>
+  )
+
   if (editing) {
     return (
       // A table row can't hold a <form>, so Enter and Esc are handled here.
-      <tr className="border-b border-slate-50 bg-navy-50/40 dark:border-navy-800/60 dark:bg-navy-800/40"
+      <tr className="bg-[#f4f6fb] dark:bg-white/5"
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save() }
           else if (e.key === 'Escape') { e.preventDefault(); cancelEdit() }
         }}>
-        <td className="p-3 font-medium">{item.item_name}</td>
-        {isDO && <td className="p-3">{item.size ?? '—'}</td>}
-        <td className="p-2 text-right">
+        <td className="font-medium text-navy-900 dark:text-slate-50">{picture}</td>
+        {isDO && <td>{item.size ?? '—'}</td>}
+        <td className="text-right">
           <input
             type="text" inputMode="numeric" pattern="[0-9]*" autoFocus
             className="field text-right w-20 ml-auto"
@@ -759,7 +769,7 @@ function DeliveryItemRow({
             <p className="text-xs mt-1 font-medium text-red-600 dark:text-red-400">{t('delivery.items.maxAvailable', { max: maxAmount })}</p>
           )}
         </td>
-        <td className="p-2 text-right">
+        <td className="text-right">
           <input
             type="text" inputMode="numeric" pattern="[0-9]*"
             className="field text-right w-20 ml-auto"
@@ -769,7 +779,7 @@ function DeliveryItemRow({
             onChange={e => setBoxnumber(wholeNumber(e.target.value) || null)}
           />
         </td>
-        <td className="p-3 text-right">
+        <td className="text-right">
           <div className="flex items-center justify-end gap-2">
             <button type="button" className="text-green-600 hover:text-green-700 dark:text-green-400" title={t('delivery.items.save')} aria-label={t('delivery.items.save')} disabled={update.isPending} onClick={save}>
               <Check size={16} />
@@ -789,30 +799,30 @@ function DeliveryItemRow({
   // Text buttons with an icon, quiet until pointed at (red for Delete).
   const ACTION = 'inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-slate-500 transition-colors dark:text-slate-400'
   return (
-    <tr className="border-b border-slate-50 hover:bg-slate-50 dark:border-navy-800/60 dark:hover:bg-white/5">
-      <td className="p-3 font-medium">{item.item_name}</td>
-      {isDO && <td className="p-3">{item.size ?? '—'}</td>}
-      <td className="p-3 text-right">{item.amount}</td>
-      <td className="p-3 text-right font-mono text-slate-500 dark:text-slate-400">{item.box_number ?? '—'}</td>
-      <td className="p-3 text-right">
-        {/* Icons alone on an upright tablet: with their names the item's own
-            name was left a column four letters wide. */}
+    <tr className="hover:bg-[#f4f6fb] dark:hover:bg-white/5">
+      <td className="font-medium text-navy-900 dark:text-slate-50">{picture}</td>
+      {isDO && <td>{item.size ?? '—'}</td>}
+      <td className="text-right font-semibold tabular-nums">{item.amount}</td>
+      <td className="text-right font-mono text-slate-600 dark:text-slate-300">{item.box_number ?? '—'}</td>
+      <td className="text-right">
+        {/* Icons alone except on a wide screen: with their names the item's
+            own name was left a column four letters wide. */}
         <div className="flex items-center justify-end gap-0.5">
-          <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
+          <button className={`${ACTION} p-1.5 hover:text-navy-800 hover:bg-white dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.duplicateTooltip')}
             aria-label={named(t('delivery.items.copy'))} onClick={() => onDuplicate(item)}>
-            <Copy size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.copy')}</span>
+            <Copy size={12} aria-hidden /> <span className="hidden 2xl:inline">{t('delivery.items.copy')}</span>
           </button>
-          <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.editTooltip')}
+          <button className={`${ACTION} p-1.5 hover:text-navy-800 hover:bg-white dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.editTooltip')}
             aria-label={named(t('delivery.items.edit'))} onClick={startEdit}>
-            <Pencil size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.edit')}</span>
+            <Pencil size={12} aria-hidden /> <span className="hidden 2xl:inline">{t('delivery.items.edit')}</span>
           </button>
-          <button className={`${ACTION} px-1.5 py-1 hover:text-navy-800 hover:bg-slate-100 dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
+          <button className={`${ACTION} p-1.5 hover:text-navy-800 hover:bg-white dark:hover:text-slate-100 dark:hover:bg-white/5`} title={t('delivery.items.changeItemTooltip')}
             aria-label={named(t('delivery.items.changeItem'))} onClick={() => onFullEdit(item)}>
-            <Replace size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.changeItem')}</span>
+            <Replace size={12} aria-hidden /> <span className="hidden 2xl:inline">{t('delivery.items.changeItem')}</span>
           </button>
-          <button className={`${ACTION} px-1.5 py-1 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10`} title={t('delivery.items.delete')}
+          <button className={`${ACTION} p-1.5 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10`} title={t('delivery.items.delete')}
             aria-label={named(t('delivery.items.delete'))} onClick={() => onRequestDelete(item)}>
-            <Trash2 size={12} aria-hidden /> <span className="hidden lg:inline">{t('delivery.items.delete')}</span>
+            <Trash2 size={12} aria-hidden /> <span className="hidden 2xl:inline">{t('delivery.items.delete')}</span>
           </button>
         </div>
       </td>

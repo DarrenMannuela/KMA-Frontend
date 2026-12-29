@@ -14,17 +14,23 @@
     "about": {
       "order": "Pesanan",
       "invoice": "Invoice",
-      "delivery": "Pengiriman"
+      "delivery": "Pengiriman",
+      "kas_bon": "Kas Bon",
+      "bukti_kas": "Bukti Kas"
     },
     "created": {
       "order": "{{who}} membuat pesanan",
       "invoice": "{{who}} membuat invoice",
-      "delivery": "{{who}} membuat pengiriman"
+      "delivery": "{{who}} membuat pengiriman",
+      "kas_bon": "{{who}} membuat Kas Bon ini",
+      "bukti_kas": "{{who}} membuat Bukti Kas ini"
     },
     "updated": {
       "order": "{{who}} mengubah pesanan",
       "invoice": "{{who}} mengubah invoice",
-      "delivery": "{{who}} mengubah pengiriman"
+      "delivery": "{{who}} mengubah pengiriman",
+      "kas_bon": "{{who}} mengubah Kas Bon ini",
+      "bukti_kas": "{{who}} mengubah Bukti Kas ini"
     },
     "renamed": "{{who}} mengganti nomor dari {{from}} menjadi {{to}}",
     "cancelled": {
@@ -38,7 +44,9 @@
     "deleted": {
       "order": "{{who}} menghapus pesanan",
       "invoice": "{{who}} menghapus invoice",
-      "delivery": "{{who}} menghapus pengiriman"
+      "delivery": "{{who}} menghapus pengiriman",
+      "kas_bon": "{{who}} menghapus Kas Bon ini",
+      "bukti_kas": "{{who}} menghapus Bukti Kas ini"
     },
     "restored": {
       "order": "{{who}} mengembalikan pesanan (Urungkan)",
@@ -88,12 +96,21 @@
       "size": "Ukuran",
       "amount": "Jumlah",
       "price": "Harga",
-      "box_number": "Kotak"
+      "box_number": "Kotak",
+      "description": "Keterangan",
+      "material_name": "Nama",
+      "category": "Kategori",
+      "si_unit": "Satuan",
+      "supplier": "Pemasok",
+      "invoice_id": "Invoice",
+      "money": "Nilai"
     },
     "status": {
       "unpaid": "Belum Lunas",
       "paid": "Lunas",
       "cancelled": "Dibatalkan"
-    }
+    },
+    "open": "Riwayat",
+    "linesAdded": "{{who}} menambahkan {{count}} baris"
   }
 }

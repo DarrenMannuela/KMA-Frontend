@@ -4,10 +4,14 @@ import { useNavigate } from 'react-router-dom'
 import { Eye, ListOrdered } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
-import { Form, FormField, UppercaseField } from '@/components/ui'
+import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
-import { itemHooks, orderHooks } from '@/hooks'
+import { itemHooks, orderHooks, useShippedWarning } from '@/hooks'
 import type { Item, CreateItemRequest } from '@/types'
+import { garmentOf } from '@/components/ui/garments'
+import { groupDigits } from '@/utils/NumberFormat'
+import { PocketHead } from '@/components/finance/PocketHead'
+import { PictureTile } from '@/components/ui/PictureTile'
 import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { changedFields } from '@/utils/changedFields'
 
@@ -31,7 +35,11 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
   const numbersProblem = itemNumbersProblem(form.amount, form.price)
   const priceField = useGroupedNumberField(form.price, price => setForm(p => ({ ...p, price })))
 
-  const handleSubmit = () => {
+  // Under what its DOs already carry: asked first.
+  const shippedWarning = useShippedWarning()
+  const [ask, setAsk] = useState<string | null>(null)
+
+  const handleSubmit = (sure = false) => {
     if (numbersProblem) return
     // Size is sent as '' rather than null when blank — see the comment in
     // OrderDetailPage.tsx's ItemForm for why (NULL vs '' in the unique index).
@@ -41,6 +49,8 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
       // it is now, so a price edited here and a quantity edited by someone
       // else both stand.
       const body = changedFields({ ...form, size: form.size || '' }, { ...editing, size: editing.size || '' })
+      const warning = sure ? null : shippedWarning(editing, body)
+      if (warning) { setAsk(warning); return }
       update.mutate({ id: editing.id, body }, { onSuccess: onClose })
     } else {
       create.mutate(payload, { onSuccess: onClose })
@@ -49,8 +59,9 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
 
   const busy = create.isPending || update.isPending
 
-  return (
-    <Form onSubmit={handleSubmit} className="space-y-4">
+  return (<>
+    {ask && <ConfirmDialog message={ask} confirmLabel={t('shipped.save')} onConfirm={() => { setAsk(null); handleSubmit(true) }} onCancel={() => setAsk(null)} />}
+    <Form onSubmit={() => handleSubmit()} className="space-y-4">
       <FormField label={t('items.form.order')} required>
         <select className="field" value={form.order_id}
           onChange={e => setForm(p => ({ ...p, order_id: e.target.value }))}>
@@ -102,7 +113,7 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
         <button type="button" className="btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
       </div>
     </Form>
-  )
+  </>)
 }
 
 export function ItemsPage() {
@@ -111,6 +122,7 @@ export function ItemsPage() {
   // The client name for an item comes from its order's company.
   const { data: orders = [] } = orderHooks.useList()
   const del = itemHooks.useDelete()
+  const shippedWarning = useShippedWarning()
   const navigate = useNavigate()
 
   const clientNameByOrderId = useMemo(() => new Map(orders.map(o => [o.id, o.company])), [orders])
@@ -119,6 +131,10 @@ export function ItemsPage() {
   return (
     <CrudPage<Item>
       title={t('items.title')}
+      phoneHead={<PocketHead title={t('sectionShort.items')} back={{ to: '/orders', label: t('orders.backToOrders') }} picture="shirt" amount={t('delivery.list.pcs', { qty: groupDigits(String((data ?? []).reduce((n, i) => n + i.amount, 0))) })}
+        note={t('phoneOrders.itemsIn', { count: new Set((data ?? []).map(i => i.order_id)).size })} />}
+      tableLead
+      phoneLead={(r, size) => <PictureTile name={garmentOf(r.item_name)} look="navy" size={size} />}
       icon={ListOrdered}
       data={data}
       isLoading={isLoading}
@@ -143,7 +159,7 @@ export function ItemsPage() {
       formTitle={e => e ? t('items.formTitleEdit') : t('items.formTitleNew')}
       renderForm={(editing, onClose) => <ItemForm editing={editing} onClose={onClose} />}
       onDelete={id => del.mutate(id)}
-      deleteMessage={r => t('items.deleteConfirm', { name: r.item_name })}
+      deleteMessage={r => `${t('items.deleteConfirm', { name: r.item_name })} ${shippedWarning(r, null) ?? ''}`.trim()}
       // An item has no page of its own: the row (a phone's card) opens its
       // order; the pencil still edits it here.
       rowHref={orderHref}

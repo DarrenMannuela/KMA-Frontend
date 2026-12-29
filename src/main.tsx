@@ -8,11 +8,13 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ApiError } from '@/api'
 import { i18nReady } from './i18n/config'
 import { installCrashReporting } from '@/utils/reportCrash'
+import { installToastTouch } from '@/utils/toastTouch'
 import './styles/fonts.css'
 import './styles/globals.css'
 
 // A crash in someone's browser reaches the server's log (utils/reportCrash).
 installCrashReporting()
+installToastTouch()
 
 // After an update, a tab that was open from before still asks for the old
 // build's page chunks (each page is loaded on demand, see App.tsx), and
@@ -49,6 +51,10 @@ const queryClient = new QueryClient({
     },
   }),
   defaultOptions: {
+    // Without a connection a save fails there and then, and says so. Left to
+    // its default it waited, unseen, and went through when the signal came
+    // back, even one whose form had been closed with Cancel.
+    mutations: { networkMode: 'always' },
     queries: {
       staleTime: 30_000,
       // Others' saves arrive within a second (utils/liveUpdates); this is

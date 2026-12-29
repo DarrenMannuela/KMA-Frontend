@@ -195,7 +195,10 @@
     "saveLines_other": "Save {{n}} lines",
     "farFromListPrice": "The supplier's price for this is {{price}}. Check the number.",
     "lastPrice": "Last time {{price}} ({{date}}, {{id}}).",
-    "useLastPrice": "Use this price"
+    "useLastPrice": "Use this price",
+    "otherCategory": "Type…",
+    "descriptionAuto": "Description: from the first line",
+    "saveTotal": "Save · {{amount}}"
   },
   "financeImport": {
     "noRows": "No rows found",
@@ -260,11 +263,16 @@
   },
   "ledgerPhone": {
     "selectLines": "Select lines",
-    "summary_one": "{{count}} line · {{kasBon}} Kas Bon",
-    "summary_other": "{{count}} lines · {{kasBon}} Kas Bon",
     "ofBudget": "{{percent}}% of {{amount}}",
     "tapLines": "Tap the lines to select",
     "show_one": "Show {{count}} line",
-    "show_other": "Show {{count}} lines"
+    "show_other": "Show {{count}} lines",
+    "kasBons_one": "{{count}} Kas Bon",
+    "kasBons_other": "{{count}} Kas Bon",
+    "vs": "{{arrow}} {{change}} vs {{period}}",
+    "alsoOps_one": "{{count}} running cost on this Kas Bon",
+    "alsoOps_other": "{{count}} running costs on this Kas Bon",
+    "alsoBahan_one": "{{count}} bahan on this Kas Bon",
+    "alsoBahan_other": "{{count}} bahan on this Kas Bon"
   }
 }

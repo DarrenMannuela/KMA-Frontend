@@ -15,11 +15,6 @@ import type {
   SupplierDesign, CreateSupplierDesignRequest, UpdateSupplierDesignRequest,
   CreateSupplierMaterialRequest, UpdateSupplierMaterialRequest,
   CreateSupplierMaterialColorRequest, UpdateSupplierMaterialColorRequest,
-  CreateFinanceHeaderRequest, UpdateFinanceHeaderRequest,
-  CreateProductionItemRequest, UpdateProductionItemRequest,
-  CreateOperationItemRequest, UpdateOperationItemRequest,
-  CreateBuktiKasHeaderRequest, UpdateBuktiKasHeaderRequest,
-  CreateBuktiKasItemRequest, UpdateBuktiKasItemRequest,
   CreateDeliveryRequest, UpdateDeliveryRequest,
   CreateDeliveryItemRequest, UpdateDeliveryItemRequest,
   CreateClientRequest, UpdateClientRequest,
@@ -174,11 +169,13 @@ export const presenceApi = {
     http.post<{ others: PresenceEntry[] | null }>('/presence', body).then(r => r.data.others ?? []),
 }
 
-// Who changed what on an order, invoice or delivery (see components/history).
+// Who changed what on an order, invoice, delivery, Kas Bon or Bukti Kas (see
+// components/history).
+export type HistoryKind = PresenceKind | 'kas_bon' | 'bukti_kas'
 export interface HistoryChange { field: string; from: unknown; to: unknown }
 export interface HistoryEntry {
   id: number
-  kind: PresenceKind
+  kind: HistoryKind
   record_id: string
   action: string
   /** The line a change was to ("Kaos L"), or "". */
@@ -192,7 +189,7 @@ export interface HistoryPage { entries: HistoryEntry[]; more: boolean }
 export const historyApi = {
   /** Newest first; an order's takes in its invoices and deliveries.
    *  `before` reads on from an earlier page's last entry. */
-  list: (kind: PresenceKind, id: string, before?: number) =>
+  list: (kind: HistoryKind, id: string, before?: number) =>
     http.get<HistoryPage>('/history', { params: { kind, id, limit: 20, ...(before ? { before } : {}) } }).then(r => r.data),
 }
 
@@ -205,34 +202,31 @@ export const printLayoutApi = {
   reset: (docType: string) => http.delete<void>(`/print-layout/${encodeURIComponent(docType)}`).then(r => r.data),
 }
 
+// Kas Bon and Bukti Kas are read here and written only through their
+// batches (financeBatchApi, buktiKasBatchApi): the server has no single-row
+// writes for them.
+const list = <T>(base: string) => () => http.get<T[]>(base).then(r => r.data)
+const grouped = <T>(base: string) => () => http.get<Record<string, T[]>>(`${base}/grouped`).then(r => r.data)
+
 // The Kas Bon headers. One header can hold production and operation lines.
-export const financeHeaderApi = crud<FinanceHeader, CreateFinanceHeaderRequest, UpdateFinanceHeaderRequest>('/finance-header')
+export const financeHeaderApi = { list: list<FinanceHeader>('/finance-header') }
 
 // productionItemApi / operationItemApi: the line items under a header.
 // grouped() returns { [headerId]: Item[] } — the shape the row-flattening
 // hooks in hooks/index.ts expect.
-export const productionItemApi = {
-  ...crud<ProductionItem, CreateProductionItemRequest, UpdateProductionItemRequest>('/production-item'),
-  grouped: () => http.get<Record<string, ProductionItem[]>>('/production-item/grouped').then(r => r.data),
-}
+export const productionItemApi = { grouped: grouped<ProductionItem>('/production-item') }
 
-export const operationItemApi = {
-  ...crud<OperationItem, CreateOperationItemRequest, UpdateOperationItemRequest>('/operation-item'),
-  grouped: () => http.get<Record<string, OperationItem[]>>('/operation-item/grouped').then(r => r.data),
-}
+export const operationItemApi = { grouped: grouped<OperationItem>('/operation-item') }
 
 export const financeBatchApi = {
   apply: (batch: FinanceBatch) => http.post<FinanceBatchResult>('/finance/batch', batch).then(r => r.data),
 }
 
 // Bukti Kas — cash received, a separate header type from the Kas Bon
-// (FinanceHeader) above. Same crud/grouped/batch shape, own endpoints.
-export const buktiKasHeaderApi = crud<BuktiKasHeader, CreateBuktiKasHeaderRequest, UpdateBuktiKasHeaderRequest>('/bukti-kas-header')
+// (FinanceHeader) above. Same list/grouped/batch shape, own endpoints.
+export const buktiKasHeaderApi = { list: list<BuktiKasHeader>('/bukti-kas-header') }
 
-export const buktiKasItemApi = {
-  ...crud<BuktiKasItem, CreateBuktiKasItemRequest, UpdateBuktiKasItemRequest>('/bukti-kas-item'),
-  grouped: () => http.get<Record<string, BuktiKasItem[]>>('/bukti-kas-item/grouped').then(r => r.data),
-}
+export const buktiKasItemApi = { grouped: grouped<BuktiKasItem>('/bukti-kas-item') }
 
 export const buktiKasBatchApi = {
   apply: (batch: BuktiKasBatch) => http.post<BuktiKasBatchResult>('/bukti-kas/batch', batch).then(r => r.data),

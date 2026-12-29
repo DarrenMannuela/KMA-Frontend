@@ -3,7 +3,7 @@ import { itemNumbersProblem, MAX_QTY } from '@/utils/limits'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowLeft, Plus, FileText, Copy, Pencil, Trash2, Building2, PackageSearch, ChevronDown, ChevronRight, CornerDownRight, Ban, RotateCcw, Repeat, CalendarClock, ClipboardList, FileSignature, MessageCircle } from 'lucide-react'
+import { Plus, FileText, Flag, Copy, Pencil, Trash2, PackageSearch, ChevronDown, ChevronRight, CornerDownRight, Ban, RotateCcw, Repeat, ClipboardList, MessageCircle } from 'lucide-react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
@@ -13,7 +13,7 @@ import { markSaved } from '@/utils/markSaved'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, useOrderRemainingItems, useOrderStandings, buktiKasHooks, quotationHooks, clientContactHooks, useItemPhotos } from '@/hooks'
+import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, useOrderRemainingItems, useOrderStandings, useShippedWarning, useOrderDeleteMessage, buktiKasHooks, quotationHooks, clientContactHooks, useItemPhotos } from '@/hooks'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
 import { itemsApi, invoicesApi, ordersApi } from '@/api'
 import { friendlyError } from '@/utils/friendlyError'
@@ -36,7 +36,13 @@ import { DeadlineText } from '@/components/orders/OrderStage'
 import { ItemThumb } from '@/components/orders/ItemThumb'
 import { ShippedNote } from '@/components/orders/ShippedNote'
 import { PhoneOrderBilling, PhoneOrderHead, PhoneOrderItems } from '@/components/orders/PhoneOrder'
+import { STAGE_LOOK, invoiceLook } from '@/components/orders/stageLook'
+import { HeadPanel, HEAD_AMOUNT, HEAD_LINK, HEAD_META, HEAD_PILL, HEAD_TITLE } from '@/components/ui/HeadPanel'
+import { PictureTile } from '@/components/ui/PictureTile'
+import { SOLID } from '@/components/ui/tileLook'
 import { PhoneBar } from '@/components/layout/PhoneBar'
+import { garmentOf, mostlyOf } from '@/components/ui/garments'
+import { PhoneCard } from '@/components/ui/phone'
 import { ActionMenu } from '@/components/ui/ActionMenu'
 import { PhotoViewer } from '@/components/ui/PhotoViewer'
 import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
@@ -154,7 +160,11 @@ function ItemForm({
     requestAnimationFrame(() => formWrap.current?.querySelector<HTMLElement>('select, input')?.focus())
   }
 
-  const handleSubmit = () => {
+  // Under what its DOs already carry: asked first.
+  const shippedWarning = useShippedWarning()
+  const [ask, setAsk] = useState<string | null>(null)
+
+  const handleSubmit = (sure = false) => {
     const again = keepOpen.current
     keepOpen.current = false
     if (numbersProblem) return
@@ -166,6 +176,8 @@ function ItemForm({
       // it is now, so a price edited here and a quantity edited by someone
       // else both stand.
       const body = changedFields({ ...form, size: form.size || '' }, { ...editing, size: editing.size || '' })
+      const warning = sure ? null : shippedWarning(editing, body)
+      if (warning) { setAsk(warning); return }
       update.mutate({ id: editing.id, body }, { onSuccess: onClose })
     } else {
       // If this exact name+size+price already exists on the order, the
@@ -179,7 +191,8 @@ function ItemForm({
 
   return (
     <div ref={formWrap}>
-    <Form onSubmit={handleSubmit} className="space-y-4">
+    {ask && <ConfirmDialog message={ask} confirmLabel={t('shipped.save')} onConfirm={() => { setAsk(null); handleSubmit(true) }} onCancel={() => setAsk(null)} />}
+    <Form onSubmit={() => handleSubmit()} className="space-y-4">
       {/* Its amount follows the items, though it's paid: said before the
           change, which used to grow a paid invoice without a word. */}
       {paidInvoice && (
@@ -338,13 +351,14 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
 
   const state = invoice ? stateOf(invoice) : null
 
+  const sign = invoice ? invoiceLook(invoice) : { look: 'sand' as const, icon: undefined }
+
   return (
-    // No box of its own: the Payment card already is one, and a box inside
-    // a box was noise. The two invoices are split by a line instead.
-    <div className="py-3 first:pt-0 last:pb-0 sm:py-0 sm:px-5 sm:first:pl-0 sm:last:pr-0 flex flex-col gap-2 sm:gap-3 min-w-0">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{label}</p>
+    <div className="flex min-w-0 flex-col rounded-2xl bg-[#f6f8fc] p-3.5 dark:bg-white/5">
+      <div className="flex items-start gap-3">
+        <PictureTile name="invoice" look={sign.look} mark={sign.icon} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-navy-900 dark:text-slate-50">{label}</p>
           {invoice ? (
             <button
               type="button"
@@ -355,31 +369,25 @@ function InvoiceTile({ label, invoice, allInvoices, actionLabel, onAction, locke
               {invoice.id}
             </button>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">{t('orders.detail.payment.notYet')}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{t('orders.detail.payment.notYet')}</p>
           )}
         </div>
-        {/* No paid/unpaid badge here: the line under the amount already
-            says paid on, overdue, due or cancelled, and the card's own
-            badge says where the order stands. */}
       </div>
-      {/* Amount on the left, its button on the right; they stack only when
-          the tile is too narrow for both, and always on a phone (where DP's
-          short button fit beside its amount and Pelunasan's didn't, so the
-          two invoices sat differently). */}
-      <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-3">
-        {invoice && (
-          <div className="min-w-0">
-            <p className="currency text-lg font-semibold whitespace-nowrap text-navy-900 dark:text-slate-50">{formatRp(invoiceAmount(invoice, allInvoices))}</p>
-            {state && <p className={`text-xs ${state.className}`}>{state.text}</p>}
-            {inParts && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(left!) })}</p>}
-          </div>
-        )}
-        {!locked && (
-          <button type="button" className={`${invoice ? 'btn-secondary' : 'btn-primary'} btn-sm`} onClick={onAction}>
-            <FileText size={14} aria-hidden /> {actionLabel}
-          </button>
-        )}
-      </div>
+      {/* No paid/unpaid badge here: the line under the amount already says
+          paid on, overdue, due or cancelled, and the card's own badge says
+          where the order stands. */}
+      {invoice && (
+        <div className="mt-3">
+          <p className="currency text-xl font-bold leading-7 text-navy-900 dark:text-white">{formatRp(invoiceAmount(invoice, allInvoices))}</p>
+          {state && <p className={`text-xs ${state.className}`}>{state.text}</p>}
+          {inParts && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{t('invoiceList.leftToPay', { amount: formatRp(left!) })}</p>}
+        </div>
+      )}
+      {!locked && (
+        <button type="button" className={`${invoice ? 'btn-secondary' : 'btn-primary'} btn-sm mt-3 justify-center`} onClick={onAction}>
+          <FileText size={14} aria-hidden /> {actionLabel}
+        </button>
+      )}
     </div>
   )
 }
@@ -404,9 +412,9 @@ function OrderPayment({ orderId, cancelled, hasItems, delivered, dpInvoice, pelu
   const full = !!dpInvoice && (dpInvoice.down_payment ?? 0) === 0
 
   return (
-    <section className="card p-4 sm:p-5 fade-up">
+    <section className="card p-5 fade-up">
       <div className="flex items-center justify-between gap-3 mb-4">
-        <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.payment.title')}</h2>
+        <h2 className="section-title">{t('orders.detail.payment.title')}</h2>
         <span className={status.className}>{status.label}</span>
       </div>
       {!dpInvoice && pelunasanInvoice ? (
@@ -425,10 +433,10 @@ function OrderPayment({ orderId, cancelled, hasItems, delivered, dpInvoice, pelu
       ) : !dpInvoice && cancelled ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">{t('orders.detail.cancel.neverInvoiced')}</p>
       ) : !dpInvoice ? (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
           <p className="text-sm text-slate-500 flex-1 dark:text-slate-400">{hasItems ? t('orders.detail.payment.noInvoice') : t('orders.detail.payment.noItemsYet')}</p>
           {hasItems && (
-            <div className="flex flex-wrap gap-2 [&>button]:flex-auto [&>button]:justify-center [&>button]:!px-2 [&>button]:!text-[13px] sm:[&>button]:flex-none sm:[&>button]:!px-4 sm:[&>button]:!text-sm">
+            <div className="flex flex-wrap gap-2 lg:flex-col [&>button]:justify-center">
               {(delivered ? ['cod', 'dp'] as const : ['dp', 'cod'] as const).map((type, i) => (
                 <button key={type} className={i === 0 ? 'btn-primary' : 'btn-secondary'} onClick={() => onOpenForm(type)}>
                   <FileText size={14} aria-hidden /> {t(type === 'dp' ? 'orders.detail.generateDpInvoice' : 'orders.detail.generateCodInvoice')}
@@ -438,7 +446,7 @@ function OrderPayment({ orderId, cancelled, hasItems, delivered, dpInvoice, pelu
           )}
         </div>
       ) : (
-        <div className={`grid divide-y divide-slate-100 sm:divide-y-0 sm:divide-x dark:divide-navy-800 ${full ? '' : 'sm:grid-cols-2'}`}>
+        <div className={`grid gap-3 ${full ? '' : 'sm:grid-cols-2 lg:grid-cols-1'}`}>
           <InvoiceTile
             label={full ? t('orders.detail.payment.fullInvoice') : 'DP'}
             invoice={dpInvoice}
@@ -536,8 +544,10 @@ export function OrderDetailPage() {
   const dpIsFullPayment = !!dpInvoice && (dpInvoice.down_payment ?? 0) === 0
 
   const del = itemHooks.useDelete()
+  const shippedWarning = useShippedWarning()
   // On a phone, whose list has no buttons on its rows, the order is deleted here.
   const delOrder = orderHooks.useDelete()
+  const deleteMessage = useOrderDeleteMessage()
   const [confirmDeleteOrder, setConfirmDeleteOrder] = useState(false)
   // Cancelling keeps the order (and what was paid and spent on it) but
   // takes its unpaid invoices out of what's owed; it can be reactivated.
@@ -606,11 +616,8 @@ export function OrderDetailPage() {
   // set in by the same width, so the names line up in one column.
   const nameInset = itemGroups.some(g => g.items.length > 1)
 
-  // Photos before the names once the client's catalogue has one for any of
-  // them; without, no empty column.
-  const withPhotos = itemGroups.some(g => photoOf(g.name))
+  // The photos the client's catalogue has of what's in the order.
   const photos = itemGroups.flatMap(g => { const src = photoOf(g.name); return src ? [{ id: g.name, src, title: g.name }] : [] })
-  const thumb = (name: string) => withPhotos && <ItemThumb src={photoOf(name)} name={name} onOpen={() => setViewing(name)} />
   const openSpk = () => navigate(`/orders/${encodeURIComponent(orderId)}/spk`)
 
   // Collapsed by default — expanding is opt-in per group, keyed by
@@ -809,14 +816,14 @@ export function OrderDetailPage() {
       )}
       {confirmDeleteItem && (
         <ConfirmDialog
-          message={`${t('orders.detail.deleteConfirm', { name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}` })}${paidItemsInvoice ? ` ${t('orders.itemForm.changesPaidInvoice', { id: paidItemsInvoice.id })}` : ''}`}
+          message={`${t('orders.detail.deleteConfirm', { name: `${confirmDeleteItem.item_name}${confirmDeleteItem.size ? ` (${confirmDeleteItem.size})` : ''}` })}${paidItemsInvoice ? ` ${t('orders.itemForm.changesPaidInvoice', { id: paidItemsInvoice.id })}` : ''} ${shippedWarning(confirmDeleteItem, null) ?? ''}`.trim()}
           onConfirm={() => { del.mutate(confirmDeleteItem.id); setConfirmDeleteItem(null) }}
           onCancel={() => setConfirmDeleteItem(null)}
         />
       )}
       {confirmDeleteOrder && (
         <ConfirmDialog
-          message={`${t('orders.deleteConfirm', { id: order.id })} ${t('common.canUndoAfter')}`}
+          message={`${deleteMessage(order.id)} ${t('common.canUndoAfter')}`}
           onConfirm={() => { setConfirmDeleteOrder(false); navigate('/orders'); delOrder.mutate(order.id) }}
           onCancel={() => setConfirmDeleteOrder(false)}
         />
@@ -825,28 +832,29 @@ export function OrderDetailPage() {
 
   if (isMobile) {
     return (
-      <div className="px-4 pb-8 pt-2">
+      <div className="px-4 pb-8">
         <PhoneBar title={order.id} back={{ to: '/orders', label: t('orders.backToOrders') }}>
           <ActionMenu label={t('common.actions')}>{menu}</ActionMenu>
         </PhoneBar>
-        <PhoneOrderHead order={order} daysLeft={standing?.daysLeft} quotation={quotation} onDeadline={() => deadline.ask(order)} />
-        <PresenceNotice kind="order" id={order.id} className="pt-2" />
+        <PhoneOrderHead order={order} look={standing ? STAGE_LOOK[standing.stage].look : null} picture={mostlyOf(orderItems)} total={total} pieces={orderItems.reduce((n, i) => n + i.amount, 0)}
+          daysLeft={standing?.daysLeft} quotation={quotation} onDeadline={() => deadline.ask(order)} />
         {order.cancelled_at && (
-          <div role="status" className="pt-4 text-sm text-slate-600 dark:text-slate-300">
+          <div role="status" className="soft-card mt-4 p-4 text-sm text-slate-600 dark:text-slate-300">
             <p className="text-base font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.cancel.banner', { date: format(new Date(order.cancelled_at), 'd MMMM yyyy', { locale: dateLocale }) })}</p>
             <p>{order.cancel_reason ? t('orders.detail.cancel.reasonIs', { reason: order.cancel_reason }) : t('orders.detail.cancel.noReason')} {t('orders.detail.cancel.bannerEffect')}</p>
             <button className="btn-secondary mt-3" disabled={setCancelled.isPending} onClick={() => setCancelled.mutate(false)}><RotateCcw size={16} aria-hidden /> {t('orders.detail.cancel.reactivate')}</button>
           </div>
         )}
         {journey}
-        <PhoneOrderItems groups={itemGroups} total={total} locked={locked} thumb={thumb} shipped={shippedNote}
+        <PresenceNotice kind="order" id={order.id} className="px-1 pt-3" />
+        <PhoneOrderItems groups={itemGroups} locked={locked} thumb={name => photoOf(name) && <ItemThumb src={photoOf(name)} name={name} onOpen={() => setViewing(name)} className="!h-11 !w-11 !rounded-[32%] !border-0" />} shipped={shippedNote}
           onAdd={openAdd} onEdit={openEdit} onCopy={openDuplicate} onDelete={setConfirmDeleteItem} />
         <PhoneOrderBilling orderId={order.id} cancelled={!!order.cancelled_at} hasItems={orderItems.length > 0} delivered={!!order.delivered_at}
           full={dpIsFullPayment} dpInvoice={dpInvoice} pelunasanInvoice={pelunasanInvoice} allInvoices={allInvoices} onOpenForm={setInvoiceFormType} onMarkPaid={setPayFor} />
-        <div className="mt-7">
+        <PhoneCard className="mt-6 !py-0">
           {orderItems.length > 0 && <OrderCosts orderId={order.id} value={total} />}
           <HistoryPanel kind="order" id={order.id} />
-        </div>
+        </PhoneCard>
         {showForm && (
           <Modal title={editing ? t('items.formTitleEdit') : duplicating ? t('orders.detail.duplicateItemTitle') : t('orders.detail.addItem')} onClose={closeForm}>
             {itemForm}
@@ -857,76 +865,84 @@ export function OrderDetailPage() {
     )
   }
 
+  // Each line's picture: its photo from the client's catalogue, or a drawing
+  // of what it is.
+  const thumb = (name: string) => photoOf(name)
+    ? <ItemThumb src={photoOf(name)} name={name} onOpen={() => setViewing(name)} />
+    : <PictureTile name={garmentOf(name)} look="navy" size={40} />
+  const late = standing?.daysLeft != null && standing.daysLeft < 0
+  const Stage = standing && STAGE_LOOK[standing.stage]
+
   return (
     <div className="p-4 md:p-6 space-y-5">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 fade-up">
-        <button onClick={() => navigate('/orders')} className="btn-secondary !px-2.5 shrink-0 row-start-1 dock:row-span-2" title={t('orders.backToOrders')} aria-label={t('orders.backToOrders')}>
-          <ArrowLeft size={14} />
-        </button>
-          <h1 className="col-start-2 row-start-1 self-center dock:self-end font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{order.id}</h1>
-          {/* Wraps rather than cutting off, on a phone and a computer alike:
-              cut off, a long company name or PO hid the client link. The
-              company has its own line on a phone, and no line starts or ends
-              with a "·" (.meta-line). */}
-          <div className="meta-line row-start-2 col-span-3 dock:col-span-1 dock:col-start-2 dock:self-start text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">
-            <p>
-              <span className="meta-own-line">
-                {order.company}
+      <HeadPanel look={Stage ? Stage.look : 'sand'} picture={mostlyOf(orderItems)} back={{ run: () => navigate('/orders'), label: t('orders.backToOrders') }}
+        // What can be done with the order as a whole; behind one button where
+        // there isn't room for them all beside its details. Cancel stays quiet
+        // until pointed at: it still asks first.
+        actions={menuActions ? <ActionMenu label={t('common.actions')}>{menu}</ActionMenu> : (<>
+          {!order.cancelled_at && (
+            <button className="btn-ghost hover:!text-red-700 focus-visible:!text-red-700 dark:hover:!text-red-300 dark:focus-visible:!text-red-300" onClick={() => setCancelOpen(true)}>
+              <Ban size={14} aria-hidden /> {t('orders.detail.cancel.button')}
+            </button>
+          )}
+          {tellClient && <a href={tellClient.href} title={tellClient.text} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={14} aria-hidden /> {t('calendar.tellClient')}</a>}
+          {orderItems.length > 0 && <button type="button" className="btn-secondary" onClick={() => setOrderForm('repeat')}><Repeat size={14} aria-hidden /> {t('repeatOrder.button')}</button>}
+          <button type="button" className="btn-secondary" onClick={() => setOrderForm('edit')}><Pencil size={14} aria-hidden /> {t('orders.formTitleEdit')}</button>
+        </>)}
+        title={<>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className={HEAD_TITLE}>{order.id}</h1>
+          {standing && Stage && (
+            <span className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ${SOLID[Stage.look]}`} title={t(`orderStage.hints.${standing.stage}`)}>
+              <Stage.icon size={13} strokeWidth={2.5} aria-hidden />{t(`orderStage.stages.${standing.stage}`)}
+            </span>
+          )}
+        </div>
+        {/* Wraps rather than cutting off: cut off, a long company name or PO
+            hid the client link. No line starts or ends with a "·" (.meta-line). */}
+        <div className={`meta-line mt-0.5 [overflow-wrap:anywhere] ${HEAD_META}`}>
+          <p>
+            <span className="font-semibold text-navy-900 dark:text-white">{order.company}</span>
+            <span className="whitespace-nowrap">{order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</span>
+            {/* "PO" stays with its number when the line wraps. */}
+            {order.po_number && <span>PO <span className="font-mono">{order.po_number}</span></span>}
+            {quotation && (
+              <span className="whitespace-nowrap">
+                <button type="button" className={HEAD_LINK} title={t('quotations.from')} onClick={() => navigate(`/quotations/${encodeURIComponent(quotation.id)}`)}>
+                  {t('quotations.one')} <span className="font-mono">{quotation.id}</span>
+                </button>
               </span>
-              <span className="whitespace-nowrap">{order.date ? format(new Date(order.date), 'dd MMM yyyy', { locale: dateLocale }) : '—'}</span>
-              {/* The day it's wanted by, and how long that leaves; a tap changes it. */}
-              {!order.cancelled_at && (
-                <span className="whitespace-nowrap">
-                  <button type="button" onClick={() => deadline.ask(order)} title={t(order.deadline ? 'orderStage.deadline.change' : 'orderStage.deadline.set')}
-                    className={`tap hover:underline ${order.deadline ? 'text-navy-900 dark:text-slate-100' : 'text-navy-600 dark:text-navy-200'}`}>
-                    <span><CalendarClock size={12} aria-hidden className="inline -mt-0.5 mr-1" />
-                      {order.deadline ? <DeadlineText deadline={order.deadline} daysLeft={standings.get(order.id)?.daysLeft} label /> : t('orderStage.deadline.set')}</span>
-                  </button>
-                </span>
-              )}
-              {/* "PO" stays with its number when the line wraps. */}
-              {order.po_number && <span>PO <span className="font-mono">{order.po_number}</span></span>}
-              {quotation && (
-                <span className="whitespace-nowrap">
-                  <button type="button" className="tap text-navy-600 hover:underline dark:text-navy-200" title={t('quotations.from')} onClick={() => navigate(`/quotations/${encodeURIComponent(quotation.id)}`)}>
-                    <span><FileSignature size={12} aria-hidden className="inline -mt-0.5 mr-1" />{t('quotations.one')} <span className="font-mono">{quotation.id}</span></span>
-                  </button>
-                </span>
-              )}
-              {order.client_id && (
-                <span className="whitespace-nowrap">
-                  <button
-                    className="tap text-navy-600 hover:underline dark:text-navy-200"
-                    onClick={() => navigate(`/clients/${order.client_id}`)}
-                  >
-                    <span><Building2 size={11} aria-hidden className="inline -mt-0.5 mr-1" />{t('common.clientRecord')}</span>
-                  </button>
-                </span>
-              )}
-            </p>
-          </div>
-        {/* What can be done with the order as a whole; behind one button
-            where there isn't room for them all beside its details. Cancel
-            stays grey until pointed at: it still asks first. */}
-        {menuActions ? (
-          <ActionMenu label={t('common.actions')} className="col-start-3 row-start-1 dock:row-span-2">{menu}</ActionMenu>
-        ) : (
-          <div className="col-start-3 row-start-1 row-span-2 flex items-center gap-2 shrink-0">
-            {!order.cancelled_at && (
-              <button className="btn-ghost !text-slate-500 hover:!text-red-600 focus-visible:!text-red-600 dark:!text-slate-400 dark:hover:!text-red-400 dark:focus-visible:!text-red-400" onClick={() => setCancelOpen(true)}>
-                <Ban size={14} aria-hidden /> {t('orders.detail.cancel.button')}
-              </button>
             )}
-            {tellClient && <a href={tellClient.href} title={tellClient.text} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={14} aria-hidden /> {t('calendar.tellClient')}</a>}
-            {orderItems.length > 0 && <button type="button" className="btn-secondary" onClick={() => setOrderForm('repeat')}><Repeat size={14} aria-hidden /> {t('repeatOrder.button')}</button>}
-            <button type="button" className="btn-secondary" onClick={() => setOrderForm('edit')}><Pencil size={14} aria-hidden /> {t('orders.formTitleEdit')}</button>
-          </div>
-        )}
-        <PresenceNotice kind="order" id={order.id} className="row-start-3 col-span-3 dock:col-start-2 dock:col-span-1 pt-1" />
-      </div>
+            {order.client_id && (
+              <span className="whitespace-nowrap">
+                <button type="button" className={HEAD_LINK} onClick={() => navigate(`/clients/${order.client_id}`)}>{t('common.clientRecord')}</button>
+              </span>
+            )}
+          </p>
+        </div>
+        </>}>
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden">
+          {total > 0 && (
+            <p className="flex items-baseline gap-2">
+              <span className="sr-only">{t('phoneOrders.value')} </span>
+              <span className={HEAD_AMOUNT}>{formatRp(total)}</span>
+              <span className={`whitespace-nowrap ${HEAD_META}`}>{t('common.pcs', { count: orderItems.reduce((n, i) => n + i.amount, 0) })}</span>
+            </p>
+          )}
+          {/* The day it's wanted by, and how long that leaves; a click changes it. */}
+          {!order.cancelled_at && (
+            <button type="button" onClick={() => deadline.ask(order)} title={t(order.deadline ? 'orderStage.deadline.change' : 'orderStage.deadline.set')}
+              className={`${HEAD_PILL} outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-navy-500 dark:focus-visible:ring-gold-400 ${late ? '!bg-red-600 !text-white' : ''}`}>
+              <Flag size={14} strokeWidth={2.5} aria-hidden className="shrink-0" />
+              {order.deadline ? <DeadlineText deadline={order.deadline} daysLeft={standing?.daysLeft} label plain /> : t('orderStage.deadline.set')}
+            </button>
+          )}
+        </div>
+        <PresenceNotice kind="order" id={order.id} className="pt-3" />
+      </HeadPanel>
 
       {order.cancelled_at && (
-        <div role="status" className="card p-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-slate-300 bg-slate-50 dark:bg-white/5 dark:border-navy-600">
+        <div role="status" className="card p-5 flex flex-wrap items-center gap-x-4 gap-y-2">
           <Ban size={18} className="text-slate-500 shrink-0 dark:text-slate-400" aria-hidden />
           <div className="flex-1 min-w-[12rem] text-sm">
             <p className="font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.cancel.banner', { date: format(new Date(order.cancelled_at), 'd MMMM yyyy', { locale: dateLocale }) })}</p>
@@ -942,20 +958,13 @@ export function OrderDetailPage() {
 
       {journey}
 
-      <OrderPayment
-        cancelled={!!order.cancelled_at}
-        orderId={order.id}
-        hasItems={orderItems.length > 0}
-        delivered={!!order.delivered_at}
-        dpInvoice={dpInvoice}
-        pelunasanInvoice={pelunasanInvoice}
-        allInvoices={allInvoices}
-        onOpenForm={setInvoiceFormType}
-      />
-
+      {/* What's being made on the left, its money on the right; one under the
+          other where there's no room for both. */}
+      <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
       <div className="card overflow-hidden">
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 flex-wrap sm:py-4 dark:border-navy-800">
-          <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orders.detail.orderItems', { count: orderItems.length })}</h2>
+        <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4 flex-wrap">
+          <h2 className="section-title">{t('orders.detail.orderItems', { count: orderItems.length })}</h2>
           <div className="flex items-center gap-2">
             {orderItems.length > 0 && !cardItems && (
               <button type="button" className="btn-secondary" title={t('spk.hint')} onClick={openSpk}><ClipboardList size={14} aria-hidden /> {t('spk.print')}</button>
@@ -969,11 +978,11 @@ export function OrderDetailPage() {
         </div>
 
         {showForm && (
-          <div id="order-item-form" ref={inlineFormRef} className="p-4 border-b border-slate-100 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">{itemForm}</div>
+          <div id="order-item-form" ref={inlineFormRef} className="mx-3 mb-3 rounded-2xl bg-[#f6f8fc] p-4 dark:bg-white/5">{itemForm}</div>
         )}
         {/* The list scrolls inside a fixed height so Total stays in view. */}
         {cardItems ? (
-          <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-50 dark:divide-navy-800/60">
+          <div className="max-h-[480px] overflow-y-auto">
             {orderItems.length === 0 ? (
               <p className="text-center text-slate-500 py-8 dark:text-slate-400">{t('orders.detail.noItemsYetAddOne')}</p>
             ) : itemGroups.map(group => {
@@ -1010,11 +1019,11 @@ export function OrderDetailPage() {
               return (
                 <div key={group.name}>
                   <div className="flex items-start">
-                  {withPhotos && <span className="shrink-0 pl-4 pt-4">{thumb(group.name)}</span>}
+                  <span className="shrink-0 pl-4 pt-4">{thumb(group.name)}</span>
                   <button
                     type="button"
                     aria-expanded={expanded}
-                    className={`flex-1 min-w-0 text-left p-4 ${withPhotos ? 'pl-3' : ''} flex items-start justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5`}
+                    className={`flex-1 min-w-0 text-left p-4 !pl-3 flex items-start justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5`}
                     onClick={() => toggleGroup(group.name)}
                   >
                     {/* The name wraps, with the size count under it: on one
@@ -1053,16 +1062,16 @@ export function OrderDetailPage() {
             })}
           </div>
         ) : (
-        <div className="max-h-[420px] overflow-y-auto overflow-x-auto">
-          <table className="w-full text-sm min-w-[560px]">
+        <div className="max-h-[480px] overflow-y-auto overflow-x-auto">
+          <table className="w-full text-sm min-w-[560px] [&_:is(th,td)]:px-3 [&_:is(th,td):first-child]:pl-5 [&_:is(th,td):last-child]:pr-4">
             <thead>
-              <tr className="text-xs font-semibold text-slate-500 border-b border-slate-100 sticky top-0 bg-white z-10 dark:text-slate-400 dark:border-navy-800 dark:bg-navy-900">
-                <th className="text-left p-4">{t('orders.detail.item')}</th>
-                <th className="text-left p-4">{t('orders.detail.size')}</th>
-                <th className="text-right p-4">{t('orders.detail.qty')}</th>
-                <th className="text-right p-4">{t('orders.detail.price')}</th>
-                <th className="text-right p-4">{t('orders.detail.subtotal')}</th>
-                <th className="p-4"><span className="sr-only">{t('common.actions')}</span></th>
+              <tr className="text-xs font-semibold text-slate-500 sticky top-0 bg-white z-10 dark:text-slate-400 dark:bg-navy-900">
+                <th className="text-left py-2">{t('orders.detail.item')}</th>
+                <th className="text-left py-2">{t('orders.detail.size')}</th>
+                <th className="text-right py-2">{t('orders.detail.qty')}</th>
+                <th className="text-right py-2">{t('orders.detail.price')}</th>
+                <th className="text-right py-2">{t('orders.detail.subtotal')}</th>
+                <th className="py-2"><span className="sr-only">{t('common.actions')}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -1075,13 +1084,13 @@ export function OrderDetailPage() {
                 if (group.items.length === 1) {
                   const item = group.items[0]
                   return (
-                    <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50 dark:border-navy-800/60 dark:hover:bg-white/5">
-                      <td className={`p-4 font-medium ${withPhotos ? '!py-2' : ''}`}><span className="flex items-center gap-3">{thumb(item.item_name)}<span className={nameInset ? 'pl-5' : ''}>{item.item_name}</span></span></td>
-                      <td className="p-4">{item.size ?? '—'}</td>
-                      <td className="p-4 text-right">{qty(item.amount)}{shippedNote(item)}</td>
-                      <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
-                      <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
-                      <td className="p-4 text-right">
+                    <tr key={item.id} className="hover:bg-[#f4f6fb] dark:hover:bg-white/5">
+                      <td className="py-2.5 font-medium text-navy-900 dark:text-slate-50"><span className="flex items-center gap-3">{thumb(item.item_name)}<span className={nameInset ? 'pl-5' : ''}>{item.item_name}</span></span></td>
+                      <td className="py-2.5">{item.size ?? '—'}</td>
+                      <td className="py-2.5 text-right">{qty(item.amount)}{shippedNote(item)}</td>
+                      <td className="py-2.5 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
+                      <td className="py-2.5 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
+                      <td className="py-2.5 text-right">
                         {!locked && <ItemActions item={item} disabled={del.isPending} className="justify-end gap-1"
                           onCopy={openDuplicate} onEdit={openEdit} onDelete={setConfirmDeleteItem} />}
                       </td>
@@ -1099,10 +1108,10 @@ export function OrderDetailPage() {
                 return (
                   <Fragment key={group.name}>
                     <tr
-                      className="border-b border-slate-50 hover:bg-slate-50 cursor-pointer dark:border-navy-800/60 dark:hover:bg-white/5"
+                      className="hover:bg-[#f4f6fb] cursor-pointer dark:hover:bg-white/5"
                       onClick={() => toggleGroup(group.name)}
                     >
-                      <td className={`p-4 font-medium ${withPhotos ? '!py-2' : ''}`}>
+                      <td className="py-2.5 font-medium text-navy-900 dark:text-slate-50">
                         {/* The row toggles on a click anywhere; this button is
                             how a keyboard (and a screen reader) gets at it. */}
                         <span className="flex items-center gap-3">
@@ -1115,20 +1124,20 @@ export function OrderDetailPage() {
                         </button>
                         </span>
                       </td>
-                      <td className="p-4 text-slate-500 text-xs dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</td>
-                      <td className="p-4 text-right">{qty(groupQty)}</td>
-                      <td className="p-4 text-right font-mono whitespace-nowrap">{uniquePrices.size === 1 ? formatRp(group.items[0].price) : '—'}</td>
-                      <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(groupSubtotal)}</td>
-                      <td className="p-4" />
+                      <td className="py-2.5 text-slate-500 text-xs dark:text-slate-400">{t('orders.detail.sizesCount', { count: group.items.length })}</td>
+                      <td className="py-2.5 text-right">{qty(groupQty)}</td>
+                      <td className="py-2.5 text-right font-mono whitespace-nowrap">{uniquePrices.size === 1 ? formatRp(group.items[0].price) : '—'}</td>
+                      <td className="py-2.5 text-right font-mono font-semibold whitespace-nowrap">{formatRp(groupSubtotal)}</td>
+                      <td className="py-2.5" />
                     </tr>
                     {expanded && group.items.map(item => (
-                      <tr key={item.id} className="border-b border-slate-50 bg-slate-50/60 hover:bg-slate-100 dark:border-navy-800/60 dark:bg-white/5 dark:hover:bg-white/10">
-                        <td className="p-4 pl-9 text-slate-400 dark:text-slate-500"><CornerDownRight size={14} aria-hidden /></td>
-                        <td className="p-4">{item.size ?? '—'}</td>
-                        <td className="p-4 text-right">{qty(item.amount)}{shippedNote(item)}</td>
-                        <td className="p-4 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
-                        <td className="p-4 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
-                        <td className="p-4 text-right">
+                      <tr key={item.id} className="bg-[#f8f9fd] hover:bg-[#f0f3f9] dark:bg-white/[0.04] dark:hover:bg-white/10">
+                        <td className="py-2 !pl-9 text-slate-400 dark:text-slate-500"><CornerDownRight size={14} aria-hidden /></td>
+                        <td className="py-2.5">{item.size ?? '—'}</td>
+                        <td className="py-2.5 text-right">{qty(item.amount)}{shippedNote(item)}</td>
+                        <td className="py-2.5 text-right font-mono whitespace-nowrap">{formatRp(item.price)}</td>
+                        <td className="py-2.5 text-right font-mono font-semibold whitespace-nowrap">{formatRp(item.sub_total)}</td>
+                        <td className="py-2.5 text-right">
                           {!locked && <ItemActions item={item} disabled={del.isPending} className="justify-end gap-1"
                             onCopy={openDuplicate} onEdit={openEdit} onDelete={setConfirmDeleteItem} />}
                         </td>
@@ -1142,13 +1151,12 @@ export function OrderDetailPage() {
               // A quiet footer row, not a solid navy slab: the figure carries
               // it. In the table, so the total sits under Subtotal (it was a
               // strip under the table, out at the card's edge); pinned to the
-              // bottom of the scrolling list, so it stays in view. The rule is
-              // a shadow: a sticky cell's border scrolls away in Chrome.
+              // bottom of the scrolling list, so it stays in view.
               <tfoot>
-                <tr className="text-navy-900 dark:text-slate-50 [&>td]:sticky [&>td]:bottom-0 [&>td]:bg-slate-50 [&>td]:shadow-[inset_0_2px_0_#e2e8f0] dark:[&>td]:bg-[#0f162a] dark:[&>td]:shadow-[inset_0_2px_0_#2d3a6b]">
-                  <td colSpan={4} className="p-4 font-semibold">{t('orders.detail.total')}</td>
-                  <td className="p-4 text-right font-mono font-bold text-lg whitespace-nowrap">{formatRp(total)}</td>
-                  <td className="p-4" />
+                <tr className="text-navy-900 dark:text-slate-50 [&>td]:sticky [&>td]:bottom-0 [&>td]:bg-[#f4f6fb] dark:[&>td]:bg-[#1b2340]">
+                  <td colSpan={4} className="py-3.5 font-semibold">{t('orders.detail.total')}</td>
+                  <td className="py-2.5 text-right font-mono font-bold text-lg whitespace-nowrap">{formatRp(total)}</td>
+                  <td className="py-2.5" />
                 </tr>
               </tfoot>
             )}
@@ -1157,16 +1165,29 @@ export function OrderDetailPage() {
         )}
         {orderItems.length > 0 && cardItems && (
           // A quiet footer row, not a solid navy slab: the figure carries it.
-          <div className="flex items-center justify-between gap-3 p-4 border-t-2 border-slate-200 bg-slate-50 text-navy-900 dark:border-navy-700 dark:bg-navy-950/40 dark:text-slate-50">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 bg-[#f4f6fb] text-navy-900 dark:bg-white/5 dark:text-slate-50">
             <span className="font-semibold">{t('orders.detail.total')}</span>
             <span className="font-mono font-bold text-lg">{formatRp(total)}</span>
           </div>
         )}
       </div>
+      <div className="order-last"><HistoryPanel kind="order" id={order.id} /></div>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-2 xl:flex xl:flex-col xl:items-stretch">
+      <OrderPayment
+        cancelled={!!order.cancelled_at}
+        orderId={order.id}
+        hasItems={orderItems.length > 0}
+        delivered={!!order.delivered_at}
+        dpInvoice={dpInvoice}
+        pelunasanInvoice={pelunasanInvoice}
+        allInvoices={allInvoices}
+        onOpenForm={setInvoiceFormType}
+      />
 
       <OrderCosts orderId={order.id} value={total} />
-
-      <HistoryPanel kind="order" id={order.id} />
+      </div>
+      </div>
 
       {dialogs}
     </div>

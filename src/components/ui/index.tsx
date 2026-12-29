@@ -52,7 +52,7 @@ export function TableSkeleton({ rows = 8, columns = 5, delay = 250, label }: { r
     <div role="status" aria-live="polite" className="min-h-[24rem]">
       <span className="sr-only">{label ?? t('common.loading')}</span>
       {show && (
-        <div aria-hidden className="divide-y divide-slate-100 dark:divide-navy-800">
+        <div aria-hidden>
           {Array.from({ length: rows }, (_, r) => (
             <div key={r} className="flex items-center gap-4 px-4 py-4">
               {Array.from({ length: columns }, (_, c) => (
@@ -122,8 +122,8 @@ export function ConfirmDialog({ message, onConfirm, onCancel, confirmLabel, focu
           </div>
           <div className="flex gap-3 px-5 pt-2 pb-5">{body}</div>
           <div className="flex flex-col gap-2 px-5 pb-6">
-            <button ref={cancelRef} type="button" className="btn-secondary w-full" onClick={onCancel}>{t('common.cancel')}</button>
-            <button ref={confirmRef} type="button" className="btn-danger w-full" onClick={onConfirm}>{confirm}</button>
+            <button ref={cancelRef} type="button" className="btn-secondary w-full justify-center" onClick={onCancel}>{t('common.cancel')}</button>
+            <button ref={confirmRef} type="button" className="btn-danger w-full justify-center" onClick={onConfirm}>{confirm}</button>
           </div>
         </div>
       </div>,

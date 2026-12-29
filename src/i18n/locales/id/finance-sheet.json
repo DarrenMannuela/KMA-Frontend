@@ -180,7 +180,10 @@
     "saveLines_other": "Simpan {{n}} baris",
     "farFromListPrice": "Harga pemasok untuk ini {{price}}. Periksa lagi angkanya.",
     "lastPrice": "Terakhir {{price}} ({{date}}, {{id}}).",
-    "useLastPrice": "Pakai harga ini"
+    "useLastPrice": "Pakai harga ini",
+    "otherCategory": "Ketik…",
+    "descriptionAuto": "Deskripsi: ikut baris pertama",
+    "saveTotal": "Simpan · {{amount}}"
   },
   "financeImport": {
     "noRows": "Tidak ada baris ditemukan",
@@ -242,9 +245,12 @@
   },
   "ledgerPhone": {
     "selectLines": "Pilih baris",
-    "summary_other": "{{count}} baris · {{kasBon}} Kas Bon",
     "ofBudget": "{{percent}}% dari {{amount}}",
     "tapLines": "Ketuk baris yang mau dipilih",
-    "show_other": "Lihat {{count}} baris"
+    "show_other": "Lihat {{count}} baris",
+    "kasBons_other": "{{count}} Kas Bon",
+    "vs": "{{arrow}} {{change}} dari {{period}}",
+    "alsoOps_other": "{{count}} biaya operasional di Kas Bon ini",
+    "alsoBahan_other": "{{count}} bahan di Kas Bon ini"
   }
 }

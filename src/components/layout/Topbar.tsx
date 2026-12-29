@@ -170,11 +170,11 @@ function AccountMenu() {
           role="menu"
           aria-label={t('qShell.topbar.accountMenu')}
           onKeyDown={onMenuKey}
-          className="absolute right-0 top-[calc(100%+8px)] w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] py-1.5 z-40 dark:bg-navy-900 dark:border-navy-700"
+          className="absolute right-0 top-[calc(100%+8px)] w-64 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-transparent shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] py-1.5 z-40 dark:bg-navy-900 dark:border-navy-700"
         >
           {/* Who's signed in: the name, then the email under it. */}
           {user?.email && (
-            <div className="px-3.5 pt-1.5 pb-2.5 border-b border-slate-100 mb-1 min-w-0 dark:border-navy-800" role="presentation">
+            <div className="px-3.5 pt-2 pb-2 mb-1 min-w-0" role="presentation">
               {user.name?.trim() && <p className="text-sm font-semibold text-navy-900 truncate dark:text-slate-50">{user.name}</p>}
               <p className={`flex items-center gap-1.5 min-w-0 ${user.name?.trim() ? 'text-xs text-slate-500 dark:text-slate-400' : 'text-xs font-medium text-navy-900 dark:text-slate-100'}`}>
                 {!user.name?.trim() && <UserIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden />}
@@ -203,7 +203,7 @@ function AccountMenu() {
             <span className="flex-1">{t('shortcuts.title')}</span>
             <Kbd>?</Kbd>
           </button>
-          <div className="border-t border-slate-100 my-1 dark:border-navy-800" role="separator" />
+          <div className="my-1.5" role="separator" />
           <button role="menuitem" tabIndex={-1} onClick={choose(() => navigate('/change-password'))} className={MENU_ITEM}>
             <KeyRound className="w-4 h-4 shrink-0" aria-hidden />
             <span className="flex-1">{t('topbar.changePassword')}</span>
@@ -261,7 +261,7 @@ export function Topbar() {
   const isLive = SHOW_DEV_STATUS && LIVE_ROUTES.has(pathname)
 
   return (
-    <header className="shrink-0 bg-white dark:bg-navy-950 dock:border-b dock:border-slate-100 dock:dark:border-navy-800 dock:dark:bg-navy-900">
+    <header className="shrink-0 bg-white dark:bg-navy-950 dock:dark:bg-navy-900">
       <div className="h-14 dock:h-[60px] flex items-center justify-between px-4 dock:px-6 gap-2 dock:gap-3">
         <div className="flex flex-1 items-center gap-1 dock:gap-3 min-w-0">
           {/* A phone's page puts its record's number here (PhoneBar). */}
@@ -269,7 +269,7 @@ export function Topbar() {
           <div className="phone-title min-w-0">
             {/* The page's one <h1>: every screen's name lives here. */}
             {/* On a phone's dashboard a greeting stands in for it. */}
-            <h1 className={`font-display font-semibold tracking-[-0.01em] text-navy-900 text-[1.4375rem] leading-7 dock:text-base dock:tracking-normal truncate dark:text-slate-50 ${pathname === '/' ? 'sr-only dock:not-sr-only' : ''}`}>{title}</h1>
+            <h1 className={`font-display font-bold tracking-[-0.01em] text-navy-900 text-[1.4375rem] leading-7 dock:text-lg dock:leading-6 truncate dark:text-slate-50 ${pathname === '/' ? 'sr-only dock:not-sr-only' : ''}`}>{title}</h1>
             {pathname === '/' && <Greeting />}
             {/* Not on a phone held upright: there the title needs the room
                 (both were being cut off), and the phone shows the date. */}
@@ -283,7 +283,7 @@ export function Topbar() {
               working server isn't news. Below sm only the dot shows. */}
           {isUp !== true && <div role="status" className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
             isUp === false ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400'    :
-            'bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400'
+            'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300'
           }`}>
             <span className={`w-1.5 h-1.5 rounded-full ${
               isUp === false ? 'bg-red-500' : 'bg-slate-400'
@@ -307,7 +307,7 @@ export function Topbar() {
             onClick={() => openJumpTo()}
             aria-keyshortcuts="Control+K Meta+K"
             title={t('jumpTo.title')}
-            className="btn-ghost !px-2 min-w-[2.75rem] justify-center md:!px-3 md:w-56 md:justify-start md:gap-2 md:border md:border-slate-200 md:bg-slate-50 md:text-slate-500 md:hover:border-slate-300 dark:md:border-navy-700 dark:md:bg-navy-950/40 dark:md:text-slate-400"
+            className="btn-ghost !px-2 min-w-[2.75rem] justify-center md:!px-3 md:w-56 md:justify-start md:gap-2 md:bg-[#eef1f7] md:text-slate-600 md:hover:bg-[#e4e8f2] dark:md:bg-white/10 dark:md:text-slate-300 dark:md:hover:bg-white/15"
           >
             {/* Named by its own words, not an aria-label that differed from
                 them (axe: label-content-name-mismatch); on a phone, where

@@ -38,7 +38,8 @@ export interface InvoiceExcelInput {
   rowHeightPx: number
   measure: (text: string, cssFont: string) => number
   totalNote: string
-  dp: { show: boolean; percent: number; amount: number; paidLabel: string | null }
+  /** `due`: a DP invoice, whose J/T goes on the D/P row. */
+  dp: { show: boolean; percent: number; amount: number; paidLabel: string | null; due: boolean }
   balance: number
   jatuhTempo: string
   notes: string[]
@@ -278,7 +279,7 @@ export function buildInvoiceXlsx(x: InvoiceExcelInput): Blob {
   if (x.dp.show) {
     dpRow = next()
     add([
-      { v: txt('dp', 'ket', ''), s: fmt('dp', 'ket', open(0)) }, { s: fmt('dp', 'ket', open(1)) }, { s: fmt('dp', 'ket', open(2)) },
+      { v: txt('dp', 'ket', x.dp.due ? x.jatuhTempo : ''), s: fmt('dp', 'ket', open(0, x.dp.due && !txt('dp', 'ket', '') ? { h: 'right', bold: true } : {})) }, { s: fmt('dp', 'ket', open(1)) }, { s: fmt('dp', 'ket', open(2)) },
       { v: x.dp.paidLabel ?? txt('dp', 'qty', ''), s: fmt('dp', 'qty', sum(3, { h: 'right', bold: false })) },
       { v: txt('dp', 'hargaNet', `D/P - ${x.dp.percent} %`), s: fmt('dp', 'hargaNet', sum(4, { h: 'center', bold: false })) },
       // A Pelunasan shows the paid D/P in brackets.
@@ -309,7 +310,7 @@ export function buildInvoiceXlsx(x: InvoiceExcelInput): Blob {
     : undefined
   const lastRow = next()
   add([
-    { v: x.jatuhTempo, s: fmt('pelunasan', 'ket', open(0, { h: 'right', bold: true }, { bottom: FOOT })) },
+    { v: x.dp.due ? txt('pelunasan', 'ket', '') : x.jatuhTempo, s: fmt('pelunasan', 'ket', open(0, { h: 'right', bold: !x.dp.due }, { bottom: FOOT })) },
     { s: fmt('pelunasan', 'ket', open(1, {}, { bottom: FOOT })) },
     { s: fmt('pelunasan', 'ket', open(2, {}, { bottom: FOOT })) },
     { s: fmt('pelunasan', 'ket', open(3, {}, { bottom: FOOT })) },

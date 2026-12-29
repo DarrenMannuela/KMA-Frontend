@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ShoppingBag, Building2 } from 'lucide-react'
+import { CalendarClock, ShoppingBag, Building2 } from 'lucide-react'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
@@ -13,8 +13,13 @@ import { OrderContents } from '@/components/orders/OrderContents'
 import { DeadlineText, StageTrack } from '@/components/orders/OrderStage'
 import { ShopCalendar } from '@/components/orders/ShopCalendar'
 import { StageBar, ViewSwitch } from '@/components/orders/StageBar'
+import { OrdersShortcuts } from '@/components/orders/OrdersShortcuts'
+import { STAGE_LOOK } from '@/components/orders/stageLook'
+import { mostlyOf } from '@/components/ui/garments'
+import { PhoneTag } from '@/components/ui/phone'
+import { PictureTile } from '@/components/ui/PictureTile'
 import { PresenceDots } from '@/components/presence/Presence'
-import { orderHooks, itemHooks, invoiceHooks, deliveryHooks, useOrderStandings } from '@/hooks'
+import { orderHooks, itemHooks, invoiceHooks, deliveryHooks, useOrderStandings, useOrderDeleteMessage } from '@/hooks'
 import { useCalendarKinds } from '@/hooks/useCalendarKinds'
 import { useListView } from '@/hooks/useListView'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -63,6 +68,7 @@ export function OrdersPage() {
   const { data: items = [] } = itemHooks.useList()
   const { data: invoices = [] } = invoiceHooks.useList()
   const del = orderHooks.useDelete()
+  const deleteMessage = useOrderDeleteMessage()
   const isMobile = useIsMobile()
   const update = orderHooks.useUpdate()
   const navigate = useNavigate()
@@ -127,9 +133,25 @@ export function OrdersPage() {
   const narrowed = !board && !calendar && filter !== 'all'
   const shown = narrowed ? rows.filter(r => matches(r, filter)) : rows
 
+  // A phone's row: what's being made, with its stage's colour and sign, and a
+  // line of its own once the deadline is near.
+  const picture = (r: Order) => {
+    const stage = STAGE_LOOK[standings.get(r.id)?.stage ?? 'new']
+    return <PictureTile name={mostlyOf(inside.get(r.id) ?? [])} look={stage.look} mark={stage.icon} />
+  }
+  const nearDeadline = (r: Order) => {
+    const left = standings.get(r.id)?.daysLeft
+    return r.deadline && left != null && left <= 7
+      ? <PhoneTag tint={left < 0 ? 'red' : left <= 3 ? 'gold' : 'plain'} icon={CalendarClock}><DeadlineText deadline={r.deadline} daysLeft={left} compact plain /></PhoneTag> : null
+  }
+
   return (
     <CrudPage<Order>
       title={t('orders.title')}
+      phoneHead={<OrdersShortcuts />}
+      phoneLead={picture}
+      phoneNote={nearDeadline}
+      phoneGroup={r => r.date ? format(new Date(r.date), 'MMMM yyyy', { locale: dateLocale }) : t('orders.columns.date')}
       icon={ShoppingBag}
       data={shown}
       isLoading={isLoading || ((narrowed || board || calendar) && !ready)}
@@ -171,7 +193,7 @@ export function OrdersPage() {
       columns={[
         // The number opens the order. Its date sits under it until there's
         // room for a column of its own.
-        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta', cardRender: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span><PresenceDots kind="order" id={r.id} /></span>, render: r => <span className="block">
+        { header: t('orders.columns.orderId'),  key: 'id', card: 'meta', cardRender: r => <span className="whitespace-nowrap"><span className="id-chip">{r.id}</span>{/* The sign on its picture, in words. */}<span className="sr-only"> · {t(`orderStage.stages.${standings.get(r.id)?.stage ?? 'new'}`)}</span><PresenceDots kind="order" id={r.id} /></span>, render: r => <span className="block">
             {/* Who has it open sits beside the number, or under it where
                 that would make the table wider than the screen. */}
             <OpenLink to={`/orders/${encodeURIComponent(r.id)}`} title={t('qOrders.openOrder')}>{r.id}</OpenLink><wbr /><PresenceDots kind="order" id={r.id} />
@@ -208,16 +230,11 @@ export function OrdersPage() {
           render: r => <span className="block max-w-[11rem] truncate font-mono text-xs" title={r.po_number ?? undefined}>{r.po_number ?? '—'}</span> },
         // How far along the work is, then the day it's wanted by (set right
         // here in the table).
-        { header: t('orderStage.column'), key: 'stage', card: 'meta', wideOnly: 'lg',
+        { header: t('orderStage.column'), key: 'stage', card: 'hide', wideOnly: 'lg',
           sortValue: r => { const s = standings.get(r.id)?.stage; return s === 'cancelled' ? 9 : s ? STAGES.indexOf(s) : null },
-          // One of the two: how long is left once the deadline is near, or else
-          // how far the work is.
-          cardRender: r => { const s = standings.get(r.id); return s && !r.cancelled_at && !(r.deadline && s.daysLeft != null && s.daysLeft <= 7) ? t(`orderStage.stages.${s.stage}`) : null },
           render: r => <StageTrack standing={standings.get(r.id)} /> },
-        { header: t('orderStage.deadline.column'), key: 'deadline', card: 'meta', wideOnly: 'lg', sortValue: r => r.deadline ? localDay(r.deadline) : null,
+        { header: t('orderStage.deadline.column'), key: 'deadline', card: 'hide', wideOnly: 'lg', sortValue: r => r.deadline ? localDay(r.deadline) : null,
           edit: { type: 'date', value: r => r.deadline ? localDay(r.deadline) : '' },
-          // On a card only while it still matters: something's left to ship.
-          cardRender: r => { const left = standings.get(r.id)?.daysLeft; return r.deadline && left != null && left <= 7 ? <DeadlineText deadline={r.deadline} daysLeft={left} label compact /> : null },
           render: r => r.deadline ? <DeadlineText deadline={r.deadline} daysLeft={standings.get(r.id)?.daysLeft} stacked /> : <span className="text-slate-400 dark:text-slate-500">—</span> },
         { header: t('orders.columns.date'),      key: 'date', card: 'sheet',        wideOnly: '2xl', edit: { type: 'date', value: r => r.date ? localDay(r.date) : '' }, render: r => r.date ? <span className="whitespace-nowrap">{day(r.date)}</span> : '—' },
         { header: t('orders.columns.value'),     key: 'value', card: 'amount', align: 'right', sortValue: r => billed(r.id),
@@ -232,7 +249,7 @@ export function OrdersPage() {
       formTitle={e => e ? t('orders.formTitleEdit') : t('orders.formTitleNew')}
       renderForm={(editing, onClose) => <OrderForm editing={editing} onClose={onClose} />}
       onDelete={id => del.mutate(id)}
-      deleteMessage={r => t('orders.deleteConfirm', { id: r.id })}
+      deleteMessage={r => deleteMessage(r.id)}
       undoDeletes
       rowHref={row => `/orders/${encodeURIComponent(row.id)}`}
       onCellEdit={(row, key, value) => {

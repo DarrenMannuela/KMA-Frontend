@@ -1,0 +1,25 @@
+{
+  "shipped": {
+    "less": "{{name}}: {{shipped}} pcs sudah ada di {{docs}}. Kalau disimpan, pesanannya tinggal {{left}} pcs dan tagihannya ikut turun, tetapi DO-nya tetap {{shipped}} pcs.",
+    "gone": "{{name}}: {{shipped}} pcs sudah ada di {{docs}}. Barang ini akan hilang dari pesanan dan tagihannya ikut turun, tetapi DO-nya tetap {{shipped}} pcs.",
+    "andMore": "{{ids}} dan {{count}} lainnya",
+    "save": "Tetap simpan"
+  },
+  "numberInUse": {
+    "title": "{{id}} sudah dipakai",
+    "body": "Nomor ini milik {{doc}} \"{{description}}\" tanggal {{date}}. Simpan sebagai {{doc}} baru, atau tambahkan ke sana?",
+    "useNext": "Simpan sebagai {{id}}",
+    "addTo": "Tambahkan ke {{id}}"
+  },
+  "nothingLeft": {
+    "note": "Semua barang pesanan ini sudah ada di {{docs}}.",
+    "ask": "Semua barang pesanan {{order}} sudah ada di {{docs}}. Tetap buat DO baru?",
+    "make": "Tetap buat"
+  },
+  "offline": {
+    "notice": "Tidak ada koneksi, belum bisa menyimpan"
+  },
+  "orderDelete": {
+    "also": "{{docs}} ikut terhapus."
+  }
+}

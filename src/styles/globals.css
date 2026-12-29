@@ -157,14 +157,11 @@
   /* The dashboard's panels: solid, rounded, lifted by a shadow. No outline and
      no lines inside, so what's in them is set apart by space and colour. */
   .soft-card { @apply rounded-3xl bg-white shadow-soft dark:bg-navy-900 dark:shadow-none; }
-  .soft-card .kma-table :is(thead, tbody) tr, .dark .soft-card .kma-table :is(thead, tbody) tr { border-color: transparent; }
-  .soft-card .kma-table :is(th, td):first-child { padding-left: 1.25rem; }
-  /* On a computer a shade deeper than other pages, for white panels to stand
-     on without an outline. */
-  .home-glow > #main { background: #f3f5fa; }
-  .dark .home-glow > #main { background: #0a0f1e; }
   /* A panel's way to the rest of it: a word on a gold line. */
   .gold-link { @apply inline-flex min-h-[2.75rem] shrink-0 items-center rounded text-sm font-semibold text-navy-900 underline decoration-gold-500 decoration-2 underline-offset-[5px] outline-none hover:decoration-navy-500 focus-visible:ring-2 focus-visible:ring-navy-400 dark:text-slate-50 dark:hover:decoration-white; }
+
+  /* A part's heading on a phone's page, over its card. */
+  .phone-heading { @apply text-lg font-bold tracking-[-0.01em] text-navy-900 dark:text-white; }
 
   /* The panel on the sign-in and password pages: on a phone it's part of the
      page, like every other card. */
@@ -296,6 +293,70 @@
     @apply font-mono text-sm tabular-nums whitespace-nowrap;
   }
 
+  /* Choosing one of a few (Daftar / Papan, Bulan / Tahun): the picked one
+     stands on a tinted strip. */
+  .seg { @apply rounded-lg bg-slate-100 p-0.5 dark:bg-white/10; }
+
+  /* A page's colour: behind a phone's top bar, and on a computer the panel at
+     the top of the page (HeadPanel). */
+  .pocket-rose,   [data-pocket='rose']   { --pocket: #fee2e2; }
+  .pocket-gold,   [data-pocket='gold']   { --pocket: #fde7ad; }
+  .pocket-navy,   [data-pocket='navy']   { --pocket: #dbe1f6; }
+  .pocket-violet, [data-pocket='violet'] { --pocket: #e9dff7; }
+  .pocket-sage,   [data-pocket='sage']   { --pocket: #d8ecdf; }
+  .pocket-sky,    [data-pocket='sky']    { --pocket: #d5ebf5; }
+  .pocket-sand,   [data-pocket='sand']   { --pocket: #ebe3d6; }
+  .dark :is(.pocket-rose,   [data-pocket='rose'])   { --pocket: #381a26; }
+  .dark :is(.pocket-gold,   [data-pocket='gold'])   { --pocket: #392c1a; }
+  .dark :is(.pocket-navy,   [data-pocket='navy'])   { --pocket: #1f2948; }
+  .dark :is(.pocket-violet, [data-pocket='violet']) { --pocket: #241e49; }
+  .dark :is(.pocket-sage,   [data-pocket='sage'])   { --pocket: #0b3132; }
+  .dark :is(.pocket-sky,    [data-pocket='sky'])    { --pocket: #0b2d47; }
+  .dark :is(.pocket-sand,   [data-pocket='sand'])   { --pocket: #292b36; }
+  .head-panel { @apply rounded-3xl bg-[var(--pocket)] p-5 text-navy-900 dark:text-white; }
+
+  /* ── On a computer ───────────────────────────────────────────────────
+     Every page looks like the dashboard: white panels standing on a pale
+     ground by a soft shadow, with no outlines and no lines between rows.
+     What's in a panel is set apart by space, a bold heading and colour; the
+     row under the mouse is tinted. Buttons and fields are a tint too, or
+     white with a shadow where they stand on the ground itself. (The Kas Bon
+     sheet keeps its grid: it's a spreadsheet.) */
+  @media (min-width: 768px) and (min-height: 500px) {
+    #main { background: #f3f5fa; }
+    .dark #main { background: #0a0f1e; }
+    .card { @apply rounded-3xl border-0 shadow-soft dark:shadow-none; }
+    .card .card { @apply rounded-2xl shadow-none; }
+    .section-title { @apply text-base font-bold leading-6 dark:text-white; }
+
+    :is(.card, .soft-card) .kma-table :is(thead, tbody) tr, .dark :is(.card, .soft-card) .kma-table :is(thead, tbody) tr { border-color: transparent; }
+    :is(.card, .soft-card) .kma-table :is(th, td):first-child { padding-left: 1.25rem; }
+    :is(.card, .soft-card) .kma-table :is(th, td):last-child { padding-right: 1.25rem; }
+    .kma-table tbody tr:hover { background-color: #f4f6fb; }
+    .dark .kma-table tbody tr:hover { background-color: rgba(255, 255, 255, 0.05); }
+
+    .btn, .btn-primary, .btn-gold, .btn-secondary, .btn-ghost, .btn-danger { @apply rounded-xl; }
+    .btn-secondary { @apply border-transparent bg-white text-navy-900 shadow-[0_1px_2px_rgba(19,26,50,0.08),0_4px_12px_-6px_rgba(19,26,50,0.18)] hover:bg-[#f8f9fd] dark:border-transparent dark:bg-white/10 dark:text-slate-100 dark:shadow-none dark:hover:bg-white/15; }
+    .btn-ghost { @apply hover:bg-navy-900/5 dark:hover:bg-white/10; }
+    /* One height, with or without words in it. */
+    :is(.btn-primary, .btn-gold, .btn-secondary, .btn-ghost, .btn-danger):not(.btn-sm) { min-height: 2.5rem; }
+    :is(.card, .soft-card, [role='dialog'], [role='alertdialog']) .btn-secondary { @apply bg-[#edf0f7] shadow-none hover:bg-[#e2e7f2] dark:bg-white/10 dark:hover:bg-white/15; }
+
+    .field { @apply rounded-xl border-transparent bg-white shadow-[0_1px_2px_rgba(19,26,50,0.06),0_4px_12px_-6px_rgba(19,26,50,0.16)] placeholder:text-slate-600 dark:border-transparent dark:bg-white/10 dark:shadow-none dark:placeholder:text-slate-400; }
+    :is(.card, .soft-card, [role='dialog'], [role='alertdialog']) .field { @apply border-transparent bg-[#f0f3f9] shadow-none focus:ring-2 focus:ring-navy-400 dark:bg-white/10; }
+    .field-label { @apply text-slate-600 dark:text-slate-300; }
+
+    .seg { @apply rounded-xl bg-[#e3e8f2] p-1 dark:bg-white/10; }
+    :is(.card, .soft-card) .seg { @apply bg-[#edf0f7] dark:bg-white/10; }
+    .seg > button { @apply rounded-lg; }
+    /* On a head's own colour: white, without a shadow. */
+    .head-panel :is(.btn-secondary, .field) { @apply bg-white shadow-none hover:bg-white/80 dark:bg-white/15 dark:hover:bg-white/20; }
+    .head-panel .btn-ghost { @apply text-navy-900 dark:text-white; }
+    .head-panel .seg { @apply bg-navy-900/[0.07] dark:bg-white/10; }
+    .head-panel .seg > :is([aria-pressed='false'], [aria-selected='false']) { @apply text-slate-700 dark:text-slate-200; }
+    .kma-table.grid-cells tbody td:first-child { padding-left: 0.625rem !important; }
+  }
+
   /* ── Mobile palette ──────────────────────────────────────────────────
      Same brand colors, different balance: desktop's primary action color
      is solid navy-900, which reads fine as one accent among many larger
@@ -327,36 +388,30 @@
 
     .section-title { @apply text-[1.0625rem] leading-6; }
 
-    /* The phone's dashboard and Finance: a warm light from the top corners,
-       behind the greeting and the first card, fading into the page. */
-    .home-glow, .finance-glow { background: radial-gradient(120% 15rem at 100% 0, #fcd980 0, #fdeabb 38%, transparent 100%) no-repeat, radial-gradient(90% 10rem at 0 0, #fff0c9 0, transparent 100%) no-repeat, #f6f7fb; }
-    .dark .home-glow, .dark .finance-glow { background: radial-gradient(120% 15rem at 100% 0, rgba(245, 158, 11, 0.26) 0, transparent 100%) no-repeat, #0a0f1e; }
-    :is(.home-glow, .finance-glow) > :is(header, #main), .dark :is(.home-glow, .finance-glow) > :is(header, #main) { background: transparent; }
+    /* The first page of each area: a light of its own from the top corners,
+       fading into a pale page. Gold for the dashboard and Finance, violet for
+       orders, blue for deliveries. */
+    .home-glow, .finance-glow   { --glow: #fcd980; --glow-mid: #fdeabb; --glow-left: #fff0c9; }
+    .orders-glow                { --glow: #cfc0f7; --glow-mid: #e6defb; --glow-left: #fdeabb; }
+    .delivery-glow              { --glow: #9fd8f0; --glow-mid: #d3edf8; --glow-left: #fdeabb; }
+    :is(.home-glow, .finance-glow, .orders-glow, .delivery-glow) { background: radial-gradient(120% 15rem at 100% 0, var(--glow) 0, var(--glow-mid) 38%, transparent 100%) no-repeat, radial-gradient(90% 10rem at 0 0, var(--glow-left) 0, transparent 100%) no-repeat, #f6f7fb; }
+    .dark :is(.home-glow, .finance-glow) { --glow: rgba(245, 158, 11, 0.26); }
+    .dark .orders-glow   { --glow: rgba(139, 92, 246, 0.34); }
+    .dark .delivery-glow { --glow: rgba(14, 165, 233, 0.32); }
+    .dark :is(.home-glow, .finance-glow, .orders-glow, .delivery-glow) { background: radial-gradient(120% 15rem at 100% 0, var(--glow) 0, transparent 100%) no-repeat, #0a0f1e; }
+    :is(.home-glow, .finance-glow, .orders-glow, .delivery-glow) > :is(header, #main), .dark :is(.home-glow, .finance-glow, .orders-glow, .delivery-glow) > :is(header, #main) { background: transparent; }
 
-    /* One of Finance's pockets, opened: its colour (the one on its tile) from
-       the top of the screen down to its total (see PocketHead), and white
-       cards on a pale page under it. */
+    /* A page of a colour: the one on its tile, from the top of the screen
+       down to its total (see PocketHead), and white cards on a pale page
+       under it. A record colours itself by how it stands (usePocket). */
     .pocket { background: #f6f7fb; }
     .dark .pocket { background: #0a0f1e; }
     .pocket > header, .dark .pocket > header { background: var(--pocket); }
     .pocket > #main, .dark .pocket > #main { background: transparent; }
-    .pocket-rose   { --pocket: #fee2e2; }
-    .pocket-gold   { --pocket: #fde7ad; }
-    .pocket-navy   { --pocket: #dbe1f6; }
-    .pocket-violet { --pocket: #e9dff7; }
-    .pocket-sage   { --pocket: #d8ecdf; }
-    .pocket-sky    { --pocket: #d5ebf5; }
-    .pocket-sand   { --pocket: #ebe3d6; }
-    .dark .pocket-rose   { --pocket: #381a26; }
-    .dark .pocket-gold   { --pocket: #392c1a; }
-    .dark .pocket-navy   { --pocket: #1f2948; }
-    .dark .pocket-violet { --pocket: #241e49; }
-    .dark .pocket-sage   { --pocket: #0b3132; }
-    .dark .pocket-sky    { --pocket: #0b2d47; }
-    .dark .pocket-sand   { --pocket: #292b36; }
+    .pocket-plain:not([data-pocket]) { --pocket: transparent; }
     /* "Nothing here" stands on the pale page itself. */
-    .pocket .card { @apply text-slate-600 dark:text-slate-300; }
-    .pocket [data-kbd='search'] { @apply rounded-2xl bg-white shadow-soft dark:bg-white/10 dark:shadow-none; }
+    :is(.pocket, .orders-glow, .delivery-glow) .card { @apply text-slate-600 dark:text-slate-300; }
+    :is(.pocket, .orders-glow, .delivery-glow) [data-kbd='search'] { @apply rounded-2xl bg-white shadow-soft dark:bg-white/10 dark:shadow-none; }
 
     .auth-card { @apply rounded-none border-0 bg-transparent p-0 shadow-none dark:bg-transparent; }
     .auth-page { @apply bg-white dark:bg-navy-950; }
@@ -373,6 +428,8 @@
        needs doing something about keeps a colour. */
     .badge, .badge-blue, .badge-green, .badge-amber, .badge-red, .badge-slate { padding: 0 !important; background-color: transparent !important; border-radius: 0; @apply text-sm font-normal; }
     .badge-blue, .badge-slate, .badge-green { @apply text-slate-500 dark:text-slate-400; }
+    /* Beside a heading, on the page itself rather than a white card. */
+    .phone-heading ~ .badge-blue, .phone-heading ~ .badge-slate, .phone-heading ~ .badge-green { @apply text-slate-600 dark:text-slate-300; }
     .id-chip { @apply text-sm text-slate-500 dark:text-slate-400; }
 
     /* iOS Safari zooms the whole page in on focus when an input's computed
@@ -468,7 +525,14 @@ table[data-density='compact'] tr.group\/gh > td { padding-top: 0.375rem; padding
   to   { transform: translateY(0); }
 }
 
+/* The step an order is at, on a phone: a slow ring going out from it. */
+@keyframes stepPulse {
+  0%        { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+}
+
 .fade-up  { animation: fadeUp  0.25s ease both; }
+.step-pulse { animation: stepPulse 2.2s ease-out infinite; }
 .fade-in  { animation: fadeIn  0.2s  ease both; }
 .slide-up { animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1) both; }
 .delay-1  { animation-delay: 0.05s; }
@@ -481,7 +545,7 @@ table[data-density='compact'] tr.group\/gh > td { padding-top: 0.375rem; padding
    everything simply appears where it ends up. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .fade-up, .fade-in, .slide-up { animation: none; }
+  .fade-up, .fade-in, .slide-up, .step-pulse { animation: none; }
 }
 
 /* Notices never print (see App.tsx). */

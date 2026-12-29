@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Users, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
+import { Users, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
 import { ActionMenu } from '@/components/ui/ActionMenu'
+import { Initials } from '@/components/ui/Initials'
+import { HeadPanel, HEAD_META, HEAD_TITLE } from '@/components/ui/HeadPanel'
+import { PageHead } from '@/components/ui/PageHead'
 import { ScrollX } from '@/components/ui/ScrollX'
 import { PhoneBar } from '@/components/layout/PhoneBar'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { usePocket } from '@/hooks/usePocket'
 import { niceName } from '@/utils/niceName'
 import { ClientForm } from './ClientsPage'
 import { Modal } from '@/components/ui/Modal'
@@ -125,6 +129,7 @@ export function ClientDetailPage() {
   const clientOrders = useClientOrders(clientId)
   const [newOrder, setNewOrder] = useState(false)
   const isMobile = useIsMobile()
+  usePocket('sage')
   // On a phone, whose list has no buttons on its rows, the client is edited
   // and deleted here.
   const [editClient, setEditClient] = useState(false)
@@ -152,7 +157,7 @@ export function ClientDetailPage() {
   ] as const
 
   return (
-    <div className={isMobile ? 'px-4 pb-8 pt-2' : 'p-4 md:p-6 space-y-5'}>
+    <div className={isMobile ? 'px-4 pb-8' : 'p-4 md:p-6 space-y-5'}>
       {isMobile ? (<>
         <PhoneBar back={{ to: '/clients', label: t('clientsArea.backToClients') }}>
           <button type="button" className="bar-add" onClick={() => setNewOrder(true)} aria-label={t('orders.formTitleNew')} title={t('orders.formTitleNew')}><Plus size={20} aria-hidden /></button>
@@ -162,80 +167,62 @@ export function ClientDetailPage() {
             <button type="button" className="menu-item !text-red-600 dark:!text-red-400" onClick={() => setDeleting(true)}><Trash2 aria-hidden /> {t('clientsArea.deleteClient')}</button>
           </ActionMenu>
         </PhoneBar>
-        <h1 className="text-[1.375rem] font-semibold leading-7 text-navy-900 [overflow-wrap:anywhere] dark:text-slate-50">{niceName(client.client_name)}</h1>
-        {client.address && <p className="mt-0.5 text-sm text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">{niceName(client.address)}</p>}
-        {client.notes && <p className="mt-2 text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{client.notes}</p>}
+        <PageHead side={<Initials name={client.client_name} size={64} ground="bg-white dark:bg-[#dfe4f2]" />} className="!pb-3 text-sm">
+          <h1 className="text-[1.375rem] font-bold leading-7 tracking-[-0.01em] [overflow-wrap:anywhere]">{niceName(client.client_name)}</h1>
+          {client.address && <p className="mt-0.5 text-navy-900/80 [overflow-wrap:anywhere] dark:text-white/80">{niceName(client.address)}</p>}
+          {client.notes && <p className="mt-2 [overflow-wrap:anywhere]">{client.notes}</p>}
+        </PageHead>
         <ScrollX className="-mx-4 mt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div role="tablist" aria-label={niceName(client.client_name)} className="flex w-max min-w-full px-2">
+          <div role="tablist" aria-label={niceName(client.client_name)} className="flex w-max min-w-full gap-1 px-3">
             {TABS.map(([key, full, short]) => (
               <button key={key} type="button" role="tab" id={`client-tab-${key}`} aria-selected={tab === key} aria-controls={`client-panel-${key}`} aria-label={full} onClick={() => setTab(key)}
-                className={`relative flex min-h-[2.75rem] items-center whitespace-nowrap px-2 text-sm outline-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-400 ${
-                  tab === key ? 'font-semibold text-navy-900 after:bg-navy-900 dark:text-slate-50 dark:after:bg-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
+                className={`flex min-h-[2.75rem] items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold-500 [@media(max-width:359px)]:px-3 ${
+                  tab === key ? 'bg-navy-900 text-white dark:bg-slate-100 dark:text-navy-950' : 'text-slate-600 dark:text-slate-300'}`}>
                 {short}
               </button>
             ))}
           </div>
         </ScrollX>
       </>) : (<>
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        {/* Back sits level with the name on a phone, where the name can
-            wrap; beside the whole block once docked. */}
-        <div className="flex items-start dock:items-center gap-3 min-w-0">
-          <button onClick={() => navigate('/clients')} className="btn-secondary !px-2.5 shrink-0" title={t('clientsArea.backToClients')} aria-label={t('clientsArea.backToClients')}>
-            <ArrowLeft size={14} />
-          </button>
-          <div className="min-w-0">
-            <h1 className="font-display font-semibold text-navy-900 leading-tight [overflow-wrap:anywhere] dark:text-slate-50">{client.client_name}</h1>
-            {client.address && <p className="text-slate-500 text-xs [overflow-wrap:anywhere] dark:text-slate-400">{client.address}</p>}
-          </div>
-        </div>
-        {/* Greyed out with nothing to print: the reason shows under it (a
-            tooltip alone never shows on a phone, nor on a disabled button).
-            Right-aligned, it keeps to the right edge when a long name pushes
-            it onto a line of its own (it floated mid-page on a tablet). */}
-        <div className="flex flex-col items-start sm:items-end sm:ml-auto gap-1 w-full sm:w-auto">
-          <div className="flex flex-wrap gap-2 w-full sm:w-auto [&>button]:grow [&>button]:justify-center sm:[&>button]:grow-0">
+      <HeadPanel look="sage" lead={<Initials name={client.client_name} size={72} ground="bg-white dark:bg-[#dfe4f2]" />} back={{ run: () => navigate('/clients'), label: t('clientsArea.backToClients') }}
+        actions={<>
+          <button type="button" className="btn-secondary" onClick={() => setEditClient(true)}><Pencil size={14} aria-hidden /> {t('clientsArea.editClient')}</button>
+          {/* Greyed out with nothing to print; the reason is under the details
+              (a tooltip never shows on a disabled button). */}
           <button
+            type="button"
             onClick={() => setPrintYear(new Date().getFullYear())}
             disabled={noCatalogue || itemsLoading}
             aria-describedby={noCatalogue ? 'price-list-empty' : undefined}
-            className="btn-secondary inline-flex items-center gap-1.5 text-sm"
+            className="btn-secondary"
           >
             <Printer size={15} aria-hidden /> {t('clientsArea.printPriceList')}
           </button>
           <button type="button" className="btn-primary" onClick={() => setNewOrder(true)}>
             <Plus size={15} aria-hidden /> {t('orders.formTitleNew')}
           </button>
-          </div>
-          {noCatalogue && (
-            <p id="price-list-empty" className="text-xs text-slate-500 max-w-[18rem] sm:text-right dark:text-slate-400">
-              {t('clientsArea.printPriceListEmpty')}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {client.notes && (
-        <div className="card p-3 bg-amber-50 border-amber-100 text-sm text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-400">
-          {client.notes}
-        </div>
-      )}
+        </>}
+        title={<>
+          <h2 className={HEAD_TITLE}>{client.client_name}</h2>
+          {client.address && <p className={`mt-0.5 [overflow-wrap:anywhere] ${HEAD_META}`}>{client.address}</p>}
+          {client.notes && <p className="mt-2 text-sm font-medium text-navy-900 [overflow-wrap:anywhere] dark:text-white">{client.notes}</p>}
+          {noCatalogue && <p id="price-list-empty" className={`mt-2 ${HEAD_META}`}>{t('clientsArea.printPriceListEmpty')}</p>}
+        </>} />
 
       {/* Tabs: an overview, the client's orders, their catalogue with its
           prices, and their contacts. */}
-      <div role="tablist" aria-label={client.client_name} className="flex gap-1 border-b border-slate-200 dark:border-navy-700">
+      <div role="tablist" aria-label={client.client_name} className="flex flex-wrap gap-1">
         {TABS.map(([key, label]) => (
           <button
             key={key}
+            type="button"
             role="tab"
             id={`client-tab-${key}`}
             aria-selected={tab === key}
             aria-controls={`client-panel-${key}`}
             onClick={() => setTab(key)}
-            // On a phone the four share the width (a long label wraps in
-            // its own tab) instead of running off the right edge.
-            className={`tap flex-1 sm:flex-none justify-center text-center px-2 sm:px-4 py-2 text-sm font-medium sm:whitespace-nowrap border-b-2 -mb-px transition-colors ${
-              tab === key ? 'border-navy-900 text-navy-900 dark:border-slate-200 dark:text-slate-50' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            className={`flex min-h-[2.5rem] items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-navy-500 dark:focus-visible:ring-gold-400 ${
+              tab === key ? 'bg-navy-900 text-white dark:bg-slate-100 dark:text-navy-950' : 'text-slate-600 hover:bg-white hover:text-navy-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
             }`}
           >
             {label}
@@ -256,6 +243,9 @@ export function ClientDetailPage() {
         <CrudPage<ClientContact>
           title={t('clientsArea.contactsTitle')}
           embedded
+          phoneCard
+          tableLead
+          phoneLead={(r, size) => <Initials name={r.name} size={size} />}
           icon={Users}
           data={contacts}
           isLoading={contactsLoading}

@@ -1,10 +1,11 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus, type LucideIcon } from 'lucide-react'
 
 /* What a phone's screens are made of, so every page reads the same way: a
- * heading, two-line rows, one-line facts, and a line that folds the rest. No
- * boxes and no lines: space sets the parts and the rows apart. */
+ * heading over a white card of two-line rows or one-line facts, and a line
+ * that folds the rest. No outlines and no lines: space sets the parts and the
+ * rows apart. */
 
 const press = 'active:bg-slate-50 dark:active:bg-white/5'
 const muted = 'text-slate-500 dark:text-slate-400'
@@ -12,22 +13,29 @@ const muted = 'text-slate-500 dark:text-slate-400'
 // screen reader and nothing else on it to miss.
 const target = "min-w-0 text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-navy-400"
 
-/** A heading and what's under it. `aside` sits at the heading's right: a
- *  quiet button (`.text-btn`) or a word on where it stands. */
-export function PhoneSection({ title, aside, children, className = '' }: {
+/** A white card of rows or facts (they run its whole width). */
+export function PhoneCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return <div className={`soft-card overflow-hidden px-4 py-1.5 ${className}`}>{children}</div>
+}
+
+/** A heading and the card under it. `aside` sits at the heading's right: a
+ *  quiet button (`.gold-link`) or a word on where it stands. */
+export function PhoneSection({ title, aside, children, className = '', bare = false }: {
   title: React.ReactNode
   aside?: React.ReactNode
   children: React.ReactNode
   className?: string
+  /** What's in it brings its own cards. */
+  bare?: boolean
 }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className={`pt-7 ${className}`}>
-      <div className="flex min-h-[2rem] items-center justify-between gap-3">
-        <h2 id={id} className="section-title min-w-0">{title}</h2>
+    <section aria-labelledby={id} className={`pt-5 ${className}`}>
+      <div className="flex min-h-[2.75rem] items-center justify-between gap-3 px-1">
+        <h2 id={id} className="phone-heading min-w-0">{title}</h2>
         {aside}
       </div>
-      {children}
+      {bare ? children : <PhoneCard>{children}</PhoneCard>}
     </section>
   )
 }
@@ -57,13 +65,15 @@ export interface PhoneRowProps {
   expanded?: boolean
   /** Being picked from a list (true) or not yet (false). */
   pressed?: boolean
+  /** What can't wait about it, on a tinted line of its own. */
+  note?: React.ReactNode
   /** More under the two lines. */
   children?: React.ReactNode
   className?: string
 }
 
 /** Two lines: the name with its amount, then what it is with how it stands. */
-export function PhoneRow({ name, amount, meta, badge, lead, wrap = false, to, onClick, opens, expanded, pressed, children, className = '' }: PhoneRowProps) {
+export function PhoneRow({ name, amount, meta, badge, lead, wrap = false, to, onClick, opens, expanded, pressed, note, children, className = '' }: PhoneRowProps) {
   const words = <span className={wrap ? 'block [overflow-wrap:anywhere]' : 'block truncate'}>{name}</span>
   const type = 'block min-w-0 text-base font-medium text-navy-900 dark:text-slate-50'
   return (
@@ -83,6 +93,7 @@ export function PhoneRow({ name, amount, meta, badge, lead, wrap = false, to, on
               {badge && <span className="shrink-0">{badge}</span>}
             </div>
           )}
+          {note && <div className="mt-1.5 flex">{note}</div>}
         </div>
       </div>
       {children}
@@ -129,14 +140,15 @@ export function PhoneFact({ label, value, to, onClick, opens }: {
   onClick?: () => void
   opens?: 'dialog'
 }) {
-  const type = `shrink-0 ${muted}`
+  // A long value folds first; one that can't (an amount) makes the label fold.
+  const type = `min-w-0 ${muted}`
   const acts = !!(to || onClick)
   return (
     <li data-row className={`relative flex min-h-[3rem] items-center gap-4 px-4 py-2 text-base ${acts ? press : ''}`}>
       {to ? <Link to={to} className={`${type} ${target}`}>{label}</Link>
         : onClick ? <button type="button" aria-haspopup={opens} className={`${type} ${target}`} onClick={onClick}>{label}</button>
         : <span className={type}>{label}</span>}
-      <span className="ml-auto min-w-0 text-right text-navy-900 [overflow-wrap:anywhere] dark:text-slate-50">{value}</span>
+      <span className="ml-auto shrink-[9999] text-right text-navy-900 [overflow-wrap:anywhere] dark:text-slate-50">{value}</span>
       {acts && <ChevronRight size={18} aria-hidden className="-ml-2 -mr-1 shrink-0 text-slate-400 dark:text-slate-500" />}
     </li>
   )
@@ -169,5 +181,22 @@ export function PhoneFold({ title, summary, children, open: startOpen = false, o
       </h2>
       <div id={listId} hidden={!open} className="pb-3">{open && children}</div>
     </section>
+  )
+}
+
+const TINT = {
+  red: 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-200',
+  gold: 'bg-[#fde7ad] text-navy-900 dark:bg-gold-500/20 dark:text-gold-50',
+  sage: 'bg-[#d8ecdf] text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-100',
+  sky: 'bg-[#d5ebf5] text-navy-900 dark:bg-sky-500/20 dark:text-sky-50',
+  plain: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
+}
+
+/** How something stands, in a few words on its colour: red is late. */
+export function PhoneTag({ tint, icon: Icon, children }: { tint: keyof typeof TINT; icon?: LucideIcon; children: React.ReactNode }) {
+  return (
+    <span className={`inline-flex min-h-[1.625rem] items-center gap-1.5 rounded-full px-2.5 text-sm font-medium leading-5 ${TINT[tint]}`}>
+      {Icon && <Icon size={13} strokeWidth={2.5} aria-hidden className="shrink-0" />}{children}
+    </span>
   )
 }

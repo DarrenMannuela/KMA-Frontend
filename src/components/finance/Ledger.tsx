@@ -1,12 +1,12 @@
 import { changeLabel } from '@/utils/changeLabel'
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { Trans, useTranslation } from 'react-i18next'
 import {
   ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Download, FileUp, Link2, Plus, Printer, Rows2, Rows3, Search, Trash2, X,
-  ArrowRightLeft, Tag, Copy, CheckSquare, BookOpen, Images, SlidersHorizontal, MoreHorizontal,
+  ArrowRightLeft, Tag, Copy, CheckSquare, BookOpen, History, Images, SlidersHorizontal, MoreHorizontal,
 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { EditableCell, TableSkeleton } from '@/components/ui'
@@ -23,7 +23,7 @@ import { SI_UNITS } from '@/utils/Units'
 import { formatDateShort, formatDay, shortMonthLabel as monthShort, monthLabel, localDay } from '@/utils/MonthUtils'
 import { cellText, parseDate, parseDelimited, parseNumber } from '@/utils/tableText'
 import { CATEGORY_COLORS } from '@/constants/supplierCategories'
-import { colorFromText, catalogueForSupplier, materialFromText, materialLabel, colorCodeFromText } from '@/data/materialCatalogue'
+import { catalogueForSupplier, materialFromText, materialLabel, colorCodeFromText } from '@/data/materialCatalogue'
 import type { CatalogueMaterial, CatalogueColor, SupplierCatalogue } from '@/data/materialCatalogue'
 import { MaterialColorPickerModal, CatalogueMaterialPickerModal } from './MaterialColorPicker'
 import { DesignPickerModal, DesignThumb } from './DesignPicker'
@@ -35,7 +35,11 @@ import {
   type Kind, type LedgerRow, type EditField, type Period, type DraftLine,
 } from './ledgerModel'
 import { PeriodPicker } from './PeriodPicker'
-import { PhoneList, PhoneListHeading, PhoneRow } from '@/components/ui/phone'
+import { HeadPanel, HEAD_AMOUNT, HEAD_META } from '@/components/ui/HeadPanel'
+import { PictureTile } from '@/components/ui/PictureTile'
+import { CostCard, CostFoot, CostRow, MonthSpends, SpendTiles } from './PhoneLedger'
+import { LinePicture } from './LinePicture'
+import { expenseLook, supplierLook } from './costPictures'
 import { PocketBudget, PocketHead } from './PocketHead'
 import { PhoneSearch } from '@/components/ui/PhoneSearch'
 import { PhoneBar } from '@/components/layout/PhoneBar'
@@ -43,6 +47,7 @@ import { niceName } from '@/utils/niceName'
 import { ActionMenu } from '@/components/ui/ActionMenu'
 import { periodLabel, periodSlug, currentPeriod } from './period'
 import { KasBonForm } from './KasBonForm'
+import { HistoryDialog } from '@/components/history/History'
 import { ImportDialog } from './ImportDialog'
 import { MoveDialog, SetFieldDialog, LineEditor } from './LedgerDialogs'
 import { ledgerSheet, exportLedger } from './ledgerExport'
@@ -218,6 +223,7 @@ export function Ledger({ kind, initial, title }: {
   const isMobile = useIsMobile()
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const { state: arrival } = useLocation() as { state: { from?: string } | null }
   const production = productionHooks.useList()
   const operations = operationHooks.useList()
   const source = kind === 'production' ? production : operations
@@ -253,12 +259,16 @@ export function Ledger({ kind, initial, title }: {
   const [sort, setSort] = useState<Sort>({ key: 'date', dir: 'desc' })
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // Phone: the Kas Bons opened or closed by hand (see isOpen).
+  const [opened, setOpened] = useState<Map<string, boolean>>(new Map())
   // Year view: months folded down to their heading and total.
   const [foldedByHand, setFoldedMonths] = useState<Set<string> | null>(null)
   const [form, setForm] = useState<{ headerId?: string; lines?: DraftLine[]; orderId?: string } | null>(null)
   // From an order's next step: a new Kas Bon whose first line is for that order.
   useCreateOnArrival(a => setForm(a.order ? { orderId: a.order } : {}))
   const [importGrid, setImportGrid] = useState<Grid | null | undefined>(undefined)
+  // The Kas Bon whose history is open.
+  const [historyOf, setHistoryOf] = useState<string | null>(null)
   const [dialog, setDialog] = useState<null | 'move' | 'supplier_id' | 'category' | 'order_id' | 'delete'>(null)
   const [editing, setEditing] = useState<LedgerRow | null>(null)
   // The desktop table's swatch/palette icon in the Bahan column opens the
@@ -451,6 +461,21 @@ export function Ledger({ kind, initial, title }: {
   // A search opens every month: what it found would be hidden in a folded one.
   const isFolded = useCallback((groupKey: string) => !q.trim() && foldedMonths.has(monthOf.get(groupKey) ?? ''), [q, foldedMonths, monthOf])
 
+  // A phone lists each Kas Bon on one row, its lines a tap away. One or two are
+  // open from the start, and so is whatever a search, a filter or "Pilih
+  // baris" asked for: there the lines are the point.
+  const linesAsked = selectMode || filtersActive
+  const isOpen = useCallback((key: string) => (isMobile ? !key || linesAsked || (opened.get(key) ?? groups.length <= 2) : !collapsed.has(key)), [isMobile, linesAsked, opened, groups.length, collapsed])
+  // A year (or everything) on a phone starts as its months.
+  const monthsOnly = isMobile && !linesAsked && monthKeys.length > 1 && (filters.period.mode === 'year' || filters.period.mode === 'all')
+  /** Opens a month from there; Back returns to the year. */
+  const openMonth = (key: string) => {
+    const path = kind === 'production' ? '/production' : '/operations'
+    const from = filters.period.mode === 'year' ? String(filters.period.year) : 'all'
+    navigate(`${path}?period=${from}`, { replace: true })
+    navigate(`${path}?period=${key}`, { state: { from } })
+  }
+
   // What's actually on screen, in order (for range selection and paging).
   const shown = useMemo(() => {
     const out: { group: typeof groups[number]; rows: LedgerRow[]; folded: boolean }[] = []
@@ -462,18 +487,20 @@ export function Ledger({ kind, initial, title }: {
         if (monthHeads.has(g.key)) out.push({ group: g, rows: [], folded: true })
         continue
       }
-      const rows = collapsed.has(g.key) ? [] : g.rows.slice(0, limit - n)
+      const rows = isOpen(g.key) ? g.rows.slice(0, limit - n) : []
       n += rows.length || 1
       out.push({ group: g, rows, folded: false })
     }
     return out
-  }, [groups, collapsed, limit, isFolded, monthHeads])
+  }, [groups, isOpen, limit, isFolded, monthHeads])
   const flatShown = useMemo(() => shown.flatMap(s => s.rows), [shown])
 
   const total = visible.reduce((n, r) => n + r.total, 0)
   const kasBonCount = new Set(visible.map(r => r.header_id)).size
   const selectedRows = useMemo(() => allRows.filter(r => selected.has(r.id)), [allRows, selected])
   const selectedTotal = selectedRows.reduce((n, r) => n + r.total, 0)
+  // The Kas Bon the picked lines are all on, if it's one: its history is in the bar.
+  const selectedKasBon = selectedRows.length && selectedRows.every(r => r.header_id === selectedRows[0].header_id) ? selectedRows[0].header_id : null
 
   // Drop selections of lines that no longer exist (after a delete or undo).
   useEffect(() => {
@@ -1010,7 +1037,7 @@ export function Ledger({ kind, initial, title }: {
         <PhoneBar>
           <ActionMenu label={t('common.actions')}>
             <button type="button" className="menu-item" onClick={() => { setSelectMode(true); setSelected(new Set()) }} disabled={!visible.length}><CheckSquare aria-hidden /> {t('ledgerPhone.selectLines')}</button>
-            {monthKeys.length > 1 && !q.trim() && (
+            {monthKeys.length > 1 && !q.trim() && !monthsOnly && (
               <button type="button" className="menu-item" onClick={foldAllMonths}>{allFolded ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />} {allFolded ? t('ledger.unfoldMonths') : t('ledger.foldMonths')}</button>
             )}
             <button type="button" className="menu-item" onClick={() => setImportGrid(null)}><FileUp aria-hidden /> {t('ledger.import')}</button>
@@ -1019,15 +1046,28 @@ export function Ledger({ kind, initial, title }: {
           </ActionMenu>
           <button type="button" className="bar-add ml-1" onClick={() => setForm({})} aria-label={t('ledger.newKasBon')} data-kbd="new"><Plus size={22} aria-hidden /></button>
         </PhoneBar>
-        <PocketHead title={title} period={<PeriodPicker value={filters.period} onChange={p => { setFilter('period', p); setFoldedMonths(null) }} />}
+        <PocketHead picture={kind === 'production' ? 'sewing' : 'tools'} title={title} period={<PeriodPicker value={filters.period} onChange={p => { setFilter('period', p); setFoldedMonths(null) }} />}
           amount={formatRp(total)}
+          back={arrival?.from ? { to: `${kind === 'production' ? '/production' : '/operations'}?period=${arrival.from}`, label: t('common.back') } : undefined}
           note={[
-            t('ledgerPhone.summary', { count: visible.length, kasBon: kasBonCount }),
-            change != null && Number.isFinite(change) && total !== 0 && t('ledger.vsPrevious', { arrow: change > 0 ? '▲' : '▼', change: changeLabel(Math.abs(change), change > 0), period: prevName }),
+            t('ledgerPhone.kasBons', { count: kasBonCount }),
+            change != null && Number.isFinite(change) && total !== 0 && t('ledgerPhone.vs', { arrow: change > 0 ? '▲' : '▼', change: changeLabel(Math.abs(change), change > 0), period: prev?.mode === 'month' && !running ? monthShort(prev.month) : prevName }),
           ].filter(Boolean).join(' · ')}>
           {budget != null && <PocketBudget spent={total} budget={budget} text={t('ledgerPhone.ofBudget', { percent: Math.round((total / budget) * 100), amount: formatRp(budget) })} />}
         </PocketHead>
-        <div className="mt-4">
+        {groupTotals.length > 1 && !selectMode && !q.trim() && (
+          <SpendTiles value={filters.group} onPick={v => setFilter('group', v)} label={kind === 'production' ? t('ledger.columns.supplier') : t('ledger.columns.category')}
+            tiles={groupTotals.map(([key, sum]) => {
+              const supplier = kind === 'production' ? suppliers.find(x => x.id === Number(key)) : undefined
+              return {
+                key, sum,
+                // "PT." is on nearly every one: left off, there's room for the name.
+                name: kind === 'production' ? niceName(supplierLabel(suppliers, Number(key)).replace(/^(PT|CV|UD|PD)\.?\s+/i, '')) : niceName(key) || t('ledger.uncategorized'),
+                look: kind === 'production' ? supplierLook(supplier?.supplier_category) : expenseLook(key),
+              }
+            })} />
+        )}
+        <div className={groupTotals.length > 1 && !selectMode && !q.trim() ? '' : 'mt-4'}>
           <PhoneSearch label={t('ledger.searchPlaceholder').replace(/\s*\/\s*$/, '')} value={filters.q} onChange={v => setFilter('q', v)} inputRef={searchRef}>
             <button type="button" className="bar-btn relative ml-1 !rounded-2xl bg-white shadow-soft dark:bg-white/10 dark:shadow-none" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
               <SlidersHorizontal size={20} aria-hidden /><span className="sr-only">{t('ledger.filters')}</span>
@@ -1069,120 +1109,104 @@ export function Ledger({ kind, initial, title }: {
           </Modal>
         )}
       </>) : (<>
-        {/* One toolbar for the sheet: the total and its actions, the filters, and
-           the spend per supplier/category. It used to be a page heading (repeating
-           the top bar and the tab above it), a filter card and a summary card, so
-           a laptop showed the first line of the sheet about 470px down. */}
-        <div className="card divide-y divide-slate-100 dark:divide-navy-800">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-            <div className="flex flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0 dock:flex-initial">
-              <span className="text-xl font-semibold text-navy-900 font-mono tabular-nums dark:text-slate-50">{formatRp(total)}</span>
-              <span className="text-sm text-slate-500 dark:text-slate-400">
-                {t('ledger.summary', { count: visible.length, kasBon: kasBonCount, period: searching ? t('ledger.allMonths') : periodLabel(searchPeriod) })}
-              </span>
+        {/* One toolbar for the sheet, in the colour Produksi or Operasional has
+           on a phone: the total and its actions, the filters, and the spend
+           per supplier/category. (It used to be a page heading, a filter card
+           and a summary card, so a laptop showed the first line of the sheet
+           about 470px down.) */}
+        <HeadPanel look={kind === 'production' ? 'gold' : 'sky'} picture={kind === 'production' ? 'sewing' : 'tools'}
+          // Import, Export and Print are named from 2xl up.
+          actions={<>
+            <button className="btn-secondary" onClick={() => setImportGrid(null)} title={t('ledger.importTitle')} aria-label={t('ledger.import')}><FileUp size={15} /><span className="hidden 2xl:inline">{t('ledger.import')}</span></button>
+            <button className="btn-secondary" onClick={() => exportRows(sorted)} disabled={!visible.length} title={t('ledger.exportTitle')} aria-label={t('ledger.export')}><Download size={15} /><span className="hidden 2xl:inline">{t('ledger.export')}</span></button>
+            <button className="btn-secondary" disabled={!visible.length} title={t('ledger.printTitle')} aria-label={t('ledger.print')} onClick={printKasBon}><Printer size={15} /><span className="hidden 2xl:inline">{t('ledger.print')}</span></button>
+            <button className="btn-primary" onClick={() => setForm({})} title={t('ledger.newKasBonTitle')} data-kbd="new" aria-keyshortcuts="n"><Plus size={15} className="shrink-0" /> {t('ledger.newKasBon')}</button>
+          </>}
+          title={<>
+            <p className="flex flex-wrap items-baseline gap-x-3">
+              <span className={HEAD_AMOUNT}>{formatRp(total)}</span>
               {/* Nothing entered yet (a month just begun) isn't a "▼ 100%" drop. */}
               {change != null && Number.isFinite(change) && total !== 0 && (
-                <span className={`text-xs font-medium ${change > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+                <span className={`text-sm font-semibold ${change > 0 ? 'text-red-700 dark:text-red-300' : 'text-green-800 dark:text-green-300'}`}>
                   {t('ledger.vsPrevious', { arrow: change > 0 ? '▲' : '▼', change: changeLabel(Math.abs(change), change > 0), period: prevName })}
                 </span>
               )}
-            </div>
+            </p>
+            <p className={HEAD_META}>
+              {t('ledger.summary', { count: visible.length, kasBon: kasBonCount, period: searching ? t('ledger.allMonths') : periodLabel(searchPeriod) })}
+            </p>
             {budget != null && (
-              <span className="flex items-center gap-2 text-xs text-slate-500 w-full sm:w-auto dark:text-slate-400">
+              <p className={`mt-1 flex max-w-md items-center gap-2.5 ${HEAD_META}`}>
                 {t('ledger.budget', { amount: formatRp(budget) })}
-                <span className="h-1.5 flex-1 sm:flex-none sm:w-20 rounded-full bg-slate-100 overflow-hidden dark:bg-white/10">
-                  <span className={`block h-full rounded-full ${total > budget ? 'bg-red-500' : total > budget * 0.8 ? 'bg-amber-400' : 'bg-green-500'}`} style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
+                <span className="h-2 min-w-[4rem] flex-1 overflow-hidden rounded-full bg-white dark:bg-white/15">
+                  <span className={`block h-full rounded-full ${total > budget ? 'bg-red-600' : 'bg-navy-900 dark:bg-white'}`} style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
                 </span>
-                <span className={total > budget ? 'text-red-600 font-medium dark:text-red-400' : ''}>{Math.round((total / budget) * 100)}%</span>
-              </span>
+                <span className={`font-semibold ${total > budget ? 'text-red-700 dark:text-red-300' : 'text-navy-900 dark:text-white'}`}>{Math.round((total / budget) * 100)}%</span>
+              </p>
             )}
-            {/* Import, Export and Print are named from xl up (`min-[1400px]:`
-                never compiled: the raw `dock` screen turns Tailwind's
-                arbitrary min-* variants off). */}
-              <div className="flex flex-wrap items-center gap-2 ml-auto">
-                <button className="btn-secondary btn-sm" onClick={() => setImportGrid(null)} title={t('ledger.importTitle')} aria-label={t('ledger.import')}><FileUp size={14} /><span className="hidden xl:inline">{t('ledger.import')}</span></button>
-                <button className="btn-secondary btn-sm" onClick={() => exportRows(sorted)} disabled={!visible.length} title={t('ledger.exportTitle')} aria-label={t('ledger.export')}><Download size={14} /><span className="hidden xl:inline">{t('ledger.export')}</span></button>
-                <button className="btn-secondary btn-sm" disabled={!visible.length} title={t('ledger.printTitle')} aria-label={t('ledger.print')} onClick={printKasBon}><Printer size={14} /><span className="hidden xl:inline">{t('ledger.print')}</span></button>
-                <button className="btn-primary btn-sm" onClick={() => setForm({})} title={t('ledger.newKasBonTitle')} data-kbd="new" aria-keyshortcuts="n"><Plus size={14} className="shrink-0" /> {t('ledger.newKasBon')}</button>
+          </>}
+          foot={<>
+            <div className="mt-4 flex flex-wrap items-center gap-2 dock:gap-2.5">
+              <div className="relative flex-1 min-w-[8rem]">
+                <Search size={15} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-300" />
+                <input
+                  ref={searchRef}
+                  data-kbd="search"
+                  aria-keyshortcuts="/"
+                  className="field !pl-9"
+                  placeholder={t('ledger.searchPlaceholder')}
+                  value={filters.q}
+                  onChange={e => setFilter('q', e.target.value)}
+                />
+                {filters.q && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-600 hover:text-navy-900 dark:text-slate-300 dark:hover:text-white" onClick={() => setFilter('q', '')} aria-label={t('ledger.clearSearch')}><X size={14} /></button>}
               </div>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-2 px-4 py-3 dock:gap-2.5">
-            <div className="relative flex-1 min-w-[7rem] dock:min-w-[8rem]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input
-                ref={searchRef}
-                data-kbd="search"
-                aria-keyshortcuts="/"
-                className="field !pl-8 !py-1.5"
-                placeholder={t('ledger.searchPlaceholder')}
-                value={filters.q}
-                onChange={e => setFilter('q', e.target.value)}
-              />
-              {filters.q && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-300" onClick={() => setFilter('q', '')} aria-label={t('ledger.clearSearch')}><X size={14} /></button>}
-            </div>
-            <PeriodPicker value={filters.period} onChange={p => setFilter('period', p)} />
-            {/* A search looks through every month: said under the filters
-                (the header said "all months" while the picker still read
-                December). Its own line at the end: in the row, it pushed the
-                selects onto a second line at 1440px. */}
-            {searching && (
-              <span role="status" className="order-last basis-full -mt-1 text-xs text-slate-500 dark:text-slate-400">{t('ledger.searchAllMonths', { period: periodLabel(filters.period) })}</span>
-            )}
-            {/* A deliberate 2-up grid below `sm:`, Group-by spanning the full
-               second row — the three selects used to each land alone on their
-               own full-width-looking line (auto-width inside a wrapped flex
-               row, with nothing beside them), every one a different width with
-               empty space trailing it. `sm:contents` drops this wrapper from
-               layout entirely from `sm:` up, so desktop is exactly as before:
-               each select flows inline in the filter bar's own flex-wrap row. */}
-            <div className="grid grid-cols-2 gap-2 w-full sm:contents">
-              <select className="field !w-full sm:!w-36 !py-1.5 text-xs" value={filters.group} onChange={e => setFilter('group', e.target.value)} aria-label={kind === 'production' ? t('ledger.columns.supplier') : t('ledger.columns.category')}>
+              <PeriodPicker value={filters.period} onChange={p => setFilter('period', p)} />
+              {/* A search looks through every month: said under the filters
+                  (the header said "all months" while the picker still read
+                  December). Its own line at the end: in the row, it pushed the
+                  selects onto a second line at 1440px. */}
+              {searching && (
+                <span role="status" className={`order-last basis-full ${HEAD_META}`}>{t('ledger.searchAllMonths', { period: periodLabel(filters.period) })}</span>
+              )}
+              <select className="field !w-36 !text-[0.8125rem]" value={filters.group} onChange={e => setFilter('group', e.target.value)} aria-label={kind === 'production' ? t('ledger.columns.supplier') : t('ledger.columns.category')}>
                 <option value="">{kind === 'production' ? t('ledger.allSuppliers') : t('ledger.allCategories')}</option>
                 {groupOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
-              <select className="field !w-full sm:!w-36 !py-1.5 text-xs" value={filters.order} onChange={e => setFilter('order', e.target.value)} aria-label={t('ledger.orderLink')}>
+              <select className="field !w-36 !text-[0.8125rem]" value={filters.order} onChange={e => setFilter('order', e.target.value)} aria-label={t('ledger.orderLink')}>
                 {orderChoices}
               </select>
-              <select className="field !w-full sm:!w-auto !py-1.5 text-xs col-span-2 sm:col-span-1" value={filters.groupBy} onChange={e => setFilter('groupBy', e.target.value as GroupBy)} aria-label={t('ledger.groupBy')}>
+              <select className="field !w-auto !text-[0.8125rem]" value={filters.groupBy} onChange={e => setFilter('groupBy', e.target.value as GroupBy)} aria-label={t('ledger.groupBy')}>
                 {groupByChoices}
               </select>
             </div>
-          </div>
-
-          {/* Spend per supplier/category: one slim row of pills that filter the
-             sheet, scrolling sideways past what fits instead of a grid of cards. */}
-          {groupTotals.length > 1 && (
-            <ScrollX className="px-3 py-2.5">
-              <div className="flex gap-1.5 w-max">
-                {groupTotals.slice(0, 12).map(([key, sum]) => {
-                  const on = filters.group === key
-                  const max = groupTotals[0][1] || 1
-                  const sp = kind === 'production' ? suppliers.find(x => x.id === Number(key)) : undefined
-                  const name = kind === 'production' ? supplierLabel(suppliers, Number(key)) : key || t('ledger.uncategorized')
-                  return (
-                    <button
-                      key={key || 'none'}
-                      onClick={() => setFilter('group', on ? '' : key)}
-                      aria-pressed={on}
-                      className={`relative shrink-0 flex items-center gap-2 rounded-full border pl-2.5 pr-3 py-1.5 text-xs overflow-hidden transition-colors ${on ? 'border-navy-900 bg-navy-50 dark:border-slate-300 dark:bg-white/10' : 'border-slate-200 hover:bg-slate-50 dark:border-navy-700 dark:hover:bg-white/5'}`}
-                      title={`${name} · ${on ? t('ledger.showAllAgain') : kind === 'production' ? t('ledger.onlyThisSupplier') : t('ledger.onlyThisCategory')}`}
-                    >
-                      {sp && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: CATEGORY_COLORS[sp.supplier_category] }} />}
-                      <span className="max-w-[11rem] truncate text-slate-600 dark:text-slate-300">{name}</span>
-                      <span className="font-mono tabular-nums text-navy-900 dark:text-slate-50">{formatRp(sum)}</span>
-                      {/* Its share of the biggest, as the old cards showed. */}
-                      <span aria-hidden className="absolute left-3 right-3 bottom-0.5 h-0.5 rounded-full bg-slate-100 dark:bg-white/10">
-                        <span className="block h-full rounded-full bg-navy-500 dark:bg-navy-300" style={{ width: `${(sum / max) * 100}%` }} />
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </ScrollX>
-          )}
-        </div>
+            {/* Spend per supplier/category, biggest first: one row of pills that
+               filter the sheet, scrolling sideways past what fits. */}
+            {groupTotals.length > 1 && (
+              <ScrollX className="-mx-5 -mb-1.5 mt-2.5 px-5 pb-1.5">
+                <div className="flex gap-2 w-max">
+                  {groupTotals.slice(0, 12).map(([key, sum]) => {
+                    const on = filters.group === key
+                    const look = kind === 'production' ? supplierLook(suppliers.find(x => x.id === Number(key))?.supplier_category) : expenseLook(key)
+                    const name = kind === 'production' ? supplierLabel(suppliers, Number(key)) : key || t('ledger.uncategorized')
+                    return (
+                      <button
+                        key={key || 'none'}
+                        type="button"
+                        onClick={() => setFilter('group', on ? '' : key)}
+                        aria-pressed={on}
+                        className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-500 dark:focus-visible:ring-gold-400 ${on ? 'bg-navy-900 text-white dark:bg-slate-100 dark:text-navy-950' : 'bg-white text-navy-900 hover:bg-white/70 dark:bg-white/10 dark:text-slate-50 dark:hover:bg-white/15'}`}
+                        title={`${name} · ${on ? t('ledger.showAllAgain') : kind === 'production' ? t('ledger.onlyThisSupplier') : t('ledger.onlyThisCategory')}`}
+                      >
+                        <PictureTile name={look.picture} look={look.look} size={30} className="!rounded-full" />
+                        <span className="max-w-[11rem] truncate">{name}</span>
+                        <span className="font-mono text-[0.8125rem] font-semibold tabular-nums">{formatRp(sum)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </ScrollX>
+            )}
+          </>} />
       </>)}
 
       {!visible.length ? (
@@ -1208,14 +1232,45 @@ export function Ledger({ kind, initial, title }: {
           {/* Ctrl+V means nothing on a phone. */}
           <p className="mt-3 text-xs">{isMobile ? t('qFinance.ledger.pasteTipTouch') : t('ledger.pasteTip')}</p>
         </div>
-      ) : isMobile ? shown.map(({ group, rows, folded }) => {
+      ) : monthsOnly ? (
+        <MonthSpends bar={kind === 'production' ? 'bg-gold-500' : 'bg-sky-600 dark:bg-sky-500'} onOpen={openMonth}
+          months={[...monthHeads.values()].map(m => ({ key: m.key, label: filters.period.mode === 'year' ? m.label.replace(/\s+\d{4}$/, '') : m.label, total: m.total, count: new Set(m.rows.map(r => r.header_id)).size }))} />
+      ) : isMobile ? <>{shown.map(({ group, rows, folded }) => {
         const month = monthHeads.get(group.key)
         const first = group.rows[0]
-        const isCollapsed = collapsed.has(group.key)
+        const open = isOpen(group.key)
         const others = otherCount.get(group.key) ?? 0
-        const toggleGroup = () => setCollapsed(c => { const n = new Set(c); if (n.has(group.key)) n.delete(group.key); else n.add(group.key); return n })
+        const toggleGroup = linesAsked ? undefined : () => setOpened(m => new Map(m).set(group.key, !open))
+        // One supplier for the whole Kas Bon: said once, on its own row.
+        const oneSupplier = kind === 'production' && byKasBon && group.rows.length > 1 && group.rows.every(r => r.supplier_id === first.supplier_id)
+        const count = { n: group.rows.length, label: t('ledger.lineCount', { count: group.rows.length }) }
+        const lines = rows.length > 0 && (
+          <ul>
+            {rows.map(r => {
+              const on = selected.has(r.id)
+              const before = prices.changed.get(r.id)
+              return (
+                <CostRow key={r.id} name={niceName(r.name || r.category)} amount={r.total}
+                  onClick={() => (selectMode ? toggle(r.id, false) : setEditing(r))} opens={selectMode ? undefined : 'dialog'} pressed={selectMode ? on : undefined}
+                  lead={selectMode ? (
+                    // A drawn box, not an <input> (a control inside a button); the button says pressed.
+                    <span aria-hidden className={`pointer-events-none flex h-5 w-5 items-center justify-center rounded-md border ${on ? 'border-navy-900 bg-navy-900 text-white dark:border-navy-500 dark:bg-navy-500' : 'border-slate-400 dark:border-slate-500'}`}>
+                      {on && <Check size={14} strokeWidth={3} />}
+                    </span>
+                  ) : <LinePicture row={r} suppliers={suppliers} />}
+                  meta={kind === 'production' ? `${r.qty.toLocaleString('id-ID')} ${r.unit.toLowerCase()} × ${formatRp(r.price)}` : r.name ? niceName(r.category) : undefined}
+                  move={before && <PriceMove price={r.price} before={before} />}
+                  note={[
+                    kind === 'production' && filters.groupBy !== 'group' && !oneSupplier && niceName(supplierLabel(suppliers, r.supplier_id)),
+                    !byKasBon && `${r.header_id}, ${formatDay(r.date, manyYears)}`,
+                    filters.groupBy !== 'order' && r.order_id,
+                  ].filter((x): x is string => !!x)} />
+              )
+            })}
+          </ul>
+        )
         return (
-          <section key={group.key || 'all'} className={folded ? 'mt-2' : 'mt-3'}>
+          <section key={group.key || 'all'} className={folded ? 'mt-2.5' : 'mt-3'}>
             {/* A month: closed it's a card of its own, open it's the heading
                 over its Kas Bons' cards. */}
             {month && (
@@ -1226,48 +1281,34 @@ export function Ledger({ kind, initial, title }: {
                 <ChevronDown size={18} aria-hidden className={`-mr-1 shrink-0 text-slate-500 transition-transform motion-reduce:transition-none dark:text-slate-400 ${folded ? '' : 'rotate-180'}`} />
               </button>
             )}
-            {!folded && <div className="soft-card overflow-hidden px-4 py-1.5">
-            {filters.groupBy !== 'none' && (byKasBon ? (
-              <PhoneListHeading name={niceName(first.description) || group.key} onClick={toggleGroup} expanded={!isCollapsed}
-                meta={[group.key, formatDay(first.date, manyYears), others > 0 && t(kind === 'production' ? 'ledger.moreOps' : 'ledger.moreBahan', { n: others }), isCollapsed && t('ledger.lineCount', { count: group.rows.length })].filter(Boolean).join(' · ')}
-                // A Kas Bon of one line says its total on that line.
-                amount={group.rows.length > 1 || isCollapsed ? formatRp(groupSum(group.rows)) : undefined}
-                add={selectMode ? undefined : { label: t('ledger.addLinesTo', { id: group.key }), run: () => setForm({ headerId: group.key }) }} />
+            {folded ? null : filters.groupBy === 'none' ? <div className="soft-card overflow-hidden py-1">{lines}</div> : byKasBon ? (
+              <CostCard count={count} open={open} onToggle={toggleGroup} amount={groupSum(group.rows)} name={niceName(first.description) || group.key}
+                lead={open ? undefined : <LinePicture row={group.rows.reduce((top, r) => (r.total > top.total ? r : top))} suppliers={suppliers} size={44} />}
+                meta={`${group.key} · ${formatDay(first.date, manyYears)}`}
+                foot={selectMode ? undefined : (
+                  <CostFoot id={group.key} onAdd={() => setForm({ headerId: group.key })} onHistory={() => setHistoryOf(group.key)}
+                    other={others > 0 ? { to: `${kind === 'production' ? '/operations' : '/production'}?period=${localDay(first.date).slice(0, 7)}&q=${encodeURIComponent(group.key)}`, label: t(kind === 'production' ? 'ledgerPhone.alsoOps' : 'ledgerPhone.alsoBahan', { count: others }) } : undefined} />
+                )}>
+                {oneSupplier && open && <p className="px-4 pt-2 text-sm text-slate-600 dark:text-slate-300">{niceName(supplierLabel(suppliers, first.supplier_id))}</p>}
+                {lines}
+              </CostCard>
             ) : (
-              <PhoneListHeading onClick={toggleGroup} expanded={!isCollapsed} amount={formatRp(groupSum(group.rows))} meta={t('ledger.lineCount', { count: group.rows.length })}
+              <CostCard count={{ ...count, n: 0 }} open={open} onToggle={toggleGroup} amount={groupSum(group.rows)} meta={count.label}
+                lead={filters.groupBy === 'order' ? undefined : (() => {
+                  const look = kind === 'production' ? supplierLook(suppliers.find(x => x.id === Number(group.key))?.supplier_category) : expenseLook(group.key)
+                  return <PictureTile name={look.picture} look={look.look} />
+                })()}
                 name={niceName(filters.groupBy === 'order' ? (group.key ? orderLabel(orders, group.key) : t('ledger.notLinkedToOrder'))
-                  : kind === 'production' ? supplierLabel(suppliers, Number(group.key)) : group.key || t('ledger.uncategorized'))} />
-            ))}
-            {rows.length > 0 && (
-              <PhoneList>
-                {rows.map(r => {
-                  const on = selected.has(r.id)
-                  const before = prices.changed.get(r.id)
-                  const colour = kind === 'production' ? colorFromText(supplierLabel(suppliers, r.supplier_id), r.name, catalogues) : undefined
-                  const design = kind === 'production' && !colour ? designFromText(designs, r.supplier_id, r.name) : undefined
-                  return (
-                    <PhoneRow key={r.id} name={niceName(r.name || r.category)} amount={formatRp(r.total)} className={on ? 'bg-navy-50 dark:bg-navy-800' : ''}
-                      onClick={() => (selectMode ? toggle(r.id, false) : setEditing(r))} opens={selectMode ? undefined : 'dialog'} pressed={selectMode ? on : undefined}
-                      lead={selectMode ? (
-                        // A drawn box, not an <input> (a control inside a button); the button says pressed.
-                        <span aria-hidden className={`pointer-events-none flex h-5 w-5 items-center justify-center rounded-md border ${on ? 'border-navy-900 bg-navy-900 text-white dark:border-navy-500 dark:bg-navy-500' : 'border-slate-400 dark:border-slate-500'}`}>
-                          {on && <Check size={14} strokeWidth={3} />}
-                        </span>
-                      ) : null}
-                      meta={<>{design && <DesignThumb design={design} className="mr-1.5 inline-flex h-5 w-5 rounded align-[-0.25rem]" />}{colour && <span aria-hidden className="mr-1.5 inline-block h-3 w-3 rounded-full align-[-0.0625rem] ring-1 ring-black/10 dark:ring-white/20" style={{ background: colour.hex }} />}{[
-                        ...(kind === 'production' ? [`${r.qty.toLocaleString('id-ID')} ${r.unit.toLowerCase()} × ${formatRp(r.price)}`, filters.groupBy !== 'group' && niceName(supplierLabel(suppliers, r.supplier_id))] : [filters.groupBy !== 'group' && r.name && niceName(r.category)]),
-                        !byKasBon && `${r.header_id}, ${formatDay(r.date, manyYears)}`,
-                        filters.groupBy !== 'order' && r.order_id,
-                      ].filter(Boolean).join(' · ')}</>}
-                      badge={before && <PriceMove price={r.price} before={before} />} />
-                  )
-                })}
-              </PhoneList>
+                  : kind === 'production' ? supplierLabel(suppliers, Number(group.key)) : group.key || t('ledger.uncategorized'))}>{lines}</CostCard>
             )}
-            </div>}
           </section>
         )
-      }) : (
+      })}
+        {/* Past the first few hundred lines (only ever a long search). */}
+        {flatShown.length >= limit && flatShown.length < visible.length && (
+          <button type="button" className="btn-secondary mt-3 w-full justify-center" onClick={() => setLimit(l => l + PAGE)}>{t('ledger.showMoreLeft', { n: visible.length - flatShown.length })}</button>
+        )}
+      </> : (
         <div className="card overflow-hidden">
           <div className="overflow-auto max-h-[70vh]">
             {/* table-layout:fixed only takes effect with a definite width; without
@@ -1374,6 +1415,11 @@ export function Ledger({ kind, initial, title }: {
                                 <ChevronRight size={14} className={`transition-transform ${isCollapsed ? '' : 'rotate-90'}`} />
                               </button>
                               {groupHeader(group.key, group.rows, true)}
+                              {byKasBon && (
+                                <button className="shrink-0 can-hover:opacity-0 group-hover/gh:opacity-100 focus-visible:opacity-100 text-slate-500 hover:text-navy-700 dark:text-slate-400" aria-haspopup="dialog" title={t('history.dialogTitle', { id: group.key })} aria-label={t('history.dialogTitle', { id: group.key })} onClick={() => setHistoryOf(group.key)}>
+                                  <History size={14} />
+                                </button>
+                              )}
                             </div>
                           </td>
                           {/* Clearer than it was, still lighter than each line's own bold Total
@@ -1415,14 +1461,14 @@ export function Ledger({ kind, initial, title }: {
               </div>
             )}
           </div>
-          <div className="flex items-center gap-4 px-4 py-2 border-t-2 border-slate-300 bg-slate-100 text-xs text-slate-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-400">
+          <div className="flex items-center gap-4 border-t border-slate-200 px-5 py-2.5 text-xs text-slate-600 dark:border-navy-700 dark:text-slate-300">
             <span className="flex-1 min-w-0">{selected.size ? t('ledger.selectionHint') : t('ledger.tableHint')}</span>
             {monthKeys.length > 1 && !q.trim() && (
               <button type="button" className="inline-flex shrink-0 items-center gap-1 font-medium text-navy-700 hover:text-navy-900 dark:text-slate-300 dark:hover:text-slate-50" onClick={foldAllMonths}>
                 {allFolded ? <ChevronsUpDown size={13} aria-hidden /> : <ChevronsDownUp size={13} aria-hidden />} {allFolded ? t('ledger.unfoldMonths') : t('ledger.foldMonths')}
               </button>
             )}
-            <div role="group" aria-label={t('ledger.density')} className="ml-auto inline-flex shrink-0 rounded-md border border-slate-300 bg-white p-0.5 dark:border-navy-600 dark:bg-navy-950">
+            <div role="group" aria-label={t('ledger.density')} className="ml-auto inline-flex shrink-0 seg !p-0.5">
               {(['comfortable', 'compact'] as const).map(d => (
                 <button
                   key={d}
@@ -1431,7 +1477,7 @@ export function Ledger({ kind, initial, title }: {
                   aria-pressed={density === d}
                   title={d === 'compact' ? t('ledger.densityCompact') : t('ledger.densityComfortable')}
                   aria-label={d === 'compact' ? t('ledger.densityCompact') : t('ledger.densityComfortable')}
-                  className={`rounded px-1.5 py-1 ${density === d ? 'bg-navy-900 text-white dark:bg-slate-200 dark:text-navy-950' : 'text-slate-500 hover:text-navy-800 dark:text-slate-400 dark:hover:text-slate-100'}`}
+                  className={`px-2 py-1 ${density === d ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 hover:text-navy-900 dark:text-slate-300 dark:hover:text-slate-50'}`}
                 >
                   {d === 'compact' ? <Rows3 size={14} /> : <Rows2 size={14} />}
                 </button>
@@ -1481,16 +1527,20 @@ export function Ledger({ kind, initial, title }: {
             <button className="btn-sm btn rounded-lg text-white/90 hover:bg-white/10" onClick={() => setDialog('order_id')}><Link2 size={13} /> {t('ledger.columns.order')}</button>
             <button className="btn-sm btn rounded-lg text-white/90 hover:bg-white/10" disabled={batch.isPending} onClick={() => duplicateRows(selectedRows)}><Copy size={13} /> {t('ledger.copy')}</button>
             <button className="btn-sm btn rounded-lg text-white/90 hover:bg-white/10" onClick={() => exportRows(selectedRows, t('ledger.exportSelectionSuffix'))}><Download size={13} /> {t('ledger.export')}</button>
+            {selectedKasBon && <button className="btn-sm btn rounded-lg text-white/90 hover:bg-white/10" aria-haspopup="dialog" onClick={() => setHistoryOf(selectedKasBon)}><History size={13} /> {t('history.open')}</button>}
             <button className="btn-sm btn rounded-lg text-red-200 hover:bg-red-500/20" onClick={() => setDialog('delete')}><Trash2 size={13} /> {t('common.delete')}</button>
             <button className="tap-square p-1.5 rounded-lg hover:bg-white/10" onClick={() => setSelected(new Set())} aria-label={t('ledger.clearSelection')}><X size={14} /></button>
           </div>
         </div>
       )}
 
+      {historyOf && <HistoryDialog kind="kas_bon" id={historyOf} onClose={() => setHistoryOf(null)} />}
       {form && (
         <KasBonForm kind={kind} headers={headers} suppliers={suppliers} orders={orders} categories={categories}
           headerId={form.headerId} lines={form.lines} orderId={form.orderId}
           defaultSupplierId={kind === 'production' && filters.group ? Number(filters.group) : undefined}
+          // A phone opens the one just saved, to see what went in.
+          onSaved={id => setOpened(m => new Map(m).set(id, true))}
           onClose={() => setForm(null)} />
       )}
       {importGrid !== undefined && (
@@ -1517,7 +1567,7 @@ export function Ledger({ kind, initial, title }: {
         />
       )}
       {editing && (
-        <LineEditor row={editing} before={prices.changed.get(editing.id)} suppliers={suppliers} orders={orders} categories={categories} saving={batch.isPending}
+        <LineEditor row={editing} before={prices.changed.get(editing.id)} suppliers={suppliers} orders={orders} saving={batch.isPending}
           onApply={(b, l) => apply(b, l, () => setEditing(null))}
           onDelete={() => setConfirmDeleteRow(editing)}
           onClose={() => setEditing(null)} />

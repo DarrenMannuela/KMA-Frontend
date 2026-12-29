@@ -22,11 +22,12 @@ export function BottomNav() {
           return (
             <li key={a.path} className="min-w-0 flex-1">
               <Link to={a.path} aria-current={on ? 'page' : undefined}
-                className={`flex h-full flex-col items-center justify-center gap-1 px-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-400 short:flex-row short:gap-2 short:text-xs ${on ? 'font-semibold text-navy-900 dark:text-white' : 'text-slate-500 active:text-navy-900 dark:text-slate-400 dark:active:text-white'}`}>
-                <span className="relative">
+                className={`flex h-full flex-col items-center justify-center gap-0.5 px-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-400 short:flex-row short:gap-2 short:text-xs ${on ? 'font-semibold text-navy-900 dark:text-white' : 'text-slate-500 active:text-navy-900 dark:text-slate-400 dark:active:text-white'}`}>
+                {/* The area it's on: a gold pill behind its icon. */}
+                <span className={`relative grid h-7 w-14 place-items-center rounded-full transition-colors short:w-10 ${on ? 'bg-gold-400 text-navy-950' : ''}`}>
                   <a.icon className="h-[1.375rem] w-[1.375rem]" strokeWidth={on ? 2.25 : 1.75} aria-hidden />
                   {/* The bell is on the dashboard: this says there's something new. */}
-                  {a.path === '/' && !on && unread.length > 0 && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white dark:ring-navy-900"><span className="sr-only">{t('notifications.unreadCount', { count: unread.length })}</span></span>}
+                  {a.path === '/' && !on && unread.length > 0 && <span className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white dark:ring-navy-900"><span className="sr-only">{t('notifications.unreadCount', { count: unread.length })}</span></span>}
                 </span>
                 <span className="max-w-full truncate leading-tight">{t(a.labelKey)}</span>
               </Link>

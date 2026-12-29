@@ -59,7 +59,7 @@ export function NotificationBell() {
       {/* One line even on a phone: the count is a small pill by the title
           and "Mark all as read" doesn't wrap (both used to fold onto two
           lines each). */}
-      <div className={`flex items-center gap-2 pr-2 py-1.5 min-h-[3.25rem] ${isMobile ? 'pl-5 pt-2.5' : 'pl-4 border-b border-slate-100 dark:border-navy-800'}`}>
+      <div className={`flex items-center gap-2 pr-2 py-1.5 min-h-[3.25rem] ${isMobile ? 'pl-5 pt-2.5' : 'pl-4 pt-2.5'}`}>
         <h2 className={`font-semibold text-navy-900 whitespace-nowrap dark:text-slate-50 ${isMobile ? 'text-lg' : 'text-sm'}`}>{t('notifications.title')}</h2>
         {count > 0 && (
           <span className="rounded-full bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-red-700 dark:bg-red-500/10 dark:text-red-300" title={t('notifications.unreadCount', { count })}>
@@ -135,7 +135,7 @@ export function NotificationBell() {
         )}
       </button>
       {open && !isMobile && (
-        <div role="dialog" aria-label={t('notifications.title')} className="absolute right-0 top-[calc(100%+8px)] z-40 w-[24rem] max-h-[70vh] overflow-y-auto bg-white rounded-xl border border-slate-200 shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] dark:bg-navy-900 dark:border-navy-700">
+        <div role="dialog" aria-label={t('notifications.title')} className="absolute right-0 top-[calc(100%+8px)] z-40 w-[24rem] max-h-[70vh] overflow-y-auto bg-white rounded-2xl border border-transparent shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)] dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] dark:bg-navy-900 dark:border-navy-700">
           {panel}
         </div>
       )}

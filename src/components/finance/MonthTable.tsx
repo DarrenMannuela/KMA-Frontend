@@ -127,9 +127,9 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
   }
 
   return (
-    <div className="-mx-4 -mb-4 overflow-x-auto dock:-mx-5 dock:-mb-5 rounded-b-xl" role="region" aria-label={t('financeOverview.monthByMonth', { year })} tabIndex={0}>
+    <div className="-mx-4 -mb-4 overflow-x-auto dock:-mx-5 dock:-mb-5 rounded-b-xl dock:rounded-b-3xl" role="region" aria-label={t('financeOverview.monthByMonth', { year })} tabIndex={0}>
       <table className="w-full text-sm">
-        <thead className="text-xs text-slate-600 border-slate-200 dock:border-b dark:text-slate-300 dark:border-navy-700">
+        <thead className="text-xs text-slate-600 dark:text-slate-300">
           <tr>
             <th className="py-2 pl-5 pr-1 md:pr-3 text-left font-semibold">{t('reports.month')}</th>
             <th className={head}>{t('financeCharts.invoiced')}</th>
@@ -140,14 +140,14 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
             {!narrow && <><th className={head}>{t('monthTable.margin')}</th><th className={head}>{t('financeCharts.paidIn')}</th><th className={`${head} !pr-5`}>{t('monthTable.cashLeft')}</th></>}
           </tr>
         </thead>
-        <tbody className="divide-slate-100 text-slate-700 dock:divide-y dark:divide-navy-800 dark:text-slate-300 [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
+        <tbody className="text-slate-700 dark:text-slate-300 [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
           {months.map(m => {
             const empty = !m.invoiced && !m.cost && !m.cashIn
             const isOpen = open.has(m.month)
             const name = monthLabel(year, m.month)
             return (
               <Fragment key={m.month}>
-                <tr className={selected === m.month ? 'bg-navy-50 dark:bg-navy-800' : ''}>
+                <tr className={selected === m.month ? 'bg-[#edf0fa] dark:bg-white/10' : 'dock:hover:bg-[#f4f6fb] dark:dock:hover:bg-white/5'}>
                   <td className="py-1 pl-2 pr-0 md:pr-1 whitespace-nowrap">
                     {empty
                       ? <span className="block py-1 pl-7 text-slate-500 dark:text-slate-400">{shortMonthLabel(m.month)}</span>
@@ -166,8 +166,8 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
             )
           })}
         </tbody>
-        <tfoot className="border-slate-300 bg-slate-100 dark:border-navy-600 dark:bg-white/5 dock:border-t-2 dock:bg-transparent dark:dock:bg-transparent [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
-          <tr className={`${strong} bg-slate-50 dark:bg-navy-950`}>
+        <tfoot className="bg-slate-100 dark:bg-white/5 [&_td:last-child]:!pr-4 md:[&_td:last-child]:!pr-5">
+          <tr className={strong}>
             <td className="py-2.5 pl-5 pr-3">{t('reports.total')}</td>
             {figures(total, { period: String(year), label: String(year) })}
           </tr>

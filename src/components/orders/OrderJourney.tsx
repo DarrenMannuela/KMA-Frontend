@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format, differenceInCalendarDays } from 'date-fns'
-import { CalendarClock, Check, CheckCircle2, ChevronDown, Factory, FileText, PackageCheck, Plus, Truck } from 'lucide-react'
+import { Banknote, CalendarClock, Check, CheckCircle2, ChevronDown, Factory, FileText, HandCoins, PackageCheck, Plus, Scissors, ShoppingBag, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { buktiKasHooks, deliveryHooks, productionHooks, operationHooks, useOrderRemainingItems } from '@/hooks'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
@@ -14,6 +14,15 @@ import { sheetParams } from '@/components/finance/ledgerParams'
 import { createForOrder } from '@/hooks/useCreateOnArrival'
 import { journeySteps, type StepKey, type StepState } from '@/utils/orderJourney'
 import type { Invoice } from '@/types'
+
+/** Each step's sign, and how it looks by where it stands. */
+const STEP_ICON: Record<StepKey, LucideIcon> = { order: ShoppingBag, dp: HandCoins, production: Scissors, delivery: Truck, payment: Banknote, pelunasan: Banknote }
+const STEP_LOOK: Record<StepState, string> = {
+  done: 'bg-navy-900 text-white dark:bg-slate-200 dark:text-navy-950',
+  now: 'bg-gold-500 text-navy-950',
+  late: 'bg-red-600 text-white',
+  todo: 'bg-slate-100 text-slate-500 dark:bg-navy-800 dark:text-slate-400',
+}
 
 /** A button that does the step: the first is the main one. */
 interface Action { label: string; icon: LucideIcon; run: () => void }
@@ -212,13 +221,6 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
     todo: 'bg-slate-200 dark:bg-white/15',
   }
 
-  const dot: Record<StepState, string> = {
-    done: 'bg-green-600 border-green-600 text-white dark:bg-green-500 dark:border-green-500',
-    now: 'bg-white border-navy-700 dark:bg-navy-900 dark:border-navy-200',
-    late: 'bg-white border-red-500 dark:bg-navy-900',
-    todo: 'bg-white border-slate-300 dark:bg-navy-900 dark:border-navy-600',
-  }
-
   // The steps one under another, each with its document: a phone's, once
   // opened.
   const list = (
@@ -233,30 +235,46 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
       ))}
     </ol>
   )
-  // A phone: how far along it is as a bar in as many parts as there are
-  // steps, the one thing to do next, and a button that does it. The steps
-  // themselves open from it.
+  // A phone: the steps as signs along a line, filled in as far as it has
+  // come; the one thing to do next, and a button that does it. The steps'
+  // details open from it. The card stands over the edge of the page's head.
   if (isMobile) {
     const heading = cancelledAt ? t('orderJourney.title') : current ? current.next : t('orderJourney.allDone')
+    const stateOf = (s: Step): StepState => (cancelledAt && s.state !== 'done' ? 'todo' : s.state)
     return (
-      <section className="pt-5" aria-label={t('orderJourney.title')}>
+      <section className={`soft-card relative px-4 pb-4 pt-4 ${cancelledAt ? 'mt-4' : '-mt-9'}`} aria-label={t('orderJourney.title')}>
         <button type="button" aria-expanded={shown} aria-controls="journey-steps" title={t('orderJourney.allSteps')} onClick={() => setShown(v => !v)}
-          className="-mx-2 block w-[calc(100%+1rem)] rounded-xl px-2 py-1 text-left outline-none active:bg-slate-50 focus-visible:ring-2 focus-visible:ring-navy-400 dark:active:bg-white/5">
-          <span aria-hidden className="flex gap-1">
-            {steps.map(s => <span key={s.key} className={`h-1.5 flex-1 rounded-full ${bar[cancelledAt && s.state !== 'done' ? 'todo' : s.state]}`} />)}
+          className="-mx-2 -mt-1 block w-[calc(100%+1rem)] rounded-2xl px-2 pb-1 pt-1.5 text-left outline-none active:bg-slate-50 focus-visible:ring-2 focus-visible:ring-navy-400 dark:active:bg-white/5">
+          <span aria-hidden className="grid auto-cols-fr grid-flow-col">
+            {steps.map((s, i) => {
+              const Icon = STEP_ICON[s.key], state = stateOf(s)
+              const line = (done: boolean) => (done ? 'bg-navy-900 dark:bg-slate-300' : 'bg-slate-200 dark:bg-white/15')
+              return (
+                <span key={s.key} data-step={state} className="relative flex flex-col items-center">
+                  {/* Half a line to each neighbour, dark up to where it is. */}
+                  {i > 0 && <span className={`absolute left-0 right-1/2 top-[1.1875rem] h-[3px] ${line(stateOf(steps[i - 1]) === 'done')}`} />}
+                  {i < steps.length - 1 && <span className={`absolute left-1/2 right-0 top-[1.1875rem] h-[3px] ${line(state === 'done')}`} />}
+                  <span className={`relative grid h-10 w-10 place-items-center rounded-full ${STEP_LOOK[state]} ${i === currentIndex && state !== 'late' ? 'step-pulse' : ''}`}>
+                    <Icon size={18} strokeWidth={2.25} />
+                    {state === 'done' && <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-emerald-600 text-white ring-2 ring-white dark:ring-navy-900"><Check size={9} strokeWidth={4} /></span>}
+                  </span>
+                  <span className={`mt-1.5 whitespace-nowrap text-xs ${i === currentIndex ? 'font-semibold text-navy-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'} ${steps.length > 4 ? '[@media(max-width:374px)]:hidden' : ''}`}>{s.label}</span>
+                </span>
+              )
+            })}
           </span>
-          <span className="mt-3 flex items-start gap-3">
-            <span className="block min-w-0 flex-1 text-[1.0625rem] font-semibold leading-6 text-navy-900 first-letter:uppercase dark:text-slate-50">{heading}</span>
+          <span className="mt-3.5 flex items-start gap-3">
+            <span className="block min-w-0 flex-1 text-[1.0625rem] font-bold leading-6 text-navy-900 first-letter:uppercase dark:text-slate-50">{heading}</span>
             <span className="sr-only">{t('orderJourney.allSteps')}</span>
             <ChevronDown size={18} aria-hidden className={`mt-1 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none dark:text-slate-500 ${shown ? 'rotate-180' : ''}`} />
           </span>
         </button>
-        {current && !shown && <p className="text-sm text-slate-500 dark:text-slate-400"><span className="font-medium text-slate-600 dark:text-slate-300">{current.label}</span> · {current.detail}</p>}
+        {current && !shown && <p className="text-sm text-slate-600 dark:text-slate-300"><span className="font-medium text-navy-900 dark:text-slate-100">{current.label}</span> · {current.detail}</p>}
         {shown && list}
         {current?.actions?.length ? (
           <div className="mt-4 flex flex-wrap gap-2">
             {current.actions.map((a, i) => (
-              <button key={a.label} type="button" onClick={a.run} className={`${i === 0 ? 'btn-primary basis-full' : 'btn-secondary flex-1'} justify-center`}>{a.label}</button>
+              <button key={a.label} type="button" onClick={a.run} className={`${i === 0 ? 'btn-primary basis-full' : 'btn-secondary flex-1'} justify-center`}><a.icon size={17} aria-hidden /> {a.label}</button>
             ))}
           </div>
         ) : null}
@@ -269,7 +287,7 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
     <section className="card p-5" aria-label={t('orderJourney.title')}>
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="font-semibold text-navy-900 dark:text-slate-50">{t('orderJourney.title')}</h2>
+          <h2 className="section-title">{t('orderJourney.title')}</h2>
           <p className={`text-sm ${current?.state === 'late' ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
             {cancelledAt ? t('orderJourney.cancelled', { date: format(new Date(cancelledAt), 'd MMM yyyy', { locale: dateLocale }) })
               : current ? t('orderJourney.nextStep', { step: current.next }) : t('orderJourney.allDone')}
@@ -290,14 +308,17 @@ export function OrderJourney({ orderId, orderDate, itemCount, dpInvoice, pelunas
       <ol id="journey-steps" className="grid auto-cols-fr grid-flow-col">
         {steps.map((s, i) => {
           const last = i === steps.length - 1
-          // The line to the next step is green once this one is done.
-          const line = s.state === 'done' ? 'bg-green-600 dark:bg-green-500' : 'bg-slate-200 dark:bg-navy-700'
+          const Icon = STEP_ICON[s.key]
+          const state: StepState = cancelledAt && s.state !== 'done' ? 'todo' : s.state
+          // The line to the next step is dark once this one is done.
+          const line = s.state === 'done' ? 'bg-navy-900 dark:bg-slate-300' : 'bg-slate-200 dark:bg-white/15'
           return (
             <li key={s.key} aria-current={i === currentIndex ? 'step' : undefined}
-              className="relative pr-4 pt-7">
-              {!last && <span aria-hidden className={`absolute left-4 right-0 top-[7px] h-0.5 ${line}`} />}
-              <span aria-hidden className={`absolute left-0 top-0 w-4 h-4 rounded-full border-[3px] flex items-center justify-center ${dot[s.state]}`}>
-                {s.state === 'done' && <Check size={9} strokeWidth={4} />}
+              className="relative pr-4 pt-[3.25rem]">
+              {!last && <span aria-hidden className={`absolute left-10 right-0 top-[1.125rem] h-[3px] ${line}`} />}
+              <span aria-hidden className={`absolute left-0 top-0 grid h-10 w-10 place-items-center rounded-full ${STEP_LOOK[state]}`}>
+                <Icon size={18} strokeWidth={2.25} />
+                {state === 'done' && <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-emerald-600 text-white ring-2 ring-white dark:ring-navy-900"><Check size={9} strokeWidth={4} /></span>}
               </span>
               <div className="text-sm font-semibold text-navy-900 dark:text-slate-50">
                 {s.label}

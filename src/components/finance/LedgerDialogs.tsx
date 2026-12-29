@@ -16,6 +16,10 @@ import { DesignPickerModal, DesignThumb } from './DesignPicker'
 import { designFromText, designLabel, designsFor } from '@/data/designs'
 import { onAmountPaste } from '@/utils/NumberFormat'
 import { priceMoveText } from './priceHistory'
+import { HistoryLine } from '@/components/history/History'
+import { CategoryPick } from './CategoryPick'
+import { KasBonFold } from './KasBonFold'
+import { LinePicture } from './LinePicture'
 
 /** Moves lines to another Kas Bon, or to a new one. */
 export function MoveDialog({ rows, headers, saving, onApply, onClose }: {
@@ -124,13 +128,12 @@ export function SetFieldDialog({ rows, field, suppliers, orders, categories, sav
 }
 
 /** Edits every field of one line (the phone layout's way to edit). */
-export function LineEditor({ row, before, suppliers, orders, categories, saving, onApply, onDelete, onClose }: {
+export function LineEditor({ row, before, suppliers, orders, saving, onApply, onDelete, onClose }: {
   row: LedgerRow
   /** The purchase before this one, when its price was another. */
   before?: LedgerRow
   suppliers: Supplier[]
   orders: Order[]
-  categories: string[]
   saving: boolean
   onApply: (batch: FinanceBatch, label: string) => void
   onDelete: () => void
@@ -164,6 +167,7 @@ export function LineEditor({ row, before, suppliers, orders, categories, saving,
   const design = lineDesigns.length ? designFromText(lineDesigns, v.supplier_id, v.name) : undefined
 
   const save = () => {
+    if (!prod && !v.category.trim()) return setError(t('ledger.typeCategory'))
     const order = v.order_id.trim().toUpperCase()
     if (order && !orders.some(o => o.id === order)) return setError(t('ledger.noOrder', { id: order }))
     const changes: [EditField, unknown][] = []
@@ -201,9 +205,9 @@ export function LineEditor({ row, before, suppliers, orders, categories, saving,
   return (
     <Modal title={t(prod ? 'ledger.lineEditorTitleBahan' : 'ledger.lineEditorTitleCost', { id: row.header_id })} onClose={onClose}>
       <Form onSubmit={save} className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label={t('ledger.kasBonDate')} required><input type="date" className="field" value={v.date} onChange={e => set({ date: e.target.value })} /></FormField>
-          <FormField label={t('ledger.kasBonDescription')}><input className="field" value={v.description} onChange={e => set({ description: e.target.value.toUpperCase() })} /></FormField>
+        <div className="flex items-center gap-3">
+          <LinePicture row={{ ...row, name: v.name, supplier_id: v.supplier_id, category: v.category }} suppliers={suppliers} size={48} />
+          <p className="min-w-0 font-mono text-2xl font-bold tracking-[-0.02em] text-navy-900 dark:text-white" aria-live="polite"><span className="sr-only">{t('ledger.columns.total')} </span>{formatRp(total)}</p>
         </div>
         {prod ? (
           <>
@@ -291,10 +295,10 @@ export function LineEditor({ row, before, suppliers, orders, categories, saving,
           </>
         ) : (
           <>
-            <FormField label={t('ledger.columns.category')} required>
-              <input className="field" list="line-categories" value={v.category} onChange={e => set({ category: e.target.value.toUpperCase() })} />
-              <datalist id="line-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
-            </FormField>
+            <div>
+              <p className="field-label">{t('ledger.columns.category')}</p>
+              <CategoryPick value={v.category} onChange={category => set({ category })} />
+            </div>
             <FormField label={t('ledger.columns.item')}><input className="field" value={v.name} onChange={e => set({ name: e.target.value.toUpperCase() })} /></FormField>
             <FormField label={t('ledger.columns.price')} required>
               <input className="field font-mono" inputMode="numeric" value={v.price ? Number(v.price).toLocaleString('id-ID') : ''} onChange={e => set({ price: e.target.value.replace(/\D/g, '').slice(0, 12) })} onPaste={onAmountPaste(d => set({ price: d.slice(0, 12) }))} />
@@ -305,8 +309,15 @@ export function LineEditor({ row, before, suppliers, orders, categories, saving,
           <input className="field font-mono" list="line-orders" value={v.order_id} onChange={e => set({ order_id: e.target.value.toUpperCase() })} />
           <datalist id="line-orders">{orders.filter(o => !o.cancelled_at).slice(-300).reverse().map(o => <option key={o.id} value={o.id}>{o.company ?? ''}</option>)}</datalist>
         </FormField>
-        <p className="text-sm text-slate-500 dark:text-slate-400">{t('ledger.columns.total')} <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{formatRp(total)}</span></p>
+        {/* The Kas Bon it's on, last: seldom what's being changed. */}
+        <KasBonFold id={row.header_id} date={v.date} description={v.description}>
+          <div className="space-y-3">
+            <FormField label={t('ledger.kasBonDate')} required><input type="date" className="field" value={v.date} onChange={e => set({ date: e.target.value })} /></FormField>
+            <FormField label={t('ledger.kasBonDescription')}><input className="field" value={v.description} onChange={e => set({ description: e.target.value.toUpperCase() })} /></FormField>
+          </div>
+        </KasBonFold>
         {error && <p role="alert" className="text-xs text-red-500 dark:text-red-400">{error}</p>}
+        <HistoryLine kind="kas_bon" id={row.header_id} />
         <div className="form-actions flex items-center gap-2 pt-1">
           {/* Save first, as in every form; Delete apart at the far end (the
               gap only on a computer: on a phone the three share the row). */}
