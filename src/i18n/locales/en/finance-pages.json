@@ -89,6 +89,7 @@
     "paidIn": "Paid in",
     "runningBalance": "Running balance",
     "nothingInPeriod": "Nothing in this period",
+    "cut": "The bar for {{months}} is cut short so the others can be read.",
     "lastYearWas": "Last year: {{word}} {{amount}}",
     "moreIn": "more in than out",
     "moreOut": "more out than in"

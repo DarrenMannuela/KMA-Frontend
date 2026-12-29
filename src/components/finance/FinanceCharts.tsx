@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { PictureTile } from '@/components/ui/PictureTile'
 import { useName } from '@/hooks/useName'
 import { formatRp } from '@/utils/money'
-import { shortRp } from './chartParts'
+import { COLORS, shortRp } from './chartParts'
 import type { CostLook } from './costPictures'
 
 /** Where the money went, the most first: each with its picture (as on
@@ -50,9 +50,23 @@ export function RankBars({ items, color, onSelect, empty, narrow = false }: {
   )
 }
 
+/** What an order or a client is worth, as long as its share of the biggest
+ *  (`max`), and in gold what its costs took out of that; red is what they
+ *  came to over it. The figures are beside it. */
+export function ValueBar({ value, costs, max, className = '' }: { value: number; costs: number; max: number; className?: string }) {
+  if (!value && !costs) return null
+  const parts = [[Math.min(costs, value), COLORS.production], [value - costs, COLORS.invoiced], [costs - value, COLORS.loss]] as const
+  return (
+    <span aria-hidden data-value-bar className={`flex h-2 gap-[2px] ${className}`} style={{ width: `${(Math.max(value, costs) / (max || 1)) * 100}%` }}>
+      {parts.map(([v, color]) => v > 0 && <span key={color} className="min-w-[3px] rounded-[2px] first:rounded-l-full last:rounded-r-full" style={{ flexGrow: v, flexBasis: 0, background: color }} />)}
+    </span>
+  )
+}
+
 /** One amount in its parts: a block as wide as each part's share, which is
- *  written on it where it fits, and every part with its amount under them. */
-export function SplitBar({ parts }: { parts: { key: string; label: string; value: number; color: string; whiteOn?: boolean }[] }) {
+ *  written on it where it fits, and every part with its amount under them.
+ *  `pair`: two parts, side by side in a narrow card. */
+export function SplitBar({ parts, pair = false }: { parts: { key: string; label: string; value: number; color: string; whiteOn?: boolean }[]; pair?: boolean }) {
   const total = parts.reduce((n, p) => n + p.value, 0)
   const some = parts.filter(p => p.value > 0)
   return (
@@ -69,12 +83,12 @@ export function SplitBar({ parts }: { parts: { key: string; label: string; value
           )
         })}
       </div>
-      <dl className="mt-3 grid gap-x-5 gap-y-1.5 sm:grid-cols-5 sm:gap-y-3">
+      <dl className={pair ? 'mt-2.5 grid grid-cols-2 gap-x-5' : 'mt-3 grid gap-x-5 gap-y-1.5 sm:grid-cols-5 sm:gap-y-3'}>
         {parts.map(p => (
-          <div key={p.key} className="flex items-baseline justify-between gap-3 text-sm sm:block sm:text-xs" title={formatRp(p.value)}>
+          <div key={p.key} className={pair ? 'text-xs' : 'flex items-baseline justify-between gap-3 text-sm sm:block sm:text-xs'} title={formatRp(p.value)}>
             <dt className="flex items-center gap-2 text-slate-600 dark:text-slate-300"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: p.color }} />{p.label}</dt>
-            <dd className={`whitespace-nowrap font-mono tabular-nums sm:mt-0.5 sm:text-base ${p.value ? 'font-semibold text-navy-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
-              <span className="sm:hidden">{formatRp(p.value)}</span><span className="hidden sm:inline">{shortRp(p.value)}</span>
+            <dd className={`whitespace-nowrap font-mono tabular-nums ${pair ? 'mt-0.5 text-base' : 'sm:mt-0.5 sm:text-base'} ${p.value ? 'font-semibold text-navy-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
+              {pair ? formatRp(p.value) : <><span className="sm:hidden">{formatRp(p.value)}</span><span className="hidden sm:inline">{shortRp(p.value)}</span></>}
             </dd>
           </div>
         ))}

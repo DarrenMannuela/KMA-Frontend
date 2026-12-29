@@ -34,7 +34,7 @@ import { PhoneFinanceHome, PhoneFinanceView, type FinanceNote } from '@/componen
 import {
   monthly, totals, cashFlow, receivables, orderStats, clientStats, countsInFinance, dueOn, AGING, budgetTotal, budgetUsage, budgetLabel, monthKey,
 } from '@/components/finance/financeStats'
-import { RankBars, SplitBar } from '@/components/finance/FinanceCharts'
+import { RankBars, SplitBar, ValueBar } from '@/components/finance/FinanceCharts'
 import { CashChart, MoneyChart } from '@/components/finance/MoneyChart'
 import { expenseLook, materialLook, supplierLook, type CostLook } from '@/components/finance/costPictures'
 import { MonthTable } from '@/components/finance/MonthTable'
@@ -100,9 +100,18 @@ const marginOf = (profit: number, value: number, costs: number) => (costs ? pct(
 // A jump of three times or more reads as "8×", not "703%" (see changeLabel):
 // against a nearly empty last year, the percentage was alarming noise.
 const delta = (now: number, before: number, t: TFunction) => {
-  if (!before) return null
+  if (!before || !now) return null
   const d = Math.round(((now - before) / Math.abs(before)) * 100)
   return t('qFinance.overview.vsLastYear', { arrow: d > 0 ? '▲' : d < 0 ? '▼' : '', change: changeLabel(Math.abs(d), d > 0) })
+}
+
+/** The same month or year a year before; of one that's still running, only as
+ *  far as today's date: January alone stood against the whole of last year. */
+const yearBefore = (p: Period): Period => {
+  const before = { ...p, year: p.year - 1 }, today = todayISODate()
+  const from = p.mode === 'year' ? `${p.year}-01-01` : `${p.year}-${String(p.month + 1).padStart(2, '0')}-01`
+  if (!today.startsWith(from.slice(0, p.mode === 'year' ? 4 : 7))) return before
+  return { ...before, mode: 'range', from: `${before.year}${from.slice(4)}`, to: `${before.year}${today.slice(4)}` }
 }
 
 const AGING_KEYS: Record<string, string> = {
@@ -186,7 +195,7 @@ export function FinancePage() {
   const months = useMemo(() => monthly(year, invoices, costs, buktiKas), [year, invoices, costs, buktiKas])
   const lastYear = useMemo(() => monthly(year - 1, invoices, costs, buktiKas), [year, invoices, costs, buktiKas])
   const tot = useMemo(() => totals(period, invoices, costs, buktiKas), [period, invoices, costs, buktiKas])
-  const prevT = useMemo(() => (period.mode === 'year' || period.mode === 'month' ? totals({ ...period, year: period.year - 1 }, invoices, costs, buktiKas) : null), [period, invoices, costs, buktiKas])
+  const prevT = useMemo(() => (period.mode === 'year' || period.mode === 'month' ? totals(yearBefore(period), invoices, costs, buktiKas) : null), [period, invoices, costs, buktiKas])
   const flow = useMemo(() => cashFlow(period, invoices, costs, [...costs.map(c => localDay(c.date)), ...invoices.map(i => localDay(i.tanggal)), ...buktiKas.map(b => localDay(b.date))], buktiKas), [period, invoices, costs, buktiKas])
   const open = useMemo(() => receivables(invoices, orders, clients, undefined, buktiKas), [invoices, orders, clients, buktiKas])
   // A WhatsApp reminder for a late invoice, to its client's main contact.
@@ -327,7 +336,7 @@ export function FinancePage() {
   const monthTable = <MonthTable year={year} months={months} lastYear={lastYear} costs={costs} suppliers={suppliers} selected={selectedMonth} />
   const moneyMonths = months.map((m, i) => ({
     label: shortMonthLabel(m.month), name: monthLabel(year, m.month), invoiced: m.invoiced, unpaid: m.unpaid, production: m.production, operations: m.operation,
-    lastYearProfit: lastYear[i].invoiced || lastYear[i].cost ? lastYear[i].profit : undefined,
+    lastYear: lastYear[i].invoiced || lastYear[i].cost ? { invoiced: lastYear[i].invoiced, spent: lastYear[i].cost } : undefined,
   }))
   const cashChart = <CashChart key={periodLabel(period)} data={flow} upTo={flow.filter(b => b.start <= todayISODate()).length - 1} />
   const whereTools = (
@@ -339,6 +348,14 @@ export function FinancePage() {
   )
   const whereBody = (
     <>
+      {tot.cost > 0 && (
+        <div className="mb-3 px-2">
+          <SplitBar pair parts={[
+            { key: 'production', label: t('common.production'), value: tot.production, color: COLORS.production },
+            { key: 'operations', label: t('common.operations'), value: tot.operation, color: COLORS.operations },
+          ]} />
+        </div>
+      )}
       <RankBars
         narrow={wide && monthView === 'chart'}
         items={where}
@@ -416,6 +433,10 @@ export function FinancePage() {
       )}
     </>
   )
+  // The bars' two colours: what an order is worth, and what of it went on costs.
+  const swatch = (color: string) => <span aria-hidden className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] align-[-1px]" style={{ background: color }} />
+  const barKey = <p className="flex gap-4 pb-1 pt-2.5 text-sm text-slate-600 dark:text-slate-300">{([['value', COLORS.invoiced], ['costs', COLORS.production]] as const).map(([k, color]) => <span key={k}>{swatch(color)}{t(`financeOverview.columns.${k}`)}</span>)}</p>
+  const most = (list: { value: number; costs: number }[]) => Math.max(...list.map(x => Math.max(x.value, x.costs)))
   const clientsBody = (
     !byClient.length ? <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('financeOverview.noOrdersInPeriod')}</p> : (
       <>
@@ -424,17 +445,20 @@ export function FinancePage() {
             {(showAllClients ? byClient : byClient.slice(0, preview(byClient.length))).map(c => (
               <PhoneRow key={c.key} to={c.clientId != null ? `/clients/${c.clientId}` : undefined} name={nameOf(c.name)} amount={shortRp(c.value)}
                 meta={<>{t('financePhone.orders', { count: c.orders })} · {madeOf(c.profit, c.value, c.costs)}</>}
-                badge={c.outstanding > 0 ? t('financePhone.owes', { amount: shortRp(c.outstanding) }) : null} />
+                badge={c.outstanding > 0 ? t('financePhone.owes', { amount: shortRp(c.outstanding) }) : null}>
+                <ValueBar className="mt-2" value={c.value} costs={c.costs} max={most(byClient)} />
+              </PhoneRow>
             ))}
           </Rows>
         ) : (
         <ScrollX>
         <table className="kma-table text-xs [&_td]:!px-2 [&_th]:!px-2 [&_td]:whitespace-nowrap">
-          <thead><tr><th>{t('common.client')}</th><th className="!text-right">{t('financeOverview.columns.orders')}</th><th className="!text-right">{t('financeOverview.columns.value')}</th><th className="!text-right">{t('financeOverview.columns.costs')}</th><th className="!text-right">{t('common.profit')}</th><th className="!text-right">{t('financeOverview.columns.owed')}</th></tr></thead>
+          <thead><tr><th>{t('common.client')}</th><td aria-hidden /><th className="!text-right">{t('financeOverview.columns.orders')}</th><th className="!text-right">{swatch(COLORS.invoiced)}{t('financeOverview.columns.value')}</th><th className="!text-right">{swatch(COLORS.production)}{t('financeOverview.columns.costs')}</th><th className="!text-right">{t('common.profit')}</th><th className="!text-right">{t('financeOverview.columns.owed')}</th></tr></thead>
           <tbody>
             {(showAllClients ? byClient : byClient.slice(0, preview(byClient.length))).map(c => (
               <tr key={c.key} className={c.clientId != null ? 'cursor-pointer' : ''} onClick={() => c.clientId != null && navigate(`/clients/${c.clientId}`)}>
                 <td className="font-medium truncate max-w-[20rem]">{c.name}</td>
+                <td aria-hidden className="w-2/5 min-w-[6rem]"><ValueBar value={c.value} costs={c.costs} max={most(byClient)} /></td>
                 <td className="!text-right">{c.orders}</td>
                 <td className="!text-right font-mono tabular-nums" title={formatRp(c.value)}>{shortRp(c.value)}</td>
                 <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400" title={c.costs ? formatRp(c.costs) : undefined}>{c.costs ? shortRp(c.costs) : <span className="text-amber-700 text-xs dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
@@ -461,17 +485,20 @@ export function FinancePage() {
           <Rows phone={isMobile}>
             {(showAllOrders ? periodStats : periodStats.slice(0, preview(periodStats.length))).map(s => (
               <PhoneRow key={s.order.id} to={`/orders/${encodeURIComponent(s.order.id)}`} name={nameOf(s.client)} amount={shortRp(s.value)}
-                meta={<>{s.order.id} · {s.order.cancelled_at ? t('orderStage.stages.cancelled') : madeOf(s.profit, s.value, s.costs)}</>} />
+                meta={<>{s.order.id} · {s.order.cancelled_at ? t('orderStage.stages.cancelled') : madeOf(s.profit, s.value, s.costs)}</>}>
+                <ValueBar className="mt-2" value={s.value} costs={s.costs} max={most(periodStats)} />
+              </PhoneRow>
             ))}
           </Rows>
         ) : (
         <ScrollX>
         <table className="kma-table text-xs [&_td]:!px-2 [&_th]:!px-2 [&_td]:whitespace-nowrap">
-          <thead><tr><th>{t('financeOverview.columns.order')}</th><th className="!text-right">{t('financeOverview.columns.value')}</th><th className="!text-right">{t('financeOverview.columns.costs')}</th><th className="!text-right">{t('common.profit')}</th><th className="!text-right">{t('financeOverview.columns.paid')}</th></tr></thead>
+          <thead><tr><th>{t('financeOverview.columns.order')}</th><td aria-hidden /><th className="!text-right">{swatch(COLORS.invoiced)}{t('financeOverview.columns.value')}</th><th className="!text-right">{swatch(COLORS.production)}{t('financeOverview.columns.costs')}</th><th className="!text-right">{t('common.profit')}</th><th className="!text-right">{t('financeOverview.columns.paid')}</th></tr></thead>
           <tbody>
             {(showAllOrders ? periodStats : periodStats.slice(0, preview(periodStats.length))).map(s => (
               <tr key={s.order.id} className="cursor-pointer" onClick={() => navigate(`/orders/${encodeURIComponent(s.order.id)}`)}>
                 <td><span className="font-mono text-xs">{s.order.id}</span> <span className="text-xs text-slate-500 truncate dark:text-slate-400">{s.client}{s.order.cancelled_at ? ` · ${t('orderStage.stages.cancelled')}` : ''}</span></td>
+                <td aria-hidden className="w-2/5 min-w-[6rem]"><ValueBar value={s.value} costs={s.costs} max={most(periodStats)} /></td>
                 <td className="!text-right font-mono tabular-nums" title={formatRp(s.value)}>{shortRp(s.value)}</td>
                 <td className="!text-right font-mono tabular-nums text-slate-500 dark:text-slate-400" title={s.costs ? formatRp(s.costs) : undefined}>{s.costs ? shortRp(s.costs) : <span className="text-amber-700 text-xs dark:text-amber-400" title={t('financeOverview.noKasBonLinked')}>{t('financeOverview.noneLinked')}</span>}</td>
                 <td className={`!text-right font-mono tabular-nums ${profitTone(s.profit, s.costs)}`} title={formatRp(s.profit)}>{shortRp(s.profit)} {s.costs > 0 && <span className="text-[11px] text-slate-500 dark:text-slate-400">{pct(s.profit, s.value)}</span>}</td>
@@ -539,12 +566,12 @@ export function FinancePage() {
           )}
           {view === 'clients' && (
             <PhoneFinanceView title={t('financePhone.byClient')} period={picker} amount={formatRp(value)} note={`${t('orderCosts.orderValue')} · ${t('financePhone.clients', { count: byClient.length })}`}>
-              <div className={wide}>{clientsBody}</div>
+              <div className={wide}>{byClient.length > 0 && barKey}{clientsBody}</div>
             </PhoneFinanceView>
           )}
           {view === 'orders' && (
             <PhoneFinanceView title={t('financePhone.byOrder')} period={picker} amount={formatRp(value)} note={`${t('orderCosts.orderValue')} · ${t('financePhone.orders', { count: periodStats.length })}`}>
-              <div className={wide}>{ordersBody}</div>
+              <div className={wide}>{periodStats.length > 0 && barKey}{ordersBody}</div>
             </PhoneFinanceView>
           )}
         </div>
@@ -624,7 +651,7 @@ export function FinancePage() {
 
       {/* The two charts on the left; what needs doing and where the money
           goes beside them. The months as a table need the whole width. */}
-      <div className={`flex flex-col gap-5 xl:grid xl:items-start ${byChart ? 'xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:grid-cols-[minmax(0,1fr)_25rem]' : 'xl:grid-cols-2'}`}>
+      <div className={`flex flex-col gap-5 xl:grid ${byChart ? 'xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:grid-cols-[minmax(0,1fr)_25rem]' : 'xl:grid-cols-2'}`}>
         <div className={byChart ? 'contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5' : 'contents'}>
           <Card
             id="months"
@@ -641,7 +668,7 @@ export function FinancePage() {
               />
             ) : monthTable}
           </Card>
-          <Card id="cash" className="order-4" title={t('financeOverview.cashInOut', { period: periodLabel(period) })}>
+          <Card id="cash" className="order-4 xl:flex-1" title={t('financeOverview.cashInOut', { period: periodLabel(period) })}>
             {cashChart}
           </Card>
         </div>
@@ -679,7 +706,7 @@ export function FinancePage() {
               <p className="flex items-center gap-2 py-3 text-sm text-green-700 dark:text-green-400"><CheckCircle2 size={16} /> {t('financeOverview.nothingNeedsAttention')}</p>
             )}
           </Card>
-          <Card id="where" className="order-3 [&>div:last-child]:px-3" title={t('financeOverview.whereMoneyGoes')} actionsFullOnPhone actions={whereTools}>{whereBody}</Card>
+          <Card id="where" className="order-3 xl:flex-1 [&>div:last-child]:px-3" title={t('financeOverview.whereMoneyGoes')} actionsFullOnPhone actions={whereTools}>{whereBody}</Card>
         </div>
       </div>
 

@@ -85,6 +85,7 @@
     "paidIn": "Diterima",
     "runningBalance": "Saldo berjalan",
     "nothingInPeriod": "Tidak ada data pada periode ini",
+    "cut": "Batang {{months}} dipotong supaya yang lain tetap terbaca.",
     "lastYearWas": "Tahun lalu {{word}} {{amount}}",
     "moreIn": "lebih banyak masuk",
     "moreOut": "lebih banyak keluar"
