@@ -12,6 +12,7 @@ import { groupDigits, onAmountPaste } from '@/utils/NumberFormat'
 import { markSaved } from '@/utils/markSaved'
 import { LoadingState, ErrorState } from '@/components/ui/Page'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { backToList } from '@/hooks/useListView'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { orderHooks, itemHooks, clientItemHooks, clientItemPriceHooks, useOrderRemainingItems, useOrderStandings, useShippedWarning, useOrderDeleteMessage, buktiKasHooks, quotationHooks, clientContactHooks, useItemPhotos } from '@/hooks'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
@@ -824,7 +825,7 @@ export function OrderDetailPage() {
       {confirmDeleteOrder && (
         <ConfirmDialog
           message={`${deleteMessage(order.id)} ${t('common.canUndoAfter')}`}
-          onConfirm={() => { setConfirmDeleteOrder(false); navigate('/orders'); delOrder.mutate(order.id) }}
+          onConfirm={() => { setConfirmDeleteOrder(false); navigate(backToList('/orders')); delOrder.mutate(order.id) }}
           onCancel={() => setConfirmDeleteOrder(false)}
         />
       )}
@@ -833,7 +834,7 @@ export function OrderDetailPage() {
   if (isMobile) {
     return (
       <div className="px-4 pb-8">
-        <PhoneBar title={order.id} back={{ to: '/orders', label: t('orders.backToOrders') }}>
+        <PhoneBar title={order.id} back={{ to: backToList('/orders'), label: t('orders.backToOrders') }}>
           <ActionMenu label={t('common.actions')}>{menu}</ActionMenu>
         </PhoneBar>
         <PhoneOrderHead order={order} look={standing ? STAGE_LOOK[standing.stage].look : null} picture={mostlyOf(orderItems)} total={total} pieces={orderItems.reduce((n, i) => n + i.amount, 0)}
@@ -875,7 +876,7 @@ export function OrderDetailPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-5">
-      <HeadPanel look={Stage ? Stage.look : 'sand'} picture={mostlyOf(orderItems)} back={{ run: () => navigate('/orders'), label: t('orders.backToOrders') }}
+      <HeadPanel look={Stage ? Stage.look : 'sand'} picture={mostlyOf(orderItems)} back={{ run: () => navigate(backToList('/orders')), label: t('orders.backToOrders') }}
         // What can be done with the order as a whole; behind one button where
         // there isn't room for them all beside its details. Cancel stays quiet
         // until pointed at: it still asks first.

@@ -4,6 +4,7 @@ import { CalendarClock, Check, Package, PackageCheck, Printer, Pencil, MapPin, T
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { deliveryHooks, deliveryItemHooks, orderHooks } from '@/hooks'
+import { backToList } from '@/hooks/useListView'
 import { usePocket } from '@/hooks/usePocket'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { useDeliveryDate } from '@/hooks/useDeliveryDate'
@@ -101,7 +102,7 @@ export function DeliveryDetailPage() {
     )}
     {deleting && (
       <ConfirmDialog message={`${t('delivery.deleteConfirm', { id: delivery.id })} ${t('common.canUndoAfter')}`}
-        onConfirm={() => { setDeleting(false); navigate('/delivery'); del.mutate(delivery.id) }}
+        onConfirm={() => { setDeleting(false); navigate(backToList('/delivery')); del.mutate(delivery.id) }}
         onCancel={() => setDeleting(false)} />
     )}
   </>)
@@ -113,7 +114,7 @@ export function DeliveryDetailPage() {
     const phone = delivery.phone_number
     return (
       <div className="px-4 pb-8">
-        <PhoneBar title={delivery.id} back={{ to: '/delivery', label: t('delivery.backToDelivery') }}>
+        <PhoneBar title={delivery.id} back={{ to: backToList('/delivery'), label: t('delivery.backToDelivery') }}>
           <button type="button" className="bar-btn" onClick={print} aria-label={t('delivery.print')} title={t('delivery.print')}><Printer size={21} strokeWidth={1.75} aria-hidden /></button>
           <ActionMenu label={t('common.actions')}>
             <button type="button" className="menu-item" onClick={() => setEditing(true)}><Pencil aria-hidden /> {t('delivery.formTitleEdit')}</button>
@@ -159,7 +160,7 @@ export function DeliveryDetailPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-5">
-      <HeadPanel look={look ?? 'sky'} lead={delivery.date && <DateLeaf date={delivery.date} />} back={{ run: () => navigate('/delivery'), label: t('delivery.backToDelivery') }}
+      <HeadPanel look={look ?? 'sky'} lead={delivery.date && <DateLeaf date={delivery.date} />} back={{ run: () => navigate(backToList('/delivery')), label: t('delivery.backToDelivery') }}
         // The address, contact, company and the rest are changed from here,
         // without going back to the list for it.
         actions={<>

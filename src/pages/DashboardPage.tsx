@@ -8,6 +8,8 @@ import { ShoppingBag, Truck, Factory, Users, ArrowUpRight, Package, Receipt, Mes
 import { Link, useNavigate } from 'react-router-dom'
 import { CREATE_STATE } from '@/hooks/useCreateOnArrival'
 import { TodoCard } from '@/components/dashboard/TodoCard'
+import { ReminderCard } from '@/components/dashboard/ReminderCard'
+import { TodayCard } from '@/components/dashboard/TodayCard'
 import { PhoneDashboard } from '@/components/dashboard/PhoneDashboard'
 import { MiniTrend } from '@/components/dashboard/MiniTrend'
 import { TONE_TEXT, useBoxWidth, useMonthReadout, type Delta, type Tone } from '@/components/dashboard/trend'
@@ -17,7 +19,7 @@ import { orderHooks, deliveryHooks, productionHooks, operationHooks, invoiceHook
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { format, differenceInCalendarDays } from 'date-fns'
 import { isInMonth, localDay } from '@/utils/MonthUtils'
-import { MonthsChart, MonthsLegend } from '@/components/finance/FinanceCharts'
+import { MoneyChart } from '@/components/finance/MoneyChart'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Order, Invoice, ProductionRow, OperationRow } from '@/types'
 import { invoiceTypeTag } from '@/utils/invoiceType'
@@ -255,7 +257,7 @@ export function DashboardPage() {
     return {
       label: format(m, 'MMM', { locale: dateLocale }),
       name: format(m, 'MMMM yyyy', { locale: dateLocale }),
-      paid: inv.filter(i => i.status === 'paid').reduce((n, i) => n + invoiceAmountDue(i), 0),
+      invoiced: inv.reduce((n, i) => n + invoiceAmountDue(i), 0),
       unpaid: inv.filter(i => i.status !== 'paid').reduce((n, i) => n + invoiceAmountDue(i), 0),
       production: (safeProductions as ProductionRow[]).filter(p => isInMonth(p.date, y, mo)).reduce((n, p) => n + p.price * p.amount, 0),
       operations: (safeOperations as OperationRow[]).filter(o => isInMonth(o.date, y, mo)).reduce((n, o) => n + o.price, 0),
@@ -347,7 +349,7 @@ export function DashboardPage() {
         rows={[
           { key: 'orders', label: t('sidebar.ordersGroup'), value: String(ordersThisMonth), trend: perMonth(liveOrders, o => o.date, () => 1), format: String, delta: delta(ordersThisMonth, ordersLastMonth, 'good', { count: true }) },
           { key: 'deliveries', label: t('sidebar.delivery'), value: String(deliveriesThisMonth), trend: perMonth(deliveries, d => d.date, () => 1), format: String, delta: delta(deliveriesThisMonth, deliveriesLastMonth, 'good', { count: true }) },
-          { key: 'invoiced', label: t('financeCharts.invoiced'), value: formatRp(invoicedThisMonthTotal), trend: monthsMoney.map(m => m.paid + m.unpaid), format: formatRp, delta: delta(invoicedThisMonthTotal, invoicedLastMonth, 'good', rp) },
+          { key: 'invoiced', label: t('financeCharts.invoiced'), value: formatRp(invoicedThisMonthTotal), trend: monthsMoney.map(m => m.invoiced), format: formatRp, delta: delta(invoicedThisMonthTotal, invoicedLastMonth, 'good', rp) },
           { key: 'costs', label: t('dashboard.costsCategory'), value: formatRp(costThisMonthTotal), trend: monthsMoney.map(m => m.production + m.operations), format: formatRp, delta: delta(costThisMonthTotal, prodLastMonth + opsLastMonth, 'bad', rp),
             note: costThisMonthTotal ? `${t('common.production')} ${rpNoBreak(prodCostThisMonth)} · ${t('common.operations')} ${rpNoBreak(opsCostThisMonth)}` : undefined },
         ]}
@@ -359,8 +361,11 @@ export function DashboardPage() {
     <div className="p-4 md:p-6 space-y-6">
 
       {/* ── What's waiting, first: the day's to-dos from every order's
-           next step (a quiet line when there's nothing). ─────────────── */}
-      <TodoCard orders={safeOrders as Order[]} />
+           next step (one line when there's nothing), and today. ──────── */}
+      <TodoCard orders={safeOrders as Order[]} beside={<TodayCard orders={safeOrders as Order[]} deliveries={deliveries} invoices={safeInvoices as Invoice[]} />} />
+
+      {/* ── What someone wrote down to follow up. ───────────── */}
+      <ReminderCard orders={safeOrders as Order[]} />
 
       {/* ── KPI row ─────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
@@ -545,19 +550,11 @@ export function DashboardPage() {
         {/* Right column: this month in one chart, then shortcuts */}
         <div className="flex flex-col gap-4">
           <section className="soft-card p-5 fade-up delay-1">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-2">
               <h2 className="font-bold text-navy-900 text-base truncate dark:text-white">{t('dashboardChart.title')}</h2>
               <Link to="/finance" className="gold-link -my-2 ml-auto">{t('dashboard.yearly')}</Link>
             </div>
-            <p className="text-xs text-slate-500 mb-3 dark:text-slate-400">
-              {t('dashboardChart.thisMonth', { month: format(now, 'MMMM', { locale: dateLocale }) })}{' '}
-              <span className={`font-semibold tabular-nums ${profitThisMonth >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                {profitThisMonth >= 0 ? t('common.profit') : t('common.loss')} {formatRp(Math.abs(profitThisMonth))}
-              </span>
-            </p>
-            <MonthsChart data={monthsMoney} />
-            <div className="mt-3"><MonthsLegend /></div>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t('dashboardChart.hint')}</p>
+            <MoneyChart data={monthsMoney} height={210} />
           </section>
 
           <section className="soft-card p-5 fade-up delay-2">

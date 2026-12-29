@@ -81,8 +81,6 @@
   "financeCharts": {
     "invoiced": "Invoiced",
     "spent": "Spent",
-    "lastYear": "Last year",
-    "profitLastYear": "Profit last year",
     "trendAria": "Invoiced, spent and profit by month",
     "cashAria": "Cash in and out",
     "in": "In",
@@ -90,7 +88,10 @@
     "balance": "Balance",
     "paidIn": "Paid in",
     "runningBalance": "Running balance",
-    "nothingInPeriod": "Nothing in this period"
+    "nothingInPeriod": "Nothing in this period",
+    "lastYearWas": "Last year: {{word}} {{amount}}",
+    "moreIn": "more in than out",
+    "moreOut": "more out than in"
   },
   "buktiKas": {
     "loading": "Loading Bukti Kas…",

@@ -1,10 +1,14 @@
-import type { TFunction } from 'i18next'
 import i18n from '@/i18n/config'
 
-/* What the Finance charts (FinanceCharts.tsx) share with the pages that use
- * them: their colours, short Rupiah, and the legends' entries. */
+/* What the money charts share: their colours, short Rupiah, axis steps and
+ * the shape of a bar. A colour means the same thing in every one of them:
+ * navy is what's invoiced (lighter while it's unpaid), gold what's spent on
+ * production, sky what's spent on operations, green cash in. */
 
-export const COLORS = { invoiced: 'var(--chart-invoiced)', cost: '#f59e0b', profit: '#16a34a', loss: '#dc2626', lastYear: '#94a3b8', cashIn: '#16a34a', cashOut: '#ef4444', balance: 'var(--chart-balance)' }
+export const COLORS = {
+  invoiced: 'var(--chart-invoiced)', unpaid: 'var(--chart-unpaid)', production: 'var(--chart-production)', operations: 'var(--chart-operations)',
+  cashIn: 'var(--chart-in)', cashOut: 'var(--chart-production)', balance: 'var(--chart-balance)',
+}
 
 /** Rupiah in a few characters, the way it's said: 450 rb, 12,5 jt, 1,2 M
  *  in Indonesian; 450K, 12.5M, 1.2B in English, where "4,2 M" read as 4.2
@@ -23,15 +27,25 @@ export function shortRp(v: number): string {
   return `${sign}${a}`
 }
 
-export const trendLegend = (t: TFunction) => [
-  { label: t('financeCharts.invoiced'), color: COLORS.invoiced },
-  { label: t('financeCharts.spent'), color: COLORS.cost },
-  { label: t('common.profit'), color: COLORS.profit, line: true },
-  { label: t('financeCharts.profitLastYear'), color: COLORS.lastYear, dashed: true },
-]
+/** Round axis steps: 1, 2 or 5 × a power of ten. The last one always reaches
+ *  `max`, so nothing is drawn over the top of the chart. */
+export function niceTicks(min: number, max: number, count = 4): number[] {
+  const raw = (max - min || 1) / count
+  const pow = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 5, 10].map(m => m * pow).find(s => s >= raw) ?? raw
+  const ticks: number[] = []
+  for (let i = Math.floor(min / step); i <= Math.ceil(max / step); i++) ticks.push(Math.round(i * step))
+  return ticks
+}
 
-export const cashLegend = (t: TFunction) => [
-  { label: t('financeCharts.paidIn'), color: COLORS.cashIn },
-  { label: t('financeCharts.spent'), color: COLORS.cashOut },
-  { label: t('financeCharts.runningBalance'), color: COLORS.balance, line: true },
-]
+/** A bar from the baseline `base` to `end` (up or down), its far end rounded;
+ *  one that's there at all is at least 1.5px. */
+export function barTo(x: number, w: number, base: number, end: number, rounded: boolean) {
+  if (end === base) return ''
+  const up = end < base
+  const h = Math.max(1.5, Math.abs(end - base))
+  const to = up ? base - h : base + h
+  const r = rounded ? Math.min(5, w / 2, h) : 0
+  const k = up ? r : -r
+  return `M${x},${base}V${to + k}Q${x},${to} ${x + r},${to}H${x + w - r}Q${x + w},${to} ${x + w},${to + k}V${base}Z`
+}

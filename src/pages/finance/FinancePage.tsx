@@ -22,9 +22,8 @@ import {
   billable,
 } from '@/hooks'
 import { waLink, overdueReminderMessage, primaryContactPhone } from '@/utils/whatsapp'
-import { monthLabel, shortMonthLabel, localDay } from '@/utils/MonthUtils'
+import { monthLabel, shortMonthLabel, localDay, todayISODate } from '@/utils/MonthUtils'
 import { changeLabel } from '@/utils/changeLabel'
-import { CATEGORY_COLORS } from '@/constants/supplierCategories'
 import type { Invoice } from '@/types'
 import { fromProduction, fromOperation, inPeriod, type Period } from '@/components/finance/ledgerModel'
 import { PeriodPicker } from '@/components/finance/PeriodPicker'
@@ -35,9 +34,11 @@ import { PhoneFinanceHome, PhoneFinanceView, type FinanceNote } from '@/componen
 import {
   monthly, totals, cashFlow, receivables, orderStats, clientStats, countsInFinance, dueOn, AGING, budgetTotal, budgetUsage, budgetLabel, monthKey,
 } from '@/components/finance/financeStats'
-import { TrendChart, CashFlowChart, Legend, RankBars, SplitBar } from '@/components/finance/FinanceCharts'
+import { RankBars, SplitBar } from '@/components/finance/FinanceCharts'
+import { CashChart, MoneyChart } from '@/components/finance/MoneyChart'
+import { expenseLook, materialLook, supplierLook, type CostLook } from '@/components/finance/costPictures'
 import { MonthTable } from '@/components/finance/MonthTable'
-import { trendLegend, cashLegend, shortRp } from '@/components/finance/chartParts'
+import { COLORS, shortRp } from '@/components/finance/chartParts'
 import { buktiKasSheet, costsByMonthSheet, ledgerSheet, exportLedger } from '@/components/finance/ledgerExport'
 import type { SheetSpec } from '@/utils/xlsx'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -207,26 +208,26 @@ export function FinancePage() {
   const unlinked = periodCosts.filter(c => c.kind === 'production' && !c.order_id).reduce((n, c) => n + c.total, 0)
 
   const where = useMemo(() => {
-    const sum = new Map<string, { label: string; value: number; color?: string; sub?: string }>()
-    const add = (id: string, label: string, v: number, color?: string, sub?: string) => {
-      const cur = sum.get(id) ?? { label, value: 0, color, sub }
+    const sum = new Map<string, { label: string; value: number; look: CostLook }>()
+    const add = (id: string, label: string, v: number, look: CostLook) => {
+      const cur = sum.get(id) ?? { label, value: 0, look }
       cur.value += v
       sum.set(id, cur)
     }
     for (const c of periodCosts) {
-      if (breakdown === 'category' && c.kind === 'operation') add(c.category, c.category || t('financeOverview.uncategorized'), c.total)
+      if (breakdown === 'category' && c.kind === 'operation') add(c.category, c.category || t('financeOverview.uncategorized'), c.total, expenseLook(c.category, c.name))
       if (c.kind !== 'production') continue
+      const s = suppliers.find(x => x.id === c.supplier_id)
       if (breakdown === 'supplier') {
-        const s = suppliers.find(x => x.id === c.supplier_id)
-        add(String(c.supplier_id), s?.supplier_name ?? t('financeOverview.noSupplier'), c.total, s ? CATEGORY_COLORS[s.supplier_category] : undefined)
+        add(String(c.supplier_id), s?.supplier_name ?? t('financeOverview.noSupplier'), c.total, supplierLook(s?.supplier_category))
       } else if (breakdown === 'material') {
-        add(c.name, c.name, c.total)
+        add(c.name, c.name, c.total, materialLook(c.name, s?.supplier_category))
       }
     }
     return [...sum.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.value - a.value).slice(0, 12)
   }, [periodCosts, breakdown, suppliers, t])
 
-  const aging = AGING.map(b => ({ key: b.key, label: AGING_KEYS[b.key] ? t(AGING_KEYS[b.key]) : b.label, color: b.color, value: open.filter(r => r.bucket === b.key).reduce((n, r) => n + r.amount, 0) }))
+  const aging = AGING.map(b => ({ key: b.key, label: AGING_KEYS[b.key] ? t(AGING_KEYS[b.key]) : b.label, color: b.color, whiteOn: b.key === '90+', value: open.filter(r => r.bucket === b.key).reduce((n, r) => n + r.amount, 0) }))
   const owed = open.reduce((n, r) => n + r.amount, 0)
   const overdue = open.filter(r => r.daysLate > 0).reduce((n, r) => n + r.amount, 0)
 
@@ -315,8 +316,7 @@ export function FinancePage() {
   // own on a phone.
   const monthTools = (
     <>
-      {monthView === 'chart' && <Legend items={trendLegend(t)} />}
-      <span className="text-xs text-slate-500 hidden md:inline xl:hidden 2xl:inline dark:text-slate-400">{monthView === 'chart' ? t('financeOverview.clickMonth') : t('monthTable.hint')}</span>
+      <span className="hidden text-xs text-slate-500 md:inline dark:text-slate-400">{monthView === 'chart' ? t('financeOverview.clickMonth') : t('monthTable.hint')}</span>
       <div className="flex w-full sm:w-auto sm:inline-flex seg">
         {(['chart', 'table'] as const).map(v => (
           <button key={v} type="button" aria-pressed={monthView === v} onClick={() => setMonthView(v)} className={`tap flex-1 sm:flex-none justify-center px-2.5 py-1 text-xs font-medium rounded-md ${monthView === v ? 'bg-white text-navy-900 shadow-sm dark:bg-navy-900 dark:text-slate-50' : 'text-slate-600 dark:text-slate-400'}`}>{t(v === 'chart' ? 'monthTable.chart' : 'monthTable.table')}</button>
@@ -324,17 +324,12 @@ export function FinancePage() {
       </div>
     </>
   )
-  const monthChart = (
-    monthView === 'table' ? (
-      <MonthTable year={year} months={months} lastYear={lastYear} costs={costs} suppliers={suppliers} selected={selectedMonth} />
-    ) : (
-    <TrendChart
-      data={months.map((m, i) => ({ label: shortMonthLabel(m.month), invoiced: m.invoiced, cost: m.cost, profit: m.profit, lastYearProfit: lastYear[i].invoiced || lastYear[i].cost ? lastYear[i].profit : undefined }))}
-      selected={selectedMonth}
-      onSelect={i => setPeriod(period.mode === 'month' && period.month === i && period.year === year ? { ...period, mode: 'year' } : { ...period, mode: 'month', year, month: i })}
-    />
-    )
-  )
+  const monthTable = <MonthTable year={year} months={months} lastYear={lastYear} costs={costs} suppliers={suppliers} selected={selectedMonth} />
+  const moneyMonths = months.map((m, i) => ({
+    label: shortMonthLabel(m.month), name: monthLabel(year, m.month), invoiced: m.invoiced, unpaid: m.unpaid, production: m.production, operations: m.operation,
+    lastYearProfit: lastYear[i].invoiced || lastYear[i].cost ? lastYear[i].profit : undefined,
+  }))
+  const cashChart = <CashChart key={periodLabel(period)} data={flow} upTo={flow.filter(b => b.start <= todayISODate()).length - 1} />
   const whereTools = (
     <div className="flex w-full sm:w-auto sm:inline-flex seg">
       {([['supplier', t('financeOverview.suppliers')], ['material', 'Bahan'], ['category', t('common.operations')]] as [Breakdown, string][]).map(([k, label]) => (
@@ -347,6 +342,7 @@ export function FinancePage() {
       <RankBars
         narrow={wide && monthView === 'chart'}
         items={where}
+        color={breakdown === 'category' ? COLORS.operations : COLORS.production}
         onSelect={id => (breakdown === 'supplier' ? openSheet('production', { group: id }) : breakdown === 'material' ? openSheet('production', { q: id }) : openSheet('operations', { group: id }))}
       />
       <p className={`mt-3 text-slate-500 dark:text-slate-400 px-2 ${isMobile ? 'text-sm' : 'text-xs'}`}>{t(isMobile ? 'financePhone.tapRow' : 'financeOverview.clickRow')}{unlinked > 0 && ` ${t('financeOverview.unlinkedInPeriod', { amount: formatRp(unlinked).replace(' ', '\u00a0') })}`}</p>
@@ -503,6 +499,8 @@ export function FinancePage() {
       const yearProfit = months.reduce((n, m) => n + m.profit, 0)
       const net = tot.cashIn - tot.cost
       const value = periodStats.reduce((n, s) => n + s.value, 0)
+      // The weeks or months with anything in them, the latest first.
+      const moved = flow.filter(b => b.cashIn || b.cashOut).reverse()
       return (
         <div className="px-4 pb-6">
           {view === 'owed' && (
@@ -514,7 +512,8 @@ export function FinancePage() {
           {view === 'months' && (
             <PhoneFinanceView title={t('financePhone.byMonth')} amount={formatRp(Math.abs(yearProfit))} bad={yearProfit < 0} note={t(yearProfit < 0 ? 'common.loss' : 'common.profit')}
               period={<PeriodPicker value={{ ...period, mode: 'year', year }} onChange={setPeriod} modes={['year']} />}>
-              <div className="soft-card overflow-hidden p-4"><div className="mb-3 flex flex-wrap items-center gap-3">{monthTools}</div>{monthChart}</div>
+              <div className="soft-card p-4"><MoneyChart key={year} data={moneyMonths} height={190} /></div>
+              <div className="soft-card overflow-hidden p-4">{monthTable}</div>
             </PhoneFinanceView>
           )}
           {view === 'where' && (
@@ -525,7 +524,17 @@ export function FinancePage() {
           {view === 'cash' && (
             <PhoneFinanceView title={t('financePhone.cash')} period={picker} amount={formatRp(net)} bad={net < 0}
               note={<>{([['financeCharts.in', tot.cashIn], ['financeCharts.out', tot.cost]] as const).map(([k, v]) => <span key={k} className="mr-4 inline-block whitespace-nowrap">{t(k)} {formatRp(v)}</span>)}</>}>
-              <div className="soft-card overflow-hidden p-4"><Legend items={cashLegend(t)} /><div className="mt-3"><CashFlowChart data={flow} /></div></div>
+              <div className="soft-card p-4">{cashChart}</div>
+              {moved.length > 0 && (
+                <div className={wide}>
+                  <PhoneList>
+                    {moved.map(b => (
+                      <PhoneRow key={b.key} name={b.name} amount={<span className={badIfNegative(b.cashIn - b.cashOut)}>{formatRp(b.cashIn - b.cashOut)}</span>}
+                        meta={`${t('financeCharts.in')} ${shortRp(b.cashIn)} · ${t('financeCharts.out')} ${shortRp(b.cashOut)}`} />
+                    ))}
+                  </PhoneList>
+                </div>
+              )}
             </PhoneFinanceView>
           )}
           {view === 'clients' && (
@@ -574,7 +583,7 @@ export function FinancePage() {
             budgets: { value: used.budget ? t('financePhone.used', { percent: Math.round((used.spent / used.budget) * 100) }) : t('financePhone.notSet') },
             suppliers: { value: t('financePhone.suppliers', { count: suppliers.length }) },
           }}
-          notes={notes} year={year} months={months} cash={tot.cashIn - tot.cost} clients={byClient.length} orders={periodStats.length} />
+          notes={notes} year={year} months={moneyMonths} cash={tot.cashIn - tot.cost} clients={byClient.length} orders={periodStats.length} />
       </div>
     )
   }
@@ -624,10 +633,16 @@ export function FinancePage() {
             actionsFullOnPhone
             actions={monthTools}
           >
-            {monthChart}
+            {byChart ? (
+              <MoneyChart
+                data={moneyMonths}
+                selected={selectedMonth}
+                onSelect={i => setPeriod(period.mode === 'month' && period.month === i && period.year === year ? { ...period, mode: 'year' } : { ...period, mode: 'month', year, month: i })}
+              />
+            ) : monthTable}
           </Card>
-          <Card id="cash" className="order-4" title={t('financeOverview.cashInOut', { period: periodLabel(period) })} actions={<Legend items={cashLegend(t)} />}>
-            <CashFlowChart data={flow} />
+          <Card id="cash" className="order-4" title={t('financeOverview.cashInOut', { period: periodLabel(period) })}>
+            {cashChart}
           </Card>
         </div>
         <div className={byChart ? 'contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5' : 'contents'}>

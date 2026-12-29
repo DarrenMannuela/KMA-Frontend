@@ -66,9 +66,9 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
   }, [costs, suppliers, year, t])
 
   const sum = (rows: MonthStat[]) => rows.reduce((n, m) => ({
-    ...n, invoiced: n.invoiced + m.invoiced, production: n.production + m.production, operation: n.operation + m.operation,
+    ...n, invoiced: n.invoiced + m.invoiced, unpaid: n.unpaid + m.unpaid, production: n.production + m.production, operation: n.operation + m.operation,
     cost: n.cost + m.cost, profit: n.profit + m.profit, cashIn: n.cashIn + m.cashIn,
-  }), { month: -1, invoiced: 0, production: 0, operation: 0, cost: 0, profit: 0, cashIn: 0 })
+  }), { month: -1, invoiced: 0, unpaid: 0, production: 0, operation: 0, cost: 0, profit: 0, cashIn: 0 })
   const total = sum(months)
   const before = sum(lastYear)
 

@@ -6,7 +6,7 @@ import type {
   Order, Item, Invoice, Supplier, FinanceHeader, ProductionItem, OperationItem,
   FinanceBatch, FinanceBatchResult, Budget, RecurringCost,
   BuktiKasHeader, BuktiKasItem, BuktiKasBatch, BuktiKasBatchResult,
-  Delivery, DeliveryItem, DeliveryPhoto, Quotation, CreateQuotationRequest, UpdateQuotationRequest, Client, ClientContact, ClientItem, ClientItemPrice, CatalogueBatch, CatalogueBatchResult,
+  Delivery, DeliveryItem, DeliveryPhoto, Quotation, CreateQuotationRequest, UpdateQuotationRequest, Reminder, CreateReminderRequest, UpdateReminderRequest, Client, ClientContact, ClientItem, ClientItemPrice, CatalogueBatch, CatalogueBatchResult,
   CreateOrderRequest, UpdateOrderRequest,
   CreateItemRequest, UpdateItemRequest,
   CreateInvoiceRequest, UpdateInvoiceRequest,
@@ -243,6 +243,9 @@ export const recurringCostApi = {
   postMonth: (body: { month: string; header_id: string; date: string; description?: string }) =>
     http.post<{ posted: OperationItem[] | null }>('/recurring-cost/post-month', body).then(r => r.data),
 }
+
+/** What to follow up, on the dashboard; the same list for everyone. */
+export const reminderApi = crud<Reminder, CreateReminderRequest, UpdateReminderRequest>('/reminder')
 
 export const deliveryApi      = crud<Delivery,       CreateDeliveryRequest,      UpdateDeliveryRequest>('/delivery')
 export const deliveryItemApi = crud<DeliveryItem,  CreateDeliveryItemRequest, UpdateDeliveryItemRequest>('/delivery-item')

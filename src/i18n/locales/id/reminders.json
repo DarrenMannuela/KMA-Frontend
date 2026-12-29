@@ -1,0 +1,29 @@
+{
+  "reminders": {
+    "title": "Pengingat",
+    "add": "Tambah",
+    "write": "Tulis pengingat",
+    "hint": "Hal yang perlu ditindaklanjuti, supaya tidak ada yang terlewat.",
+    "new": "Pengingat baru",
+    "edit": "Ubah pengingat",
+    "text": "Yang harus dilakukan",
+    "placeholder": "Telepon hotel soal DP",
+    "due": "Tanggal (opsional)",
+    "by": "dari {{name}}",
+    "tick": "Tandai selesai: {{text}}",
+    "tickShort": "Tandai selesai",
+    "untick": "Belum selesai: {{text}}",
+    "untickShort": "Belum selesai",
+    "doneToast": "Selesai: {{text}}",
+    "done_other": "Sudah selesai ({{count}})"
+  },
+  "crudToasts": {
+    "labels": {
+      "reminder": "Pengingat"
+    }
+  },
+  "notifications": {
+    "reminderToday": "Pengingat untuk hari ini",
+    "reminderLate_other": "Pengingat, lewat {{count}} hari"
+  }
+}

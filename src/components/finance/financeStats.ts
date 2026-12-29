@@ -1,7 +1,9 @@
+import { format } from 'date-fns'
 import type { Budget, BuktiKasRow, Client, Invoice, Item, Order } from '@/types'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { paidByLines, stillOwed } from '@/utils/paidInParts'
-import { shortMonthLabel, localDay } from '@/utils/MonthUtils'
+import { currentDateLocale } from '@/i18n/dateLocale'
+import { monthLabel, shortMonthLabel, localDay } from '@/utils/MonthUtils'
 import { inPeriod, type LedgerRow, type Period } from './ledgerModel'
 
 // The numbers on the Finance page. Money earned is what's invoiced (see
@@ -30,6 +32,8 @@ const isPaid = (inv: Invoice) => inv.status === 'paid'
 export interface MonthStat {
   month: number
   invoiced: number
+  /** The part of it on invoices not yet paid. */
+  unpaid: number
   production: number
   operation: number
   cost: number
@@ -44,12 +48,16 @@ const handPaid = (inv: Invoice, invoices: Invoice[], byLines: Map<string, number
   isPaid(inv) ? Math.max(0, invoiceAmount(inv, invoices) - (byLines.get(inv.id) ?? 0)) : 0
 
 export function monthly(year: number, invoices: Invoice[], costs: LedgerRow[], buktiKas: BuktiKasRow[] = []): MonthStat[] {
-  const rows: MonthStat[] = Array.from({ length: 12 }, (_, month) => ({ month, invoiced: 0, production: 0, operation: 0, cost: 0, profit: 0, cashIn: 0 }))
+  const rows: MonthStat[] = Array.from({ length: 12 }, (_, month) => ({ month, invoiced: 0, unpaid: 0, production: 0, operation: 0, cost: 0, profit: 0, cashIn: 0 }))
   const monthOf = (d: string) => (d.slice(0, 4) === String(year) ? Number(d.slice(5, 7)) - 1 : -1)
   const byLines = paidByLines(buktiKas)
   for (const inv of invoices) {
     const m = monthOf(day(inv.tanggal))
-    if (m >= 0) rows[m].invoiced += invoiceAmount(inv, invoices)
+    if (m >= 0) {
+      const amount = invoiceAmount(inv, invoices)
+      rows[m].invoiced += amount
+      if (!isPaid(inv)) rows[m].unpaid += amount
+    }
     const p = isPaid(inv) ? monthOf(paidOn(inv)) : -1
     if (p >= 0) rows[p].cashIn += handPaid(inv, invoices, byLines)
   }
@@ -94,7 +102,15 @@ export function totals(period: Period, invoices: Invoice[], costs: LedgerRow[], 
 
 // ── Cash in and out, week by week or month by month ─────────────────────────
 
-export interface FlowBucket { key: string; label: string; start: string; cashIn: number; cashOut: number }
+export interface FlowBucket {
+  key: string
+  /** Under its bar, "Okt" or "7/12"; and in full, "Oktober 2026" or "7–13 Des 2026". */
+  label: string
+  name: string
+  start: string
+  cashIn: number
+  cashOut: number
+}
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -115,13 +131,24 @@ export function cashFlow(period: Period, invoices: Invoice[], costs: LedgerRow[]
     const d = new Date(from)
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7)) // back to Monday
     while (d <= to) {
-      buckets.push({ key: iso(d), start: iso(d), label: `${d.getDate()}/${d.getMonth() + 1}`, cashIn: 0, cashOut: 0 })
+      // Named by its days that are in the period: a month's first week can
+      // start in the month before.
+      const first = d < from ? from : d
+      const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6)
+      const last = end > to ? to : end
+      const locale = { locale: currentDateLocale() }
+      const name = format(last, 'd MMM yyyy', locale)
+      buckets.push({
+        key: iso(d), start: iso(d), label: `${first.getDate()}/${first.getMonth() + 1}`,
+        name: iso(first) === iso(last) ? name : `${format(first, first.getMonth() === last.getMonth() ? 'd' : 'd MMM', locale)}–${name}`,
+        cashIn: 0, cashOut: 0,
+      })
       d.setDate(d.getDate() + 7)
     }
   } else {
     const d = new Date(from.getFullYear(), from.getMonth(), 1)
     while (d <= to) {
-      buckets.push({ key: iso(d), start: iso(d), label: shortMonthLabel(d.getMonth()) + (from.getFullYear() !== to.getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : ''), cashIn: 0, cashOut: 0 })
+      buckets.push({ key: iso(d), start: iso(d), label: shortMonthLabel(d.getMonth()) + (from.getFullYear() !== to.getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : ''), name: monthLabel(d.getFullYear(), d.getMonth()), cashIn: 0, cashOut: 0 })
       d.setMonth(d.getMonth() + 1)
     }
   }

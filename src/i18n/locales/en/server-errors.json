@@ -239,6 +239,11 @@
     "spkTooManyDesigns": "Too many designs for one work sheet",
     "quotationGone": "This quotation no longer exists. Refresh the page and try again.",
     "quotationBecame": "This quotation already became order {{id}}",
-    "restoreQuotationTaken": "A quotation {{id}} was added since, so the deleted one can't be put back."
+    "restoreQuotationTaken": "A quotation {{id}} was added since, so the deleted one can't be put back.",
+    "reminderNeedsText": "A reminder needs a text",
+    "reminderTooLong": "A reminder can be up to 300 characters",
+    "reminderDay": "A reminder's day must look like 2026-12-31",
+    "reminderNotFound": "Reminder not found",
+    "reminderBack": "This reminder is already back."
   }
 }

@@ -176,6 +176,8 @@ export function EditableCell({
       committed.current = true
       setVal(initialValue)
       setIsEditing(false)
+      // Still on this cell, so the arrow keys go on from it.
+      requestAnimationFrame(() => onNavigate?.(0, 0))
       return
     }
     // Up/Down commit and move, like Enter. Left/Right keep moving the caret while

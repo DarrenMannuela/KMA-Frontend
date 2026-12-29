@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { useDateLocale } from '@/i18n/dateLocale'
-import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, productionHooks, operationHooks, useBudgets, useRecurringCosts, buktiKasHooks, quotationHooks, useOrderStandings } from '@/hooks'
+import { orderHooks, itemHooks, invoiceHooks, billable, clientHooks, productionHooks, operationHooks, useBudgets, useRecurringCosts, buktiKasHooks, quotationHooks, reminderHooks, useOrderStandings } from '@/hooks'
 import { receivables, budgetUsage, monthKey, dueOn } from '@/components/finance/financeStats'
 import { fromProduction, fromOperation } from '@/components/finance/ledgerModel'
 import { invoiceAmount } from '@/utils/invoiceAmount'
@@ -17,7 +17,7 @@ import { quotationDaysLeft, quotationTotal } from '@/utils/quotation'
  *  reading it hides it from the count until something new happens. */
 export interface AppNotification {
   id: string
-  kind: 'deadline' | 'overdue' | 'dueSoon' | 'notInvoiced' | 'quotation' | 'budget' | 'recurring'
+  kind: 'deadline' | 'overdue' | 'dueSoon' | 'notInvoiced' | 'quotation' | 'budget' | 'recurring' | 'reminder'
   tone: 'danger' | 'warning' | 'info'
   title: string
   detail: string
@@ -61,6 +61,7 @@ export function useNotifications() {
   const { data: recurring = [] } = useRecurringCosts()
   const { data: buktiKas = [] } = buktiKasHooks.useList()
   const { data: quotations = [] } = quotationHooks.useList()
+  const { data: reminders = [] } = reminderHooks.useList()
   const { standings } = useOrderStandings()
   const [read, setRead] = useState<Set<string>>(loadRead)
 
@@ -71,6 +72,18 @@ export function useNotifications() {
     const thisMonth = monthKey(now.getFullYear(), now.getMonth())
     const monthName = format(now, 'MMMM', { locale: dateLocale })
     const out: AppNotification[] = []
+
+    // Reminders whose day is today, or past. Moving the day makes a new one.
+    for (const r of reminders) {
+      if (r.done_at || !r.due || r.due > today) continue
+      const late = daysBetween(r.due, today)
+      out.push({
+        id: `reminder:${r.id}:${r.due}:${late ? 'late' : 'today'}`, kind: 'reminder', tone: late ? 'danger' : 'warning',
+        title: r.text,
+        detail: late ? t('notifications.reminderLate', { count: late }) : t('notifications.reminderToday'),
+        href: '/#pengingat',
+      })
+    }
 
     // Orders near or past their deadline, not marked delivered yet. The
     // deadline is part of the id: moving it makes a new situation.
@@ -162,7 +175,7 @@ export function useNotifications() {
       })
     }
     return out
-  }, [invoicesRaw, orders, clients, items, production, operations, budgets, recurring, buktiKas, standings, t, dateLocale, quotations])
+  }, [invoicesRaw, orders, clients, items, production, operations, budgets, recurring, buktiKas, standings, t, dateLocale, quotations, reminders])
 
   const unread = list.filter(n => !read.has(n.id))
   const markRead = useCallback((ids: string[]) => {

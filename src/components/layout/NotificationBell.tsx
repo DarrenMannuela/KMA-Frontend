@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Bell, CalendarClock, CheckCheck, Clock, FileSignature, FileWarning, FilePlus2, Repeat, Scale, X } from 'lucide-react'
+import { AlarmClock, Bell, CalendarClock, CheckCheck, Clock, FileSignature, FileWarning, FilePlus2, Repeat, Scale, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useName } from '@/hooks/useName'
@@ -16,6 +16,7 @@ const ICONS: Record<AppNotification['kind'], LucideIcon> = {
   quotation: FileSignature,
   budget: Scale,
   recurring: Repeat,
+  reminder: AlarmClock,
 }
 // The icon alone in its colour: a tinted square on every row was a column
 // of boxes, fourteen red ones when that many invoices are late.
@@ -26,8 +27,8 @@ const TONE: Record<AppNotification['tone'], string> = {
 }
 const ORDER: Record<AppNotification['tone'], number> = { danger: 0, warning: 1, info: 2 }
 
-/** The bell in the top bar: what needs attention (orders near or past their
- *  deadline, overdue and due-soon invoices, orders not invoiced, budgets running out, recurring costs to
+/** The bell in the top bar: what needs attention (reminders whose day has
+ *  come, orders near or past their deadline, overdue and due-soon invoices, orders not invoiced, budgets running out, recurring costs to
  *  post), with a count of the ones not read yet. A dropdown on a computer,
  *  a sheet from the bottom on a phone. Opening one goes to it and marks it
  *  read; read ones stay listed, dimmed, while the situation lasts. */

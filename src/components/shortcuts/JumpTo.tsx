@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Banknote, BarChart3, Building2, CalendarDays, CornerDownLeft, Factory, FileSignature, FileText, Keyboard, Languages, LayoutDashboard,
+  AlarmClock, Banknote, BarChart3, Building2, CalendarDays, CornerDownLeft, Factory, FileSignature, FileText, Keyboard, Languages, LayoutDashboard,
   ListOrdered, Moon, PiggyBank, Search, ShieldCheck, ShoppingBag, Truck, Users, Wrench, X,
 } from 'lucide-react'
 import { useDialog } from '@/hooks/useDialog'
@@ -72,6 +72,7 @@ export function JumpTo({ initial = '', onClose, onShowShortcuts, isAdmin }: { in
   const pages: Entry[] = useMemo(() => {
     const list: [string, string, LucideIcon, string | undefined, string][] = [
       [t('sidebar.dashboard'), '/', LayoutDashboard, undefined, 'dasbor dashboard beranda home'],
+      [t('reminders.title'), '/#pengingat', AlarmClock, undefined, 'pengingat reminder reminders tindak lanjut follow up catatan'],
       [t('sidebar.allOrders'), '/orders', ShoppingBag, ordersArea, 'pesanan orders po'],
       [t('calendar.view'), '/orders?view=calendar', CalendarDays, ordersArea, 'kalender calendar jadwal schedule tenggat deadline'],
       [t('sidebar.quotations'), '/quotations', FileSignature, ordersArea, 'penawaran harga sph quotation quote offer'],

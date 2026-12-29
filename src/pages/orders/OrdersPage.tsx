@@ -33,11 +33,10 @@ import { STAGES, isStageFilter, type StageFilter } from '@/utils/orderJourney'
 import { orderPaymentStatus } from '@/utils/orderStatus'
 
 const FILTER_KEY = 'orders-stage-filter'
-const VIEW_KEY = 'kma-orders-view'
 
 /** Which stage the list is narrowed to. It survives opening an order and
  *  coming back; a link can ask for one (/orders?stage=late). */
-function useStageFilter(onAsked: () => void) {
+function useStageFilter() {
   const [params, setParams] = useSearchParams()
   const asked = params.get('stage')
   const [filter, setState] = useState<StageFilter>(() => {
@@ -54,7 +53,7 @@ function useStageFilter(onAsked: () => void) {
   }
   useEffect(() => {
     if (!asked) return
-    if (isStageFilter(asked)) { setFilter(asked); onAsked() }
+    if (isStageFilter(asked)) setFilter(asked)
     setParams(p => { p.delete('stage'); return p }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked])
@@ -73,9 +72,8 @@ export function OrdersPage() {
   const update = orderHooks.useUpdate()
   const navigate = useNavigate()
   const { standings, ready } = useOrderStandings()
-  const [view, setView] = useListView(VIEW_KEY, ['list', 'board', 'calendar'], 'calendar')
-  // Stages narrow the list, so a link to one shows it.
-  const [filter, setFilter] = useStageFilter(() => setView('list'))
+  const [view, setView] = useListView('/orders', ['list', 'board', 'calendar'])
+  const [filter, setFilter] = useStageFilter()
   const { kinds, toggle: toggleKind } = useCalendarKinds()
   const { data: deliveries = [] } = deliveryHooks.useList()
   // Columns side by side need the width: a phone has the stages above its

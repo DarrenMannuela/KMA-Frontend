@@ -239,6 +239,11 @@
     "spkTooManyDesigns": "Terlalu banyak desain untuk satu SPK",
     "quotationGone": "Penawaran ini sudah tidak ada. Muat ulang halaman lalu coba lagi.",
     "quotationBecame": "Penawaran ini sudah menjadi pesanan {{id}}",
-    "restoreQuotationTaken": "Penawaran {{id}} sudah dibuat lagi sejak itu, jadi yang dihapus tidak bisa dikembalikan."
+    "restoreQuotationTaken": "Penawaran {{id}} sudah dibuat lagi sejak itu, jadi yang dihapus tidak bisa dikembalikan.",
+    "reminderNeedsText": "Pengingat harus ada isinya",
+    "reminderTooLong": "Pengingat paling panjang 300 huruf",
+    "reminderDay": "Tanggal pengingat harus seperti 2026-12-31",
+    "reminderNotFound": "Pengingat tidak ditemukan",
+    "reminderBack": "Pengingat ini sudah dikembalikan."
   }
 }

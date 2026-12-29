@@ -577,7 +577,7 @@ export function DeliveryPage() {
   // the first of two is meant to be in the past.
   const { standings, ready } = useOrderStandings()
   const { data: orders = [] } = orderHooks.useList()
-  const [view, setView] = useListView('kma-delivery-view', VIEWS, 'calendar')
+  const [view, setView] = useListView('/delivery', VIEWS)
   const calendar = view === 'calendar'
   const [when, setWhen] = useState<Near | 'all'>('all')
   const whenOf = (d: Delivery): Near | null => {

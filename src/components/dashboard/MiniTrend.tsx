@@ -2,6 +2,7 @@ import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { useDateLocale } from '@/i18n/dateLocale'
+import { barTo } from '@/components/finance/chartParts'
 import { monthAt, useBoxWidth } from './trend'
 
 /** The last six months, small: bars for monthly totals (orders, spending),
@@ -9,8 +10,8 @@ import { monthAt, useBoxWidth } from './trend'
  *  under it. Pointing at a month (hover; on a phone a tap, or a finger
  *  dragged across) picks it, and the card shows that month's figure where
  *  its comparison usually is (see MonthReadout), never under the finger.
- *  The last month is the current one, still running: its bar is striped and
- *  its point hollow, so an early-in-the-month dip doesn't read as a drop.
+ *  The last month is the current one: its bar is in full colour (or the picked
+ *  one's is) and the others' are lighter; its point is ringed.
  *  `width="fill"` stretches it across its card (phones), so each month is a
  *  finger-sized target. */
 export function MiniTrend({ values, months, kind, label, format: fmt, accent = false, width = 132, height = 44, active, onActive }: {
@@ -28,7 +29,7 @@ export function MiniTrend({ values, months, kind, label, format: fmt, accent = f
 }) {
   const { t } = useTranslation()
   const dateLocale = useDateLocale()
-  const patternId = useId()
+  const fadeId = useId()
   const [boxRef, boxWidth] = useBoxWidth<HTMLDivElement>()
   const pressed = useRef(false)
   if (values.length < 2) return null
@@ -80,37 +81,28 @@ export function MiniTrend({ values, months, kind, label, format: fmt, accent = f
           className="overflow-visible block rounded outline-none cursor-pointer focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-current"
         >
           <defs>
-            <linearGradient id={`${patternId}-fade`} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="currentColor" stopOpacity={0.3} />
               <stop offset="1" stopColor="currentColor" stopOpacity={0} />
             </linearGradient>
-            <pattern id={patternId} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="4" height="4" fill="currentColor" opacity="0.25" />
-              <rect width="1.6" height="4" fill="currentColor" />
-            </pattern>
           </defs>
           {/* The picked month's column, faintly. */}
           {active != null && <rect x={slot * active + 1} y={0} width={Math.max(0, slot - 2)} height={plotH + 1} rx={4} fill="currentColor" opacity={0.08} />}
           {/* Baseline */}
           <line x1={0} x2={w} y1={plotH + 0.5} y2={plotH + 0.5} stroke="currentColor" strokeOpacity={0.18} />
           {kind === 'bars' ? values.map((v, i) => {
-            const bw = Math.min(width === 'fill' ? 22 : 14, slot * 0.58)
-            const top = y(v)
-            const h = Math.max(v > 0 ? 2 : 0, plotH - top)
-            const isActive = active === i
+            const bw = Math.min(width === 'fill' ? 28 : 16, slot * 0.62)
             return (
-              <rect key={i} x={cx(i) - bw / 2} y={plotH - h} width={bw} height={h} rx={Math.min(2, bw / 2)}
-                fill={i === last ? `url(#${patternId})` : 'currentColor'}
-                opacity={isActive || active == null ? (i === last ? 1 : 0.85) : 0.35} />
+              <path key={i} d={barTo(cx(i) - bw / 2, bw, plotH, v > 0 ? y(v) : plotH, true)} fill="currentColor"
+                className="motion-safe:transition-opacity" opacity={i === (active ?? last) ? 1 : 0.32} />
             )
           }) : (
             <>
-              <path d={areaPath} fill={`url(#${patternId}-fade)`} />
-              <path d={linePath} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+              <path d={areaPath} fill={`url(#${fadeId})`} />
+              <path d={linePath} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
               {linePts.map(([x, py], i) => (
-                <circle key={i} cx={x} cy={py} r={active === i ? 3.5 : i === last ? 3 : 1.75}
-                  fill={i === last ? (accent ? '#131a32' : 'var(--chart-surface)') : 'currentColor'}
-                  stroke="currentColor" strokeWidth={i === last ? 1.75 : 0} />
+                <circle key={i} cx={x} cy={py} r={i === (active ?? last) ? 4.5 : 0} fill="currentColor"
+                  stroke={accent ? '#131a32' : 'var(--chart-surface)'} strokeWidth={2} />
               ))}
             </>
           )}

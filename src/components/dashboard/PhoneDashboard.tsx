@@ -5,6 +5,7 @@ import { format } from 'date-fns'
 import { ChevronRight, HandCoins, ShoppingBag, Truck } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { PhoneList, PhoneRow } from '@/components/ui/phone'
+import { ReminderCard } from '@/components/dashboard/ReminderCard'
 import { TodoCard } from '@/components/dashboard/TodoCard'
 import { MiniTrend } from '@/components/dashboard/MiniTrend'
 import { TONE_TEXT, useMonthReadout, type Delta } from '@/components/dashboard/trend'
@@ -45,7 +46,8 @@ const OWED_SHOWN = 20
 const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2 dark:focus-visible:ring-gold-400 dark:focus-visible:ring-offset-navy-950'
 
 /** The dashboard on a phone, on about one screen: what's owed, the two things
- *  started from here, what's waiting, how the month is going. Solid panels in
+ *  started from here, what's waiting, what someone wrote down to follow up,
+ *  how the month is going. Solid panels in
  *  colour, no outlines or lines. Everything opens in place or in a sheet; the
  *  tables and big charts are the computer's dashboard and Finance. */
 export function PhoneDashboard({ orders, owed, months, rows, profit }: {
@@ -74,6 +76,8 @@ export function PhoneDashboard({ orders, owed, months, rows, profit }: {
       </div>
 
       <TodoCard orders={orders} phone />
+
+      <ReminderCard orders={orders} phone />
 
       <section aria-labelledby="month-title" className="!mt-6">
         <MonthCard title={t('dashboard.soFar', { month: format(months[months.length - 1], 'MMMM', { locale }) })} rows={rows} months={months} profit={profit} />
@@ -144,8 +148,8 @@ function MonthCard({ title, rows, months, profit }: { title: string; rows: Month
           )
         })}
       </div>
-      <div className="mt-3.5 px-1 text-navy-500 dark:text-navy-300">
-        <MiniTrend values={r.trend} months={months} kind="bars" format={r.format} label={r.label} width="fill" height={72} active={active} onActive={setActive} />
+      <div className="mt-3.5 px-1 text-navy-600 dark:text-navy-300">
+        <MiniTrend values={r.trend} months={months} kind="bars" format={r.format} label={r.label} width="fill" height={92} active={active} onActive={setActive} />
         <p aria-live="polite" className={`mt-2 text-sm ${readout ? 'text-slate-600 dark:text-slate-300' : TONE_TEXT[r.delta.tone]}`}>
           {readout ? <>{readout.month}: <span className="font-mono font-semibold text-navy-900 dark:text-slate-50">{readout.value}</span></> : r.delta.text}
         </p>

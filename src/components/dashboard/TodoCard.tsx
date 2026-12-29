@@ -13,7 +13,7 @@ import { daysFromToday } from '@/utils/MonthUtils'
 import { Modal } from '@/components/ui/Modal'
 import { PhoneList, PhoneRow } from '@/components/ui/phone'
 import { TodoTile } from '@/components/dashboard/TodoTile'
-import type { TileLook } from '@/components/ui/tileLook'
+import { TILE_LOOK, type TileLook } from '@/components/ui/tileLook'
 import { niceName } from '@/utils/niceName'
 
 type GroupKey = 'late' | 'dueSoon' | 'chase' | 'makeInvoice' | 'makePelunasan' | 'markDelivered' | 'shipRest' | 'inProduction' | 'recordProduction' | 'addItems'
@@ -47,10 +47,11 @@ interface Waiting { order: Order; detail: React.ReactNode; note?: React.ReactNod
  *  month's recurring costs not added yet. An order with its deadline past or
  *  near is listed for that as well as for its step. A coloured tile per kind;
  *  picking one lists its orders, each opening the order page, where the step's
- *  button does it. On a phone (`phone`) they open in a sheet: under the tiles
+ *  button does it. `beside` stands at the tiles' right on a wide screen, under
+ *  them on a narrower one. On a phone (`phone`) they open in a sheet: under the tiles
  *  they opened off the bottom of the screen; and late payments are left out,
  *  as the card above says them, with who and how much. */
-export function TodoCard({ orders, phone = false }: { orders: Order[]; phone?: boolean }) {
+export function TodoCard({ orders, phone = false, beside }: { orders: Order[]; phone?: boolean; beside?: React.ReactNode }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const dateLocale = useDateLocale()
@@ -105,34 +106,44 @@ export function TodoCard({ orders, phone = false }: { orders: Order[]; phone?: b
   const heading = (
     <div className="flex min-h-[2.75rem] flex-wrap items-center justify-between gap-x-3">
       <h2 id="todo-title" className="text-lg font-bold tracking-[-0.01em] text-navy-900 dark:text-white">{t('todo.title')}</h2>
-      <Link to="/orders?view=calendar" className="gold-link">{t('calendar.open')}</Link>
+      {!beside && <Link to="/orders?view=calendar" className="gold-link">{t('calendar.open')}</Link>}
     </div>
   )
-  // The page's own width shared out: two columns on a phone.
-  const grid = phone ? 'grid grid-cols-2 gap-2.5' : 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr))]'
+  // The page's own width shared out: two columns on a phone; on a computer one
+  // row or two that fill it, whatever their number.
+  const grid = phone ? 'grid grid-cols-2 gap-2.5' : 'grid flex-1 auto-rows-fr gap-3 [grid-template-columns:repeat(var(--cols),minmax(0,1fr))]'
+  const columns = (n: number) => ({ '--cols': n <= 3 ? n : Math.ceil(n / 2) }) as React.CSSProperties
+  const layout = (tiles: React.ReactNode) => phone || !beside ? tiles : (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_27rem]">
+      <div className="flex min-w-0 flex-col">{tiles}</div>
+      {beside}
+    </div>
+  )
 
   // While its data loads: empty tiles where they'll be, so what's under them
   // doesn't jump down when they fill in.
   if (!ready) {
     return (
       <section aria-labelledby="todo-title" aria-busy="true">
-        {heading}
-        <ul aria-hidden className={grid}>
-          {[0, 1, 2, 3].map(i => <li key={i} className="h-[6.5rem] rounded-3xl bg-slate-200/60 motion-safe:animate-pulse dark:bg-white/5" />)}
-        </ul>
+        {layout(<>
+          {heading}
+          <ul aria-hidden className={grid} style={columns(4)}>
+            {[0, 1, 2, 3].map(i => <li key={i} className="min-h-[6.5rem] rounded-3xl bg-slate-200/60 motion-safe:animate-pulse dark:bg-white/5" />)}
+          </ul>
+        </>)}
       </section>
     )
   }
   const tiles = GROUPS.filter(g => groups.get(g.key)?.length && !(phone && g.key === 'chase'))
   const shown = open ? groups.get(open) ?? [] : []
 
-  // Nothing waiting: one quiet line, not an empty card.
+  // Nothing waiting: one line that says so.
   if (!tiles.length && !recurringDue) {
-    return (
-      <p className={`flex items-center gap-2.5 text-base font-medium text-navy-900 dark:text-slate-100 ${phone ? 'soft-card px-4 py-4' : 'text-sm'}`}>
-        <CheckCircle2 size={20} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
+    return layout(
+      <p className={`flex items-center gap-2.5 text-base font-medium text-navy-900 dark:text-slate-100 ${phone ? 'soft-card px-4 py-4' : `flex-1 rounded-3xl px-6 py-5 ${TILE_LOOK.sage.tile}`}`}>
+        <CheckCircle2 size={phone ? 20 : 24} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
         {t('todo.allClear')}
-      </p>
+      </p>,
     )
   }
   const kinds = [
@@ -185,18 +196,20 @@ export function TodoCard({ orders, phone = false }: { orders: Order[]; phone?: b
 
   return (
     <section aria-labelledby="todo-title" className="fade-up">
+      {layout(<>
       {heading}
-      <ul className={grid}>
-        {kinds.map(k => {
+      <ul className={grid} style={columns(kinds.length)}>
+        {kinds.map((k, i) => {
           const opens = k.key !== 'recurring'
           return (
-            <li key={k.key} className="flex">
+            <li key={k.key} className={`flex ${i === 0 && kinds.length > 3 && kinds.length % 2 ? 'col-span-2' : ''}`}>
               <TodoTile look={k.look} icon={k.icon} count={k.count} label={t(`todo.short.${k.key}`)} title={`${k.count} ${t(`todo.groups.${k.key}`, { count: k.count })}`}
                 selected={open === k.key} onClick={k.run} aria-expanded={opens ? open === k.key : undefined} aria-controls={opens ? 'todo-orders' : undefined} />
             </li>
           )
         })}
       </ul>
+      </>)}
 
       {open && (
         <div id="todo-orders" className="soft-card fade-in mt-3 px-5 py-3">

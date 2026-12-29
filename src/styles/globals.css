@@ -19,15 +19,18 @@
   /* What a phone's bottom bar covers (BottomNav); nothing where the sidebar is. */
   --bottom-nav-h: 0px;
   /* Chart colours, checked for colour-blind separation and contrast against
-     their surface in each mode (blue = invoiced, orange = production,
-     green-teal = operations). Dark mode has its own steps, not a flip. */
+     their surface in each mode: navy = invoiced (lighter = unpaid), gold =
+     production and all that's spent, sky = operations, green = cash in; the
+     same as those pages' tiles. Dark mode has its own steps, not a flip. */
   --chart-invoiced: #33479c;
-  --chart-production: #eb6834;
-  --chart-operations: #1baf7a;
-  --chart-grid: #f1f5f9;
+  --chart-unpaid: #b3c0ec;
+  --chart-production: #f59e0b;
+  --chart-operations: #1f8fc4;
+  --chart-in: #0f8a5f;
+  --chart-grid: #eef1f7;
   --chart-zero: #cbd5e1;
   --chart-text: #64748b;
-  --chart-band: #f8fafc;
+  --chart-band: #eff2fb;
   --chart-surface: #ffffff;
   --chart-balance: #131a32;
 }
@@ -39,12 +42,14 @@
 }
 .dark {
   --chart-invoiced: #6680dd;
-  --chart-production: #d95926;
-  --chart-operations: #199e70;
+  --chart-unpaid: #3f5093;
+  --chart-production: #d98207;
+  --chart-operations: #1c86b8;
+  --chart-in: #1fa674;
   --chart-grid: rgba(255, 255, 255, 0.06);
   --chart-zero: rgba(255, 255, 255, 0.18);
   --chart-text: #94a3b8;
-  --chart-band: rgba(255, 255, 255, 0.04);
+  --chart-band: rgba(255, 255, 255, 0.07);
   --chart-surface: #131a32;
   --chart-balance: #e2e8f0;
 }

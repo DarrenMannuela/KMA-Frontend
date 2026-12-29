@@ -510,12 +510,7 @@
     }
   },
   "dashboardChart": {
-    "title": "Last 6 months",
-    "thisMonth": "{{month}} so far:",
-    "invoiced": "Invoiced",
-    "costs": "Costs",
-    "aria": "Invoiced and costs, month by month, for the last six months",
-    "hint": "Left bar invoiced, right bar costs; the figure under each month is its profit. Hover or tap a month for the breakdown."
+    "title": "Last 6 months"
   },
   "invoiceSheet": {
     "nameFirst": "Type the KETERANGAN first, then its size, qty and price.",

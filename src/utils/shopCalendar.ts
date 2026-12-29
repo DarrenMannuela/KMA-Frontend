@@ -104,6 +104,19 @@ export function undatedOrders(orders: Order[], standings: Map<string, OrderStand
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.id.localeCompare(b.id))
 }
 
+/** Where an entry leads. */
+export const entryHref = ({ kind, order, deliveries, invoice }: CalendarEntry) =>
+  kind === 'deadline' ? `/orders/${encodeURIComponent(order!.id)}` : kind === 'delivery' ? `/delivery/${encodeURIComponent(deliveries[0].id)}` : `/invoice/${encodeURIComponent(invoice!.id)}`
+
+/** What's next: anything late first, then the days to come, soonest first.
+ *  Invoices are left out (the dashboard has the money owed), and so is
+ *  `except`, a day that's shown already. */
+export function comingUp(entries: Map<string, CalendarEntry[]>, kinds: CalendarKind[], today: string, except?: string): CalendarEntry[] {
+  const all = [...entries.keys()].filter(d => d !== except).sort().flatMap(d => entries.get(d)!).filter(e => e.kind !== 'due' && kinds.includes(e.kind))
+  const overdue = all.filter(e => e.day < today && (e.tone === 'late' || (e.kind === 'delivery' && e.tone === 'close')))
+  return [...overdue.slice(-3).reverse(), ...all.filter(e => e.day >= today && e.tone !== 'done')]
+}
+
 const iso = (d: Date) => format(d, 'yyyy-MM-dd')
 /** A plain day as a local Date. */
 export const dayDate = (day: string) => new Date(`${day}T00:00`)

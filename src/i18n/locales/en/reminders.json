@@ -1,0 +1,31 @@
+{
+  "reminders": {
+    "title": "Reminders",
+    "add": "Add",
+    "write": "Write a reminder",
+    "hint": "Things to follow up, so nothing gets missed.",
+    "new": "New reminder",
+    "edit": "Edit reminder",
+    "text": "What to do",
+    "placeholder": "Call the hotel about the DP",
+    "due": "Date (optional)",
+    "by": "from {{name}}",
+    "tick": "Mark as done: {{text}}",
+    "tickShort": "Mark as done",
+    "untick": "Not done: {{text}}",
+    "untickShort": "Not done yet",
+    "doneToast": "Done: {{text}}",
+    "done_one": "Done ({{count}})",
+    "done_other": "Done ({{count}})"
+  },
+  "crudToasts": {
+    "labels": {
+      "reminder": "Reminder"
+    }
+  },
+  "notifications": {
+    "reminderToday": "Reminder for today",
+    "reminderLate_one": "Reminder, {{count}} day past",
+    "reminderLate_other": "Reminder, {{count}} days past"
+  }
+}

@@ -77,8 +77,6 @@
   "financeCharts": {
     "invoiced": "Ditagihkan",
     "spent": "Pengeluaran",
-    "lastYear": "Tahun lalu",
-    "profitLastYear": "Untung tahun lalu",
     "trendAria": "Tagihan, pengeluaran, dan untung per bulan",
     "cashAria": "Kas masuk dan keluar",
     "in": "Masuk",
@@ -86,7 +84,10 @@
     "balance": "Saldo",
     "paidIn": "Diterima",
     "runningBalance": "Saldo berjalan",
-    "nothingInPeriod": "Tidak ada data pada periode ini"
+    "nothingInPeriod": "Tidak ada data pada periode ini",
+    "lastYearWas": "Tahun lalu {{word}} {{amount}}",
+    "moreIn": "lebih banyak masuk",
+    "moreOut": "lebih banyak keluar"
   },
   "buktiKas": {
     "loading": "Memuat Bukti Kas…",

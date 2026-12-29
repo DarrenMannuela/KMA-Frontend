@@ -217,7 +217,7 @@ export function InvoiceListPage() {
       onEditClick={row => navigate(`/orders/${encodeURIComponent(row.order_id)}`, {
         state: { openInvoiceType: row.type },
       })}
-      onAddClick={() => navigate('/orders?view=list')}
+      onAddClick={() => navigate('/orders')}
       undoDeletes
       rowHref={row => `/invoice/${encodeURIComponent(row.id)}`}
       paperLabel={t('invoiceList.viewInvoice')}

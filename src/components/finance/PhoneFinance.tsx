@@ -4,7 +4,7 @@ import { ArrowDownUp, ChartPie, ShoppingBag, TrendingDown, TrendingUp, Users, ty
 import { PhoneList, PhoneRow } from '@/components/ui/phone'
 import { TILE_LOOK, TILE_SHAPE, type TileLook } from '@/components/ui/tileLook'
 import { formatRp } from '@/utils/money'
-import { YearBars, type YearMonth } from './YearBars'
+import { MoneyChart, type MoneyMonth } from './MoneyChart'
 import { POCKETS, type FinanceView, type Pocket } from './pockets'
 import { PocketHead } from './PocketHead'
 
@@ -40,7 +40,7 @@ export function PhoneFinanceHome({ period, periodName, invoiced, spent, margin, 
   pockets: Record<keyof typeof POCKETS, { value: string; flag?: string; to?: string }>
   notes: FinanceNote[]
   year: number
-  months: YearMonth[]
+  months: MoneyMonth[]
   cash: number
   clients: number
   orders: number
@@ -99,7 +99,7 @@ export function PhoneFinanceHome({ period, periodName, invoiced, spent, margin, 
           <h2 id="year-title" className={heading}>{t('financeOverview.monthByMonth', { year })}</h2>
           <Link to="/finance?view=months" className="gold-link">{t('financePhone.details')}</Link>
         </div>
-        <YearBars key={year} year={year} months={months} />
+        <MoneyChart key={year} data={months} height={176} />
       </section>
 
       <section aria-labelledby="reports-title" className="mt-7">
