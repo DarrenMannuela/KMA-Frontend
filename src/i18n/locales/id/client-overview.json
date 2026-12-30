@@ -7,7 +7,7 @@
     "overdueOf_other": "{{late}} dari {{count}} invoice terlambat",
     "running": "Pesanan berjalan",
     "ofOrders_other": "dari {{count}} pesanan",
-    "lateOrders_other": "{{count}} lewat tenggat",
+    "lateOrders_other": "{{count}} lewat tanggal kirim",
     "thisYear": "Nilai pesanan {{year}}",
     "orders_other": "{{count}} pesanan",
     "lastOrder": "Pesanan terakhir",

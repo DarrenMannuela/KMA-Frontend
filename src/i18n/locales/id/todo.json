@@ -5,7 +5,7 @@
     "openHint": "Buka pesanan untuk mengerjakan langkah berikutnya.",
     "more": "+{{count}} lagi",
     "groups": {
-      "late_other": "pesanan lewat tenggat kirim",
+      "late_other": "pesanan lewat tanggal kirim",
       "dueSoon_other": "pesanan harus dikirim dalam 7 hari",
       "chase_other": "pesanan dengan pembayaran lewat jatuh tempo",
       "makeInvoice_other": "pesanan perlu dibuatkan invoice",
@@ -18,7 +18,7 @@
       "recurring_other": "biaya rutin bulan ini belum ditambahkan"
     },
     "short": {
-      "late": "Lewat tenggat kirim",
+      "late": "Lewat tanggal kirim",
       "dueSoon": "Kirim dalam 7 hari",
       "chase": "Pembayaran terlambat",
       "makeInvoice": "Perlu dibuatkan invoice",

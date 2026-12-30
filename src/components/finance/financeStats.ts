@@ -100,23 +100,25 @@ export function totals(period: Period, invoices: Invoice[], costs: LedgerRow[], 
   return t
 }
 
-// ── Cash in and out, week by week or month by month ─────────────────────────
+// ── Week by week or month by month ─────────────────────────────────────────
 
-export interface FlowBucket {
+/** A week or a month of a period. */
+export interface Bucket {
   key: string
   /** Under its bar, "Okt" or "7/12"; and in full, "Oktober 2026" or "7–13 Des 2026". */
   label: string
   name: string
+  /** Its end, "Oktober 2026" or "13 Des 2026". */
+  until: string
   start: string
-  cashIn: number
-  cashOut: number
 }
+export interface FlowBucket extends Bucket { cashIn: number; cashOut: number }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Buckets covering the period: weeks (from Monday) for a month or a short
- *  range, months otherwise. */
-export function cashFlow(period: Period, invoices: Invoice[], costs: LedgerRow[], allDates: string[], buktiKas: BuktiKasRow[] = []): FlowBucket[] {
+ *  range, months otherwise. `find` gives the one a day falls in. */
+function bucketsOf<T extends Bucket>(period: Period, allDates: string[], empty: () => Omit<T, keyof Bucket>) {
   let from: Date, to: Date
   if (period.mode === 'month') { from = new Date(period.year, period.month, 1); to = new Date(period.year, period.month + 1, 0) }
   else if (period.mode === 'year') { from = new Date(period.year, 0, 1); to = new Date(period.year, 11, 31) }
@@ -126,7 +128,8 @@ export function cashFlow(period: Period, invoices: Invoice[], costs: LedgerRow[]
     to = new Date((period.mode === 'range' && period.to) || sorted[sorted.length - 1] || iso(new Date()))
   }
   const weekly = (to.getTime() - from.getTime()) / 86400000 <= 93
-  const buckets: FlowBucket[] = []
+  const buckets: T[] = []
+  const add = (b: Bucket) => buckets.push({ ...b, ...empty() } as T)
   if (weekly) {
     const d = new Date(from)
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7)) // back to Monday
@@ -138,31 +141,69 @@ export function cashFlow(period: Period, invoices: Invoice[], costs: LedgerRow[]
       const last = end > to ? to : end
       const locale = { locale: currentDateLocale() }
       const name = format(last, 'd MMM yyyy', locale)
-      buckets.push({
-        key: iso(d), start: iso(d), label: `${first.getDate()}/${first.getMonth() + 1}`,
+      add({
+        key: iso(d), start: iso(d), label: `${first.getDate()}/${first.getMonth() + 1}`, until: name,
         name: iso(first) === iso(last) ? name : `${format(first, first.getMonth() === last.getMonth() ? 'd' : 'd MMM', locale)}–${name}`,
-        cashIn: 0, cashOut: 0,
       })
       d.setDate(d.getDate() + 7)
     }
   } else {
     const d = new Date(from.getFullYear(), from.getMonth(), 1)
     while (d <= to) {
-      buckets.push({ key: iso(d), start: iso(d), label: shortMonthLabel(d.getMonth()) + (from.getFullYear() !== to.getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : ''), name: monthLabel(d.getFullYear(), d.getMonth()), cashIn: 0, cashOut: 0 })
+      const name = monthLabel(d.getFullYear(), d.getMonth())
+      add({ key: iso(d), start: iso(d), label: shortMonthLabel(d.getMonth()) + (from.getFullYear() !== to.getFullYear() ? ` ${String(d.getFullYear()).slice(2)}` : ''), name, until: name })
       d.setMonth(d.getMonth() + 1)
     }
   }
   const find = (date: string) => {
     if (!date || !inPeriod(date, period)) return null
-    let hit: FlowBucket | null = null
+    let hit: T | null = null
     for (const b of buckets) if (b.start <= date) hit = b
     return hit
   }
+  return { buckets, find }
+}
+
+export function cashFlow(period: Period, invoices: Invoice[], costs: LedgerRow[], allDates: string[], buktiKas: BuktiKasRow[] = []): FlowBucket[] {
+  const { buckets, find } = bucketsOf<FlowBucket>(period, allDates, () => ({ cashIn: 0, cashOut: 0 }))
   const byLines = paidByLines(buktiKas)
   for (const inv of invoices) if (isPaid(inv)) { const b = find(paidOn(inv)); if (b) b.cashIn += handPaid(inv, invoices, byLines) }
   for (const bk of buktiKas) { const b = find(day(bk.date)); if (b) b.cashIn += bk.price }
   for (const c of costs) { const b = find(day(c.date)); if (b) b.cashOut += c.total }
   return buckets
+}
+
+export interface ProfitBucket extends Bucket { invoiced: number; production: number; operation: number; profit: number }
+
+/** What was invoiced and spent in each week or month of the period: the same
+ *  sums as `totals`, spread over it. */
+export function profitFlow(period: Period, invoices: Invoice[], costs: LedgerRow[], allDates: string[]): ProfitBucket[] {
+  const { buckets, find } = bucketsOf<ProfitBucket>(period, allDates, () => ({ invoiced: 0, production: 0, operation: 0, profit: 0 }))
+  for (const inv of invoices) { const b = find(day(inv.tanggal)); if (b) b.invoiced += invoiceAmount(inv, invoices) }
+  for (const c of costs) { const b = find(day(c.date)); if (b) b[c.kind] += c.total }
+  for (const b of buckets) b.profit = b.invoiced - b.production - b.operation
+  return buckets
+}
+
+/** The last one with anything in it, or -1. */
+export const lastBusy = (data: ProfitBucket[]) => data.reduce((at, b, i) => (b.invoiced || b.production || b.operation ? i : at), -1)
+
+/** The profit so far after each of them. */
+export function runningOf(data: ProfitBucket[]) {
+  let sum = 0
+  return data.map(b => (sum += b.profit))
+}
+
+/** What the running profit's chart shows of a period: its weeks or months, the
+ *  last one there's a line for (today's, or the last with anything in it, so
+ *  its end is always the period's profit), and last year's, for a year. */
+export function runningProfit(period: Period, invoices: Invoice[], costs: LedgerRow[], allDates: string[] = []) {
+  const data = profitFlow(period, invoices, costs, allDates)
+  const lastYear = period.mode === 'year' ? profitFlow({ ...period, year: period.year - 1 }, invoices, costs, []) : []
+  const before = lastBusy(lastYear) >= 0 ? { name: String(period.year - 1), values: runningOf(lastYear) } : undefined
+  const today = iso(new Date())
+  // In a year that has only just begun, there's last year's to look at.
+  return { data, before, last: lastBusy(data) >= 0 || before ? Math.max(data.filter(b => b.start <= today).length - 1, lastBusy(data)) : -1 }
 }
 
 // ── Receivables ──────────────────────────────────────────────────────────────

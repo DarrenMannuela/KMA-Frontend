@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 /** The top of a pocket's page on a phone, in the pocket's colour (its page's
  *  backdrop, see phoneBackdrop): the period, what it comes to, and a line on
  *  that. The top bar over it is the same colour, with the way back. */
-export function PocketHead({ title, back, picture, period, amount, note, bad = false, children }: {
+export function PocketHead({ title, back, picture, period, amount, note, bad = false, compact = false, children }: {
   title: string
   /** Where its Back goes; Finance's overview unless said. */
   back?: { to: string; label: string }
@@ -17,16 +17,18 @@ export function PocketHead({ title, back, picture, period, amount, note, bad = f
   note?: React.ReactNode
   /** The amount is a loss. */
   bad?: boolean
+  /** A page laid out to one screen: less room round the total. */
+  compact?: boolean
   /** Under the total: how far along its budget is. */
   children?: React.ReactNode
 }) {
   const { t } = useTranslation()
   return (
-    <div className="-mx-4 rounded-b-[1.75rem] bg-[var(--pocket)] px-4 pb-5">
+    <div className={`-mx-4 rounded-b-[1.75rem] bg-[var(--pocket)] px-4 ${compact ? 'pb-3.5' : 'pb-5'}`}>
       <PhoneBar title={title} back={back ?? { to: '/finance', label: t('financePhone.back') }} />
       {period}
       <PageHead picture={picture} className="!pb-0">
-        <p className={`pt-2 font-mono font-bold leading-tight tracking-[-0.02em] ${bad ? 'text-red-700 dark:text-red-300' : ''}`}
+        <p className={`${compact ? 'pt-0.5' : 'pt-2'} font-mono font-bold leading-tight tracking-[-0.02em] ${bad ? 'text-red-700 dark:text-red-300' : ''}`}
           // Beside the picture, a long amount is smaller rather than cut.
           style={{ fontSize: `min(1.75rem, calc((100vw - ${picture ? '7.75rem' : '2rem'}) / ${(amount.length * 0.55).toFixed(1)}))` }}>{amount}</p>
         {note && <p className="mt-0.5 text-sm text-navy-900/80 dark:text-white/80">{note}</p>}

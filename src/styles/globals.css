@@ -35,9 +35,13 @@
   --chart-balance: #131a32;
   --chart-loss: #dc2626;
   --chart-before: #dfe4ee;
+  --chart-rest: #a9b3c6;
 }
 @media (max-width: 767px), (max-height: 499px) {
   :root { --bottom-nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
+  /* The screen as it is, not as it'd be with the browser's own bars hidden:
+     measured by that, every page could be pushed up and down a little. */
+  body, #app-frame, #shell { min-height: 100dvh; }
 }
 @media (max-height: 499px) {
   :root { --bottom-nav-h: calc(2.75rem + 1px + env(safe-area-inset-bottom)); }
@@ -56,6 +60,7 @@
   --chart-balance: #e2e8f0;
   --chart-loss: #f87171;
   --chart-before: rgba(255, 255, 255, 0.13);
+  --chart-rest: #56648a;
 }
 /* What's printed keeps the faces and sizes the documents were laid out in.
    A print page's own controls (its toolbar, its Layout panel) go back to the
@@ -170,6 +175,13 @@
   .gold-link { @apply inline-flex min-h-[2.75rem] shrink-0 items-center rounded text-sm font-semibold text-navy-900 underline decoration-gold-500 decoration-2 underline-offset-[5px] outline-none hover:decoration-navy-500 focus-visible:ring-2 focus-visible:ring-navy-400 dark:text-slate-50 dark:hover:decoration-white; }
 
   /* A part's heading on a phone's page, over its card. */
+  /* A phone's page that's laid out to one screen: as high as what's between
+     the top bar and the bottom one, so what's in it can share that out. */
+  .phone-page { @apply flex flex-col; min-height: calc(100vh - 3.5rem - var(--bottom-nav-h)); min-height: calc(100dvh - 3.5rem - var(--bottom-nav-h)); }
+  /* A computer page's first screen: what's left of the window under the top
+     bar and the tabs, less the page's own space over and under it. */
+  @media (min-width: 1280px) { .first-screen { min-height: min(calc(100dvh - 9.75rem), 62rem); } }
+  @media (min-width: 1280px) and (max-height: 779px) { .first-screen { gap: 0.875rem; } }
   .phone-heading { @apply text-lg font-bold tracking-[-0.01em] text-navy-900 dark:text-white; }
 
   /* The panel on the sign-in and password pages: on a phone it's part of the

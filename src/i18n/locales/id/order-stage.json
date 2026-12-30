@@ -19,7 +19,7 @@
     },
     "filter": "Saring menurut tahap",
     "all": "Semua",
-    "late": "Lewat tenggat",
+    "late": "Lewat tanggal",
     "view": "Tampilan",
     "list": "Daftar",
     "board": "Papan",
@@ -28,7 +28,7 @@
     "shippedOf": "{{shipped}} dari {{ordered}} di DO",
     "showAllDone": "Lihat semua ({{count}})",
     "noneInStage": "Tidak ada pesanan di tahap ini",
-    "noneLate": "Tidak ada pesanan yang lewat tenggat",
+    "noneLate": "Tidak ada pesanan yang lewat tanggal kirim",
     "showAll": "Tampilkan semua pesanan",
     "hiddenByFilter_other": "{{count}} pesanan lain cocok di tahap lain.",
     "deadline": {

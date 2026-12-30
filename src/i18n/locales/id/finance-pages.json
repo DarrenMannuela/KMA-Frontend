@@ -63,6 +63,7 @@
     "remindOnWhatsapp": "Ingatkan via WhatsApp",
     "showLess": "Tampilkan lebih sedikit",
     "showAllUnpaid": "Tampilkan semua {{total}} invoice belum lunas",
+    "showAllWhere": "Tampilkan semua {{total}}",
     "showAllClients": "Tampilkan semua {{total}} klien",
     "showAllOrders": "Tampilkan semua {{total}} pesanan",
     "clientsInPeriod": "Klien · {{period}}",
@@ -72,7 +73,10 @@
     "noneLinked": "belum ada",
     "printReportPickPeriod": "Laporan cetak untuk satu bulan atau satu tahun: pilih Bulan atau Tahun dulu.",
     "clientCredit": "<b>{{client}}</b> membayar lebih {{amount}}, untuk dipakai di invoice berikutnya atau dikembalikan.",
-    "openClient": "Buka klien"
+    "openClient": "Buka klien",
+    "runningProfit": "Untung berjalan · {{period}}",
+    "fromInvoiced": "Dari tagihan ke untung · {{period}}",
+    "topClients": "Klien terbesar · {{period}}"
   },
   "financeCharts": {
     "invoiced": "Ditagihkan",
@@ -88,7 +92,18 @@
     "cut": "Batang {{months}} dipotong supaya yang lain tetap terbaca.",
     "lastYearWas": "Tahun lalu {{word}} {{amount}}",
     "moreIn": "lebih banyak masuk",
-    "moreOut": "lebih banyak keluar"
+    "moreOut": "lebih banyak keluar",
+    "running": "Untung berjalan",
+    "runningAria": "Untung atau rugi yang dijumlahkan dari awal periode",
+    "until": "Sampai {{when}}",
+    "alone": "{{when}} saja",
+    "per100": "Dari tiap Rp 100 tagihan, {{rest}} jadi untung.",
+    "per100Loss": "Untuk tiap Rp 100 tagihan, biayanya {{rest}} lebih besar.",
+    "fewClients_other": "{{few}} dari {{count}} klien",
+    "fewBring": "membawa {{share}} dari nilai pesanan",
+    "together": "Digabung",
+    "otherClients_other": "{{count}} klien lain",
+    "difference": "Selisih"
   },
   "buktiKas": {
     "loading": "Memuat Bukti Kas…",
@@ -224,7 +239,9 @@
     "margin": "Margin",
     "cashLeft": "Selisih kas",
     "openSheet": "Buka baris {{sheet}} · {{month}}",
-    "details": "Rincian {{month}}"
+    "details": "Rincian {{month}}",
+    "running": "Berjalan",
+    "months": "Per bulan"
   },
   "financePhone": {
     "attention": "Perlu perhatian",
@@ -241,19 +258,32 @@
     "made": "untung {{amount}} ({{percent}})",
     "lost": "rugi {{amount}} ({{percent}})",
     "back": "Kembali ke Keuangan",
-    "used": "{{percent}}% terpakai",
     "notSet": "Belum diatur",
     "cash": "Kas masuk dan keluar",
     "byClient": "Untung per klien",
     "byOrder": "Untung per pesanan",
     "reports": "Laporan",
-    "details": "Rincian",
     "spentIn": "Pengeluaran {{month}}",
     "lateShort_other": "{{count}} telat",
     "suppliers_other": "{{count}} pemasok",
     "clients_other": "{{count}} klien",
     "limits": "Batas per bulan",
     "byMonth": "Per bulan",
-    "tapRow": "Ketuk baris untuk membuka rinciannya."
+    "steps": "Dari tagihan ke untung",
+    "topClients": "Klien terbesar",
+    "list": "Daftar",
+    "attentionCount_other": "{{count}} perlu perhatian",
+    "agingShort": {
+      "current": "Belum tempo",
+      "1-30": "1–30 hari",
+      "31-60": "31–60 hari",
+      "61-90": "61–90 hari",
+      "90+": "Lebih dari 90"
+    }
+  },
+  "pager": {
+    "shown": "{{from}}–{{to}} dari {{total}}",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya"
   }
 }

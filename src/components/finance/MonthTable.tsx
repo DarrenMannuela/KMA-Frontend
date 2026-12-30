@@ -76,7 +76,7 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
   // A phone's three amounts fit beside the month, a hundred million each.
   const pad = narrow ? 'pl-1 pr-1.5 md:px-3' : 'px-3'
   const head = `py-2 ${pad} text-right font-semibold whitespace-nowrap`
-  const cell = `py-2 ${pad} text-right font-mono tabular-nums whitespace-nowrap text-xs md:text-sm [@media(max-width:389px)]:text-xs`
+  const cell = `py-1 md:py-2 ${pad} text-right font-mono tabular-nums whitespace-nowrap text-xs md:text-sm [@media(max-width:389px)]:text-xs`
   const strong = 'text-navy-900 font-semibold dark:text-slate-50'
 
   const figures = (m: MonthStat, links?: { period: string; label: string }) => {
@@ -148,12 +148,12 @@ export function MonthTable({ year, months, lastYear, costs, suppliers, selected 
             return (
               <Fragment key={m.month}>
                 <tr className={selected === m.month ? 'bg-[#edf0fa] dark:bg-white/10' : 'dock:hover:bg-[#f4f6fb] dark:dock:hover:bg-white/5'}>
-                  <td className="py-1 pl-2 pr-0 md:pr-1 whitespace-nowrap">
+                  <td className="py-px pl-2 pr-0 md:py-1 md:pr-1 whitespace-nowrap">
                     {empty
                       ? <span className="block py-1 pl-7 text-slate-500 dark:text-slate-400">{shortMonthLabel(m.month)}</span>
                       : (
                         <button type="button" aria-expanded={isOpen} title={t('monthTable.details', { month: name })} onClick={() => toggle(m.month)}
-                          className="flex min-h-[2.75rem] dock:min-h-0 w-full items-center gap-1.5 rounded-md py-1 pl-1.5 pr-1 md:pr-2 text-left font-medium text-navy-900 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/5">
+                          className="flex min-h-[2.125rem] md:min-h-[2.75rem] dock:min-h-0 w-full items-center gap-1.5 rounded-md py-1 pl-1.5 pr-1 md:pr-2 text-left font-medium text-navy-900 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-white/5">
                           <ChevronRight size={14} aria-hidden className={`shrink-0 text-slate-500 transition-transform dark:text-slate-400 ${isOpen ? 'rotate-90' : ''}`} />
                           {shortMonthLabel(m.month)}
                         </button>

@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import i18n from '@/i18n/config'
+import { formatRp } from '@/utils/money'
 
 /* What the money charts share: their colours, short Rupiah, axis steps and
  * the shape of a bar. A colour means the same thing in every one of them:
@@ -72,4 +74,58 @@ export function barTo(x: number, w: number, base: number, end: number, rounded: 
   const r = rounded ? Math.min(5, w / 2, h) : 0
   const k = up ? r : -r
   return `M${x},${base}V${to + k}Q${x},${to} ${x + r},${to}H${x + w - r}Q${x + w},${to} ${x + w},${to + k}V${base}Z`
+}
+
+/** From here on a card has room for the figures in one row, to the rupiah. */
+export const ROOMY = 620
+/** Three amounts side by side: to the rupiah where they fit, else rounded. */
+export const amountIn = (width: number, amounts: number[]) =>
+  (Math.max(...amounts.map(v => formatRp(v).length)) * 9.6 + 12 <= width / 3 ? formatRp : shortRp)
+
+/** Which column is picked. A mouse picks by pointing; a finger by tapping or
+ *  drawing across, and that stays; the arrow keys step. */
+export function usePick(n: number, selected: number | null | undefined, fallback: number) {
+  const [over, setOver] = useState<number | null>(null)
+  const [kept, setKept] = useState<number | null>(null)
+  const wanted = over ?? kept ?? selected ?? fallback
+  return { active: Math.max(0, Math.min(n - 1, wanted)), setOver, setKept }
+}
+export type Pick = ReturnType<typeof usePick>
+
+/** The last column with anything in it, or the first one there is. */
+export function lastFilled(n: number, filled: (i: number) => boolean) {
+  for (let i = n - 1; i >= 0; i--) if (filled(i)) return i
+  return 0
+}
+
+/** The room the amounts take left of the plot, and whether a column of `n` has
+ *  room for words under its name (a sign, otherwise). */
+export const gutter = (ticks: number[]) => Math.max(...ticks.map(v => shortRp(v).length)) * 5.8 + 12
+export const slotOf = (width: number, left: number, n: number) => Math.max(0, width - left) / Math.max(1, n)
+export const WORDS = 40
+
+/** A small triangle at (`x`, `y`), up for a profit and down for a loss. */
+export const sign = (x: number, y: number, up: boolean) => (up ? `M${x - 4.5},${y + 3}h9l-4.5,-7.5z` : `M${x - 4.5},${y - 4}h9l-4.5,7.5z`)
+
+/** The words and figures around a chart. */
+export const strong = 'font-mono font-semibold tabular-nums text-navy-900 dark:text-white'
+export const quiet = 'text-slate-600 dark:text-slate-300'
+
+/** A line through `points` that never passes above or below them: a running
+ *  total mustn't dip where nothing was lost (a monotone cubic). */
+export function smooth(points: [number, number][]): string {
+  const n = points.length
+  if (!n) return ''
+  const slope = points.slice(1).map(([x, y], i) => (y - points[i][1]) / (x - points[i][0] || 1))
+  const at = points.map((_, i) => {
+    if (i === 0) return slope[0] ?? 0
+    if (i === n - 1) return slope[n - 2]
+    const a = slope[i - 1], b = slope[i]
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
+  })
+  return points.map(([x, y], i) => {
+    if (!i) return `M${x},${y}`
+    const [px, py] = points[i - 1], d = (x - px) / 3
+    return `C${px + d},${py + at[i - 1] * d} ${x - d},${y - at[i] * d} ${x},${y}`
+  }).join('')
 }

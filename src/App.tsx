@@ -183,7 +183,7 @@ function AppShell() {
   }, [sidebarCollapsed])
   usePrefetchPages()
   return (
-    <div className="flex min-h-screen">
+    <div id="app-frame" className="flex min-h-screen">
       {/* First Tab stop: straight to the page, past the menu and top bar
           (13 Tabs before). Shown only while it has focus. */}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-navy-900 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-navy-300"

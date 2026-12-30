@@ -870,7 +870,8 @@ export function Ledger({ kind, initial, title }: {
       { key: 'qty', header: t('ledger.columns.qty'), width: '4.5rem', sortKey: 'qty' as SortKey, align: 'right' as const, field: 'qty' as EditField, type: 'number' as const, value: (r: LedgerRow) => r.qty, render: (r: LedgerRow) => <span className="tabular-nums">{r.qty.toLocaleString('id-ID')}</span> },
       { key: 'unit', header: t('ledger.columns.unit'), width: '5rem', field: 'unit' as EditField, type: 'select' as const, options: unitOptions, value: (r: LedgerRow) => r.unit },
     ] : [
-      { key: 'category', header: t('ledger.columns.category'), width: '9rem', sortKey: 'group' as SortKey, field: 'category' as EditField, type: 'text' as const, suggestions: categories, value: (r: LedgerRow) => r.category },
+      { key: 'category', header: t('ledger.columns.category'), width: '9rem', sortKey: 'group' as SortKey, field: 'category' as EditField, type: 'text' as const, suggestions: categories, value: (r: LedgerRow) => r.category,
+        render: (r: LedgerRow) => <span className="block truncate text-xs text-slate-600 dark:text-slate-300" title={r.category.length > 14 ? r.category : undefined}>{r.category}</span> },
       { key: 'name', header: t('ledger.columns.item'), width: 'auto', sortKey: 'name' as SortKey, field: 'name' as EditField, type: 'text' as const, value: (r: LedgerRow) => r.name, render: (r: LedgerRow) => <span className="block truncate font-medium text-slate-800 dark:text-slate-200" title={(r.name ?? '').length > 24 ? r.name : undefined}>{r.name}</span> },
     ]),
     { key: 'price', header: `${t('ledger.columns.price')} (Rp)`, width: priceWidth, sortKey: 'price', align: 'right', field: 'price', type: 'number', value: r => r.price, render: r => money(r.price) },
@@ -954,27 +955,27 @@ export function Ledger({ kind, initial, title }: {
       // several of them in a row.
       return (
         <>
-          <span className="shrink-0 font-mono text-sm font-bold text-navy-900 dark:text-slate-50">{key}</span>
+          <span className="shrink-0 font-mono text-lg font-bold leading-6 tracking-[-0.01em] text-navy-900 dark:text-white">{key}</span>
           {editable ? (
             <EditableCell
               value={first.description}
               placeholder={t('ledger.noDescription')}
               uppercase
-              format={v => <span className="text-sm font-medium text-slate-700 truncate dark:text-slate-200">{v || t('ledger.noDescription')}</span>}
+              format={v => <span className="text-base font-semibold text-navy-900 truncate dark:text-slate-100">{v || t('ledger.noDescription')}</span>}
               onSave={v => editHeader(key, first, { description: String(v) })}
             />
           ) : (
-            <span className="text-sm font-medium text-slate-700 truncate dark:text-slate-200">{first.description || t('ledger.noDescription')}</span>
+            <span className="text-base font-semibold text-navy-900 truncate dark:text-slate-100">{first.description || t('ledger.noDescription')}</span>
           )}
           {editable ? (
             <EditableCell
               type="date"
               value={localDay(first.date)}
-              format={v => <span className="text-slate-600 text-xs whitespace-nowrap dark:text-slate-400">{formatDateShort(v)}</span>}
+              format={v => <span className="text-slate-600 text-[0.8125rem] whitespace-nowrap dark:text-slate-400">{formatDateShort(v)}</span>}
               onSave={v => editHeader(key, first, { date: String(v) })}
             />
           ) : (
-            <span className="text-slate-600 text-xs whitespace-nowrap dark:text-slate-400">{formatDateShort(first.date)}</span>
+            <span className="text-slate-600 text-[0.8125rem] whitespace-nowrap dark:text-slate-400">{formatDateShort(first.date)}</span>
           )}
           {others > 0 && <span className="badge-slate !text-[11px]" title={kind === 'production' ? t('ledger.alsoHasOperationLines', { n: others }) : t('ledger.alsoHasProductionLines', { n: others })}>{kind === 'production' ? t('ledger.moreOps', { n: others }) : t('ledger.moreBahan', { n: others })}</span>}
         </>
@@ -1194,12 +1195,12 @@ export function Ledger({ kind, initial, title }: {
                         type="button"
                         onClick={() => setFilter('group', on ? '' : key)}
                         aria-pressed={on}
-                        className={`flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-500 dark:focus-visible:ring-gold-400 ${on ? 'bg-navy-900 text-white dark:bg-slate-100 dark:text-navy-950' : 'bg-white text-navy-900 hover:bg-white/70 dark:bg-white/10 dark:text-slate-50 dark:hover:bg-white/15'}`}
+                        className={`flex shrink-0 items-center gap-2 rounded-full py-0.5 pl-0.5 pr-3 text-[0.8125rem] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy-500 dark:focus-visible:ring-gold-400 ${on ? 'bg-navy-900 text-white dark:bg-slate-100 dark:text-navy-950' : 'bg-white text-navy-900 hover:bg-white/70 dark:bg-white/10 dark:text-slate-50 dark:hover:bg-white/15'}`}
                         title={`${name} · ${on ? t('ledger.showAllAgain') : kind === 'production' ? t('ledger.onlyThisSupplier') : t('ledger.onlyThisCategory')}`}
                       >
-                        <PictureTile name={look.picture} look={look.look} size={30} className="!rounded-full" />
+                        <PictureTile name={look.picture} look={look.look} size={26} className="!rounded-full" />
                         <span className="max-w-[11rem] truncate">{name}</span>
-                        <span className="font-mono text-[0.8125rem] font-semibold tabular-nums">{formatRp(sum)}</span>
+                        <span className="font-mono text-xs font-semibold tabular-nums">{formatRp(sum)}</span>
                       </button>
                     )
                   })}
@@ -1257,7 +1258,7 @@ export function Ledger({ kind, initial, title }: {
                     <span aria-hidden className={`pointer-events-none flex h-5 w-5 items-center justify-center rounded-md border ${on ? 'border-navy-900 bg-navy-900 text-white dark:border-navy-500 dark:bg-navy-500' : 'border-slate-400 dark:border-slate-500'}`}>
                       {on && <Check size={14} strokeWidth={3} />}
                     </span>
-                  ) : <LinePicture row={r} suppliers={suppliers} />}
+                  ) : <LinePicture row={r} suppliers={suppliers} size={36} />}
                   meta={kind === 'production' ? `${r.qty.toLocaleString('id-ID')} ${r.unit.toLowerCase()} × ${formatRp(r.price)}` : r.name ? niceName(r.category) : undefined}
                   move={before && <PriceMove price={r.price} before={before} />}
                   note={[
@@ -1282,9 +1283,9 @@ export function Ledger({ kind, initial, title }: {
               </button>
             )}
             {folded ? null : filters.groupBy === 'none' ? <div className="soft-card overflow-hidden py-1">{lines}</div> : byKasBon ? (
-              <CostCard count={count} open={open} onToggle={toggleGroup} amount={groupSum(group.rows)} name={niceName(first.description) || group.key}
+              <CostCard id={group.key} count={count} open={open} onToggle={toggleGroup} amount={groupSum(group.rows)} name={niceName(first.description) || t('ledger.noDescription')}
                 lead={open ? undefined : <LinePicture row={group.rows.reduce((top, r) => (r.total > top.total ? r : top))} suppliers={suppliers} size={44} />}
-                meta={`${group.key} · ${formatDay(first.date, manyYears)}`}
+                meta={formatDay(first.date, manyYears)}
                 foot={selectMode ? undefined : (
                   <CostFoot id={group.key} onAdd={() => setForm({ headerId: group.key })} onHistory={() => setHistoryOf(group.key)}
                     other={others > 0 ? { to: `${kind === 'production' ? '/operations' : '/production'}?period=${localDay(first.date).slice(0, 7)}&q=${encodeURIComponent(group.key)}`, label: t(kind === 'production' ? 'ledgerPhone.alsoOps' : 'ledgerPhone.alsoBahan', { count: others }) } : undefined} />
@@ -1389,7 +1390,7 @@ export function Ledger({ kind, initial, title }: {
                           <td colSpan={sumColIndex} className={`${monthCell} px-2 py-2`}>
                             <button type="button" aria-expanded={!folded} onClick={() => foldMonth(month.key)} className="flex items-center gap-2.5 min-w-0 max-w-full text-left">
                               <ChevronRight size={14} aria-hidden className={`shrink-0 text-slate-600 transition-transform dark:text-slate-400 ${folded ? '' : 'rotate-90'}`} />
-                              <span className="font-semibold whitespace-nowrap">{month.label}</span>
+                              <span className="text-lg font-bold leading-6 whitespace-nowrap">{month.label}</span>
                               <span className="text-xs text-slate-600 truncate dark:text-slate-400">{month.range}</span>
                             </button>
                           </td>
@@ -1409,7 +1410,7 @@ export function Ledger({ kind, initial, title }: {
                              so the group sum lines up under Total/Price instead of
                              floating to the row's far right, where it used to sit
                              right under the Order column and read as an order figure. */}
-                          <td colSpan={sumColIndex} className={`${cellBorder} ${pin} px-2 py-1.5`}>
+                          <td colSpan={sumColIndex} className={`${cellBorder} ${pin} px-2 py-2`}>
                             <div className="flex items-center gap-2.5 text-sm min-w-0">
                               <button onClick={() => setCollapsed(c => { const n = new Set(c); if (n.has(group.key)) n.delete(group.key); else n.add(group.key); return n })} className="text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200" aria-label={isCollapsed ? t('ledger.expand') : t('ledger.collapse')}>
                                 <ChevronRight size={14} className={`transition-transform ${isCollapsed ? '' : 'rotate-90'}`} />
@@ -1424,7 +1425,7 @@ export function Ledger({ kind, initial, title }: {
                           </td>
                           {/* Clearer than it was, still lighter than each line's own bold Total
                              below; a solo line's Total already shows it, so it's left out. */}
-                          <td className={`${cellBorder} ${pin} pl-2 pr-[15px] py-1.5 text-right font-mono tabular-nums whitespace-nowrap text-sm font-medium text-navy-700 dark:text-slate-300`}>
+                          <td className={`${cellBorder} ${pin} pl-2 pr-[15px] py-1.5 text-right font-mono tabular-nums whitespace-nowrap text-base font-bold text-navy-900 dark:text-white`}>
                             {!solo && amount(groupSum(group.rows))}
                           </td>
                           {sumColIndex < columns.length - 1 && (

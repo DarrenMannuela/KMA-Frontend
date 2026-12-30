@@ -1,5 +1,5 @@
 import { changeLabel } from '@/utils/changeLabel'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { invoiceAmount } from '@/utils/invoiceAmount'
 import { orderPaymentStatus } from '@/utils/orderStatus'
 import { waLink, overdueReminderMessage, primaryContactPhone } from '@/utils/whatsapp'
@@ -20,6 +20,13 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { format, differenceInCalendarDays } from 'date-fns'
 import { isInMonth, localDay } from '@/utils/MonthUtils'
 import { MoneyChart } from '@/components/finance/MoneyChart'
+import { RunningChart } from '@/components/finance/ProfitCharts'
+import { runningProfit } from '@/components/finance/financeStats'
+import { fromOperation, fromProduction } from '@/components/finance/ledgerModel'
+import { currentPeriod } from '@/components/finance/period'
+import { Seg } from '@/components/ui/Seg'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { shortRp } from '@/components/finance/chartParts'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Order, Invoice, ProductionRow, OperationRow } from '@/types'
 import { invoiceTypeTag } from '@/utils/invoiceType'
@@ -32,6 +39,9 @@ function daysOverdue(dueDate: string, now = new Date()): number {
 const isOverdue = (dueDate?: string | null) => !!dueDate && daysOverdue(dueDate) > 0
 
 const invoiceAmountDue = invoiceAmount
+
+/** Which of its two graphs the dashboard shows: this browser remembers. */
+const GRAPH_KEY = 'kma.dashboard.graph'
 
 
 const TONE_TEXT_ON_NAVY: Record<Tone, string> = { good: 'text-green-300', bad: 'text-red-300', neutral: 'text-navy-200' }
@@ -124,6 +134,10 @@ export function DashboardPage() {
   // list instead of a table that hides the WhatsApp button off to the side.
   const [unpaidBox, unpaidWidth] = useBoxWidth<HTMLElement>()
   const unpaidList = unpaidWidth > 0 && unpaidWidth < 740
+  // The graph stands beside the lists from here on, as high as they leave it.
+  const wide = useMediaQuery('(min-width: 1280px)')
+  const [graph, setGraphState] = useState<'running' | 'months'>(() => { try { return localStorage.getItem(GRAPH_KEY) === 'months' ? 'months' : 'running' } catch { return 'running' } })
+  const setGraph = (v: typeof graph) => { setGraphState(v); try { localStorage.setItem(GRAPH_KEY, v) } catch { /* private mode: just not remembered */ } }
   const orderQuery      = orderHooks.useList()
   const deliveryQuery   = deliveryHooks.useList()
   const productionQuery = productionHooks.useList()
@@ -153,6 +167,9 @@ export function DashboardPage() {
   const safeProductions = Array.isArray(productions) ? productions : []
   const safeOperations  = Array.isArray(operations)  ? operations  : []
   const safeOrders      = Array.isArray(orders)      ? orders      : []
+  // This year's profit so far, as Finance has it.
+  const running = useMemo(() => runningProfit(currentPeriod('year'), billable((invoices ?? []) as Invoice[]),
+    [...((productions ?? []) as ProductionRow[]).map(fromProduction), ...((operations ?? []) as OperationRow[]).map(fromOperation)]), [invoices, productions, operations])
   // Cancelled orders don't count as orders taken.
   const liveOrders = (safeOrders as Order[]).filter(o => !o.cancelled_at)
 
@@ -351,7 +368,7 @@ export function DashboardPage() {
           { key: 'deliveries', label: t('sidebar.delivery'), value: String(deliveriesThisMonth), trend: perMonth(deliveries, d => d.date, () => 1), format: String, delta: delta(deliveriesThisMonth, deliveriesLastMonth, 'good', { count: true }) },
           { key: 'invoiced', label: t('financeCharts.invoiced'), value: formatRp(invoicedThisMonthTotal), trend: monthsMoney.map(m => m.invoiced), format: formatRp, delta: delta(invoicedThisMonthTotal, invoicedLastMonth, 'good', rp) },
           { key: 'costs', label: t('dashboard.costsCategory'), value: formatRp(costThisMonthTotal), trend: monthsMoney.map(m => m.production + m.operations), format: formatRp, delta: delta(costThisMonthTotal, prodLastMonth + opsLastMonth, 'bad', rp),
-            note: costThisMonthTotal ? `${t('common.production')} ${rpNoBreak(prodCostThisMonth)} · ${t('common.operations')} ${rpNoBreak(opsCostThisMonth)}` : undefined },
+            note: costThisMonthTotal ? `${t('common.production')} ${shortRp(prodCostThisMonth)} · ${t('common.operations')} ${shortRp(opsCostThisMonth)}` : undefined },
         ]}
       />
     )
@@ -394,7 +411,7 @@ export function DashboardPage() {
 
       {/* ── Below the KPIs: what's owed and the latest orders on the wide
            left, this month's picture and shortcuts on the right. ───────── */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 xl:items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <div className="xl:col-span-2 flex flex-col gap-4 min-w-0">
 
           {/* Unpaid invoices, overdue first (oldest due date first). One list
@@ -547,14 +564,16 @@ export function DashboardPage() {
           </section>
         </div>
 
-        {/* Right column: this month in one chart, then shortcuts */}
+        {/* Right column: the year's profit so far (or the last six months side
+            by side), then shortcuts */}
         <div className="flex flex-col gap-4">
-          <section className="soft-card p-5 fade-up delay-1">
-            <div className="flex items-center gap-2 mb-2">
-              <h2 className="font-bold text-navy-900 text-base truncate dark:text-white">{t('dashboardChart.title')}</h2>
-              <Link to="/finance" className="gold-link -my-2 ml-auto">{t('dashboard.yearly')}</Link>
+          <section id="graph" className="soft-card flex flex-col p-5 fade-up delay-1 xl:max-h-[46rem] xl:flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="font-bold text-navy-900 text-base truncate dark:text-white">{graph === 'running' ? t('financeOverview.runningProfit', { period: now.getFullYear() }) : t('dashboardChart.title')}</h2>
+              <Link to="/finance" className="gold-link -my-2 ml-auto">{t('dashboard.finance')}</Link>
             </div>
-            <MoneyChart data={monthsMoney} height={210} />
+            <Seg className="mb-4 mt-3 self-start" value={graph} onChange={setGraph} options={[['running', t('monthTable.running')], ['months', t('monthTable.months')]]} />
+            {graph === 'running' ? <RunningChart {...running} height={wide ? 'fill' : 230} min={210} /> : <MoneyChart data={monthsMoney} height={wide ? 'fill' : 210} />}
           </section>
 
           <section className="soft-card p-5 fade-up delay-2">

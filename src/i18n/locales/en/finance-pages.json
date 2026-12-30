@@ -67,6 +67,7 @@
     "remindOnWhatsapp": "Remind on WhatsApp",
     "showLess": "Show less",
     "showAllUnpaid": "Show all {{total}} unpaid invoices",
+    "showAllWhere": "Show all {{total}}",
     "showAllClients": "Show all {{total}} clients",
     "showAllOrders": "Show all {{total}} orders",
     "clientsInPeriod": "Clients · {{period}}",
@@ -76,7 +77,10 @@
     "noneLinked": "none linked",
     "printReportPickPeriod": "The printed report covers one month or one year: choose Month or Year first.",
     "clientCredit": "<b>{{client}}</b> paid {{amount}} over, to put towards their next invoice or give back.",
-    "openClient": "Open client"
+    "openClient": "Open client",
+    "runningProfit": "Running profit · {{period}}",
+    "fromInvoiced": "From invoiced to profit · {{period}}",
+    "topClients": "Biggest clients · {{period}}"
   },
   "financeCharts": {
     "invoiced": "Invoiced",
@@ -92,7 +96,20 @@
     "cut": "The bar for {{months}} is cut short so the others can be read.",
     "lastYearWas": "Last year: {{word}} {{amount}}",
     "moreIn": "more in than out",
-    "moreOut": "more out than in"
+    "moreOut": "more out than in",
+    "running": "Running profit",
+    "runningAria": "Profit or loss added up from the start of the period",
+    "until": "Up to {{when}}",
+    "alone": "{{when}} alone",
+    "per100": "Of every Rp 100 invoiced, {{rest}} is profit.",
+    "per100Loss": "Of every Rp 100 invoiced, the costs came to {{rest}} more.",
+    "fewClients_one": "{{few}} of {{count}} client",
+    "fewClients_other": "{{few}} of {{count}} clients",
+    "fewBring": "bring {{share}} of the orders’ value",
+    "together": "Together",
+    "otherClients_one": "{{count}} other client",
+    "otherClients_other": "{{count}} other clients",
+    "difference": "Difference"
   },
   "buktiKas": {
     "loading": "Loading Bukti Kas…",
@@ -230,7 +247,9 @@
     "margin": "Margin",
     "cashLeft": "Cash in − out",
     "openSheet": "Open the {{sheet}} lines · {{month}}",
-    "details": "Details of {{month}}"
+    "details": "Details of {{month}}",
+    "running": "Running",
+    "months": "By month"
   },
   "financePhone": {
     "attention": "Needs attention",
@@ -250,13 +269,11 @@
     "made": "made {{amount}} ({{percent}})",
     "lost": "lost {{amount}} ({{percent}})",
     "back": "Back to Finance",
-    "used": "{{percent}}% used",
     "notSet": "Not set yet",
     "cash": "Cash in and out",
     "byClient": "Profit by client",
     "byOrder": "Profit by order",
     "reports": "Reports",
-    "details": "Details",
     "spentIn": "Spent in {{month}}",
     "lateShort_one": "{{count}} late",
     "lateShort_other": "{{count}} late",
@@ -266,6 +283,22 @@
     "clients_other": "{{count}} clients",
     "limits": "Monthly limits",
     "byMonth": "Month by month",
-    "tapRow": "Tap a row for its lines."
+    "steps": "From invoiced to profit",
+    "topClients": "Biggest clients",
+    "list": "List",
+    "attentionCount_one": "{{count}} needs attention",
+    "attentionCount_other": "{{count}} need attention",
+    "agingShort": {
+      "current": "Not due",
+      "1-30": "1–30 days",
+      "31-60": "31–60 days",
+      "61-90": "61–90 days",
+      "90+": "Over 90"
+    }
+  },
+  "pager": {
+    "shown": "{{from}}–{{to}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

@@ -3,7 +3,7 @@ import type { TileLook } from '@/components/ui/tileLook'
 
 /** What the Finance overview opens on a phone, over the figures it already
  *  has: `/finance?view=…`, so the phone's own Back leaves it. */
-export const FINANCE_VIEWS = ['owed', 'months', 'where', 'cash', 'clients', 'orders'] as const
+export const FINANCE_VIEWS = ['owed', 'months', 'steps', 'where', 'cash', 'clients', 'orders'] as const
 export type FinanceView = (typeof FINANCE_VIEWS)[number]
 export const financeView = (search: string): FinanceView | null => {
   const v = new URLSearchParams(search).get('view')

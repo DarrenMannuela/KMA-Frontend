@@ -8,8 +8,10 @@ import type { CostLook } from './costPictures'
 /** Where the money went, the most first: each with its picture (as on
  *  Produksi, Operasional and Pemasok), its amount, and a bar as long as its
  *  share of the biggest. */
-export function RankBars({ items, color, onSelect, empty, narrow = false }: {
+export function RankBars({ items, all = items, color, onSelect, empty, narrow = false }: {
   items: { id: string; label: string; value: number; look: CostLook }[]
+  /** The whole list, when these are a part of it: the shares are of that. */
+  all?: { value: number }[]
   /** The bars': what this money is, as in the other charts. */
   color: string
   onSelect?: (id: string) => void
@@ -19,8 +21,8 @@ export function RankBars({ items, color, onSelect, empty, narrow = false }: {
 }) {
   const { t } = useTranslation()
   const nameOf = useName()
-  const max = Math.max(1, ...items.map(i => i.value))
-  const total = items.reduce((n, i) => n + i.value, 0) || 1
+  const max = Math.max(1, ...all.map(i => i.value))
+  const total = all.reduce((n, i) => n + i.value, 0) || 1
   if (!items.length) return <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{empty ?? t('financeCharts.nothingInPeriod')}</p>
   return (
     <ul className="space-y-0.5">
@@ -90,6 +92,28 @@ export function SplitBar({ parts, pair = false }: { parts: { key: string; label:
             <dd className={`whitespace-nowrap font-mono tabular-nums ${pair ? 'mt-0.5 text-base' : 'sm:mt-0.5 sm:text-base'} ${p.value ? 'font-semibold text-navy-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>
               {pair ? formatRp(p.value) : <><span className="sm:hidden">{formatRp(p.value)}</span><span className="hidden sm:inline">{shortRp(p.value)}</span></>}
             </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/** What's owed by how late it is, in two lines over a phone's list: the bar,
+ *  and what's in it, in short. */
+export function AgingBar({ parts }: { parts: { key: string; label: string; value: number; color: string }[] }) {
+  const { t } = useTranslation()
+  const some = parts.filter(p => p.value > 0)
+  return (
+    <div>
+      <div aria-hidden className="flex h-3 gap-[3px]">
+        {some.map(p => <span key={p.key} className="min-w-[5px] rounded-[3px] first:rounded-l-full last:rounded-r-full" style={{ flexGrow: p.value, flexBasis: 0, background: p.color }} />)}
+      </div>
+      <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-sm">
+        {some.map(p => (
+          <div key={p.key} className="flex items-baseline gap-1.5 whitespace-nowrap" title={`${p.label}: ${formatRp(p.value)}`}>
+            <dt className="text-slate-600 dark:text-slate-300"><span aria-hidden className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: p.color }} />{t(`financePhone.agingShort.${p.key}`)}</dt>
+            <dd className="font-mono font-semibold text-navy-900 dark:text-white">{shortRp(p.value)}</dd>
           </div>
         ))}
       </dl>

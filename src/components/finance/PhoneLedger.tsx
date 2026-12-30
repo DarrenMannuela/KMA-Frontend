@@ -26,12 +26,10 @@ export function SpendTiles({ tiles, value, onPick, label }: { tiles: SpendTile[]
           const on = value === s.key
           return (
             <button key={s.key || 'none'} type="button" aria-pressed={on} onClick={() => onPick(on ? '' : s.key)}
-              className={`flex min-h-[3.5rem] items-center gap-2.5 rounded-2xl py-2 pl-2 pr-3.5 text-left shadow-soft outline-none transition-colors focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2 dark:shadow-none dark:focus-visible:ring-gold-400 dark:focus-visible:ring-offset-navy-950 ${on ? 'bg-navy-900 text-white dark:bg-gold-500 dark:text-navy-950' : 'bg-white text-navy-900 active:bg-slate-50 dark:bg-navy-900 dark:text-white dark:active:bg-navy-800'}`}>
-              <PictureTile name={s.look.picture} look={s.look.look} size={40} />
-              <span className="min-w-0">
-                <span className={`block max-w-[9.5rem] truncate text-sm leading-5 ${on ? '' : muted}`}>{s.name}</span>
-                <span className="block whitespace-nowrap font-mono text-sm font-bold leading-5">{formatRp(s.sum)}</span>
-              </span>
+              className={`flex min-h-[2.75rem] items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5 text-left shadow-soft outline-none transition-colors focus-visible:ring-2 focus-visible:ring-navy-500 focus-visible:ring-offset-2 dark:shadow-none dark:focus-visible:ring-gold-400 dark:focus-visible:ring-offset-navy-950 ${on ? 'bg-navy-900 text-white dark:bg-gold-500 dark:text-navy-950' : 'bg-white text-navy-900 active:bg-slate-50 dark:bg-navy-900 dark:text-white dark:active:bg-navy-800'}`}>
+              <PictureTile name={s.look.picture} look={s.look.look} size={32} className="!rounded-full" />
+              <span className={`max-w-[8rem] truncate text-sm ${on ? '' : muted}`}>{s.name}</span>
+              <span className="whitespace-nowrap font-mono text-sm font-semibold">{formatRp(s.sum)}</span>
             </button>
           )
         })}
@@ -41,8 +39,11 @@ export function SpendTiles({ tiles, value, onPick, label }: { tiles: SpendTile[]
 }
 
 /** One Kas Bon (or one supplier, category or order, when the list is grouped
- *  by that): a row with its picture, total, number and date, over its lines. */
-export function CostCard({ lead, count, name, meta, amount, open, onToggle, children, foot }: {
+ *  by that) over its lines. A Kas Bon's number and total are the largest thing
+ *  on the page's list, larger than its lines and the kinds of cost. */
+export function CostCard({ id, lead, count, name, meta, amount, open, onToggle, children, foot }: {
+  /** A Kas Bon's number: its heading, with `name` (what it's for) under it. */
+  id?: string
   lead?: React.ReactNode
   /** How many lines it has, on its picture's corner while it's closed. */
   count: { n: number; label: string }
@@ -56,8 +57,14 @@ export function CostCard({ lead, count, name, meta, amount, open, onToggle, chil
   /** Under its lines: one more, who entered it. */
   foot?: React.ReactNode
 }) {
-  const type = 'block min-w-0 text-base font-semibold text-navy-900 dark:text-white'
-  const words = <span className="block truncate">{name}</span>
+  const type = `block min-w-0 text-navy-900 dark:text-white ${id ? 'text-xl font-bold leading-7 tracking-[-0.01em]' : 'text-base font-semibold'}`
+  const words = <span className="block truncate">{id ?? name}</span>
+  const total = <span className={`ml-auto shrink-0 whitespace-nowrap font-mono font-bold text-navy-900 dark:text-white ${id ? 'text-lg leading-7' : 'text-base'}`}>{formatRp(amount)}</span>
+  const heading = (
+    <h2 className="flex min-w-0">
+      {onToggle ? <button type="button" aria-expanded={open} onClick={onToggle} className={`${type} ${target}`}>{words}{!open && <span className="sr-only">, {count.label}</span>}</button> : <span className={type}>{words}</span>}
+    </h2>
+  )
   return (
     <div className="soft-card overflow-hidden">
       <div className={`relative flex items-center gap-3 px-4 py-3 ${onToggle ? press : ''}`}>
@@ -68,13 +75,17 @@ export function CostCard({ lead, count, name, meta, amount, open, onToggle, chil
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="flex">
-            {onToggle ? <button type="button" aria-expanded={open} onClick={onToggle} className={`${type} ${target}`}>{words}{!open && <span className="sr-only">, {count.label}</span>}</button> : <span className={type}>{words}</span>}
-          </h2>
-          <p className="mt-0.5 flex items-baseline justify-between gap-3">
-            <span className={`min-w-0 truncate text-sm ${muted}`}>{meta}</span>
-            <span className="shrink-0 whitespace-nowrap font-mono text-base font-bold text-navy-900 dark:text-white">{formatRp(amount)}</span>
-          </p>
+          {id ? (
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-3">{heading}{total}</div>
+              <p className={`flex items-start justify-between gap-3 text-sm leading-5 ${muted}`}><span className="line-clamp-2">{name}</span><span className="shrink-0 whitespace-nowrap">{meta}</span></p>
+            </>
+          ) : (
+            <>
+              {heading}
+              <p className="mt-0.5 flex items-baseline justify-between gap-3"><span className={`min-w-0 truncate text-sm ${muted}`}>{meta}</span>{total}</p>
+            </>
+          )}
         </div>
         {onToggle && <ChevronDown size={18} aria-hidden className={`-mr-1 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none dark:text-slate-500 ${open ? 'rotate-180' : ''}`} />}
       </div>
@@ -101,12 +112,12 @@ export function CostRow({ lead, name, meta, move, note, amount, onClick, opens, 
     <li data-row className={`relative flex items-center gap-3 px-4 py-2.5 ${pressed ? 'bg-navy-50 dark:bg-navy-800' : ''} active:bg-slate-100 dark:active:bg-white/5`}>
       <span className="shrink-0">{lead}</span>
       <div className="min-w-0 flex-1">
-        <button type="button" aria-haspopup={opens} aria-pressed={pressed} onClick={onClick} className={`block w-full text-base font-medium leading-6 text-navy-900 dark:text-slate-50 ${target}`}>
+        <button type="button" aria-haspopup={opens} aria-pressed={pressed} onClick={onClick} className={`block w-full text-[0.9375rem] font-medium leading-5 text-navy-900 dark:text-slate-50 ${target}`}>
           <span className="line-clamp-2 [overflow-wrap:anywhere]">{name}</span>
         </button>
         <p className="mt-0.5 flex items-baseline justify-between gap-3">
-          <span className={`min-w-0 truncate text-sm ${muted}`}>{meta}{move && <> {move}</>}</span>
-          <span className="shrink-0 whitespace-nowrap font-mono text-base font-medium text-navy-900 dark:text-slate-50">{formatRp(amount)}</span>
+          <span className={`min-w-0 truncate text-[0.8125rem] ${muted}`}>{meta}{move && <> {move}</>}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-[0.9375rem] font-medium text-navy-900 dark:text-slate-50">{formatRp(amount)}</span>
         </p>
         {!!note?.length && <p className={`flex flex-wrap gap-x-3 text-sm ${muted}`}>{note.map(n => <span key={n} className="min-w-0 [overflow-wrap:normal]">{n}</span>)}</p>}
       </div>

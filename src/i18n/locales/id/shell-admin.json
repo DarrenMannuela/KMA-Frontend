@@ -351,7 +351,7 @@
     "budgetDetail": "{{spent}} terpakai dari {{budget}}",
     "recurring_one": "{{count}} biaya rutin perlu dicatat untuk {{month}}",
     "recurring_other": "{{count}} biaya rutin perlu dicatat untuk {{month}}",
-    "deadlineLate_other": "Pesanan {{id}} terlambat {{count}} hari dari tenggat kirim",
+    "deadlineLate_other": "Pesanan {{id}} terlambat {{count}} hari dari tanggal kirim",
     "deadlineToday": "Pesanan {{id}} harus dikirim hari ini",
     "deadlineSoon_other": "Pesanan {{id}} harus dikirim {{count}} hari lagi"
   }

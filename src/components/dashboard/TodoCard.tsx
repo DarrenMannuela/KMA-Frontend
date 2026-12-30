@@ -111,7 +111,7 @@ export function TodoCard({ orders, phone = false, beside }: { orders: Order[]; p
   )
   // The page's own width shared out: two columns on a phone; on a computer one
   // row or two that fill it, whatever their number.
-  const grid = phone ? 'grid grid-cols-2 gap-2.5' : 'grid flex-1 auto-rows-fr gap-3 [grid-template-columns:repeat(var(--cols),minmax(0,1fr))]'
+  const grid = phone ? 'grid grid-cols-2 gap-2' : 'grid flex-1 auto-rows-fr gap-3 [grid-template-columns:repeat(var(--cols),minmax(0,1fr))]'
   const columns = (n: number) => ({ '--cols': n <= 3 ? n : Math.ceil(n / 2) }) as React.CSSProperties
   const layout = (tiles: React.ReactNode) => phone || !beside ? tiles : (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_27rem]">
@@ -128,7 +128,7 @@ export function TodoCard({ orders, phone = false, beside }: { orders: Order[]; p
         {layout(<>
           {heading}
           <ul aria-hidden className={grid} style={columns(4)}>
-            {[0, 1, 2, 3].map(i => <li key={i} className="min-h-[6.5rem] rounded-3xl bg-slate-200/60 motion-safe:animate-pulse dark:bg-white/5" />)}
+            {[0, 1, 2, 3].map(i => <li key={i} className={`${phone ? 'min-h-[3.25rem]' : 'min-h-[6.5rem]'} rounded-3xl bg-slate-200/60 motion-safe:animate-pulse dark:bg-white/5`} />)}
           </ul>
         </>)}
       </section>
@@ -175,7 +175,7 @@ export function TodoCard({ orders, phone = false, beside }: { orders: Order[]; p
             const wide = i === 0 && list.length % 2 === 1
             return (
               <li key={k.key} className={`flex ${wide ? 'col-span-2' : ''}`}>
-                <TodoTile look={k.look} icon={k.icon} count={k.count} label={t(`todo.short.${k.key}`)} wide={wide} onClick={k.run} aria-haspopup={k.key === 'recurring' ? undefined : 'dialog'} />
+                <TodoTile look={k.look} icon={k.icon} count={k.count} label={t(`todo.short.${k.key}`)} line onClick={k.run} aria-haspopup={k.key === 'recurring' ? undefined : 'dialog'} />
               </li>
             )
           })}
