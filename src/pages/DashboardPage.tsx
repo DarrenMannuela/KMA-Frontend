@@ -24,6 +24,7 @@ import { RunningChart } from '@/components/finance/ProfitCharts'
 import { runningProfit } from '@/components/finance/financeStats'
 import { fromOperation, fromProduction } from '@/components/finance/ledgerModel'
 import { currentPeriod } from '@/components/finance/period'
+import { recordYear } from '@/utils/docNumber'
 import { Seg } from '@/components/ui/Seg'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { shortRp } from '@/components/finance/chartParts'
@@ -326,7 +327,7 @@ export function DashboardPage() {
             kind="bars"
             format={String}
             delta={delta(ordersThisMonth, ordersLastMonth, 'good', { count: true })}
-            sub={t('common.inAllCount', { count: orders.length })}
+            sub={t('years.inYear', { count: orders.filter(o => recordYear(o.date, o.id) === now.getFullYear()).length, year: now.getFullYear() })}
           />
           <Kpi
             label={t('dashboard.deliveriesThisMonth')}
@@ -336,7 +337,7 @@ export function DashboardPage() {
             kind="bars"
             format={String}
             delta={delta(deliveriesThisMonth, deliveriesLastMonth, 'good', { count: true })}
-            sub={t('common.inAllCount', { count: deliveries.length })}
+            sub={t('years.inYear', { count: deliveries.filter(d => recordYear(d.date, d.id) === now.getFullYear()).length, year: now.getFullYear() })}
           />
           {/* Two columns wide below xl, so it never sits alone beside an empty slot. */}
           <div className="sm:col-span-2 xl:col-span-1 h-full">

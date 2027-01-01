@@ -17,7 +17,7 @@ export function MarkPaidDialog({ invoice, saving = false, onConfirm, onClose }: 
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const [date, setDate] = useState(invoice.paid_date ? localDay(invoice.paid_date) : todayISODate())
+  const [date, setDate] = useState(invoice.status === 'paid' && invoice.paid_date ? localDay(invoice.paid_date) : todayISODate())
   // What's being marked paid, and that it records no cash (a Bukti Kas line
   // can pay the invoice instead): it asked only for a date before.
   const { data: all = [] } = invoiceHooks.useList()

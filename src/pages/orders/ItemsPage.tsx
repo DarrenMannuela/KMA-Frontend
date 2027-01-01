@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next'
 import { CrudPage } from '@/components/ui/CrudPage'
 import { ConfirmDialog, Form, FormField, UppercaseField } from '@/components/ui'
 import { formatRp } from '@/utils/money'
-import { itemHooks, orderHooks, useShippedWarning } from '@/hooks'
+import { itemHooks, orderHooks, useOrderStandings, useShippedWarning } from '@/hooks'
+import { useListYear } from '@/hooks/useListYear'
+import { recordYear } from '@/utils/docNumber'
 import type { Item, CreateItemRequest } from '@/types'
 import { garmentOf } from '@/components/ui/garments'
 import { groupDigits } from '@/utils/NumberFormat'
@@ -116,6 +118,8 @@ function ItemForm({ editing, onClose }: { editing: Item | null; onClose: () => v
   </>)
 }
 
+const NO_ITEMS: Item[] = []
+
 export function ItemsPage() {
   const { t } = useTranslation()
   const { data, isLoading, isError, refetch } = itemHooks.useList()
@@ -126,18 +130,27 @@ export function ItemsPage() {
   const navigate = useNavigate()
 
   const clientNameByOrderId = useMemo(() => new Map(orders.map(o => [o.id, o.company])), [orders])
+  // An item belongs to its order's year, and is carried over with it.
+  const { standings, ready } = useOrderStandings()
+  const dayOf = useMemo(() => new Map(orders.map(o => [o.id, o.date])), [orders])
+  const { rows, years } = useListYear(data ?? NO_ITEMS, {
+    yearOf: i => recordYear(dayOf.get(i.order_id), i.order_id),
+    open: i => !['done', 'cancelled'].includes(standings.get(i.order_id)?.stage ?? 'new'),
+    carriedName: year => t('years.carried.items', { year }),
+  })
   const orderHref = (r: Item) => `/orders/${encodeURIComponent(r.order_id)}`
 
   return (
     <CrudPage<Item>
       title={t('items.title')}
-      phoneHead={<PocketHead title={t('sectionShort.items')} back={{ to: '/orders', label: t('orders.backToOrders') }} picture="shirt" amount={t('delivery.list.pcs', { qty: groupDigits(String((data ?? []).reduce((n, i) => n + i.amount, 0))) })}
-        note={t('phoneOrders.itemsIn', { count: new Set((data ?? []).map(i => i.order_id)).size })} />}
+      phoneHead={<PocketHead title={t('sectionShort.items')} back={{ to: '/orders', label: t('orders.backToOrders') }} picture="shirt" amount={t('delivery.list.pcs', { qty: groupDigits(String(rows.reduce((n, i) => n + i.amount, 0))) })}
+        note={t('phoneOrders.itemsIn', { count: new Set(rows.map(i => i.order_id)).size })} />}
       tableLead
       phoneLead={(r, size) => <PictureTile name={garmentOf(r.item_name)} look="navy" size={size} />}
       icon={ListOrdered}
-      data={data}
-      isLoading={isLoading}
+      data={rows}
+      years={years}
+      isLoading={isLoading || (years.options.length > 1 && !ready)}
       isError={isError}
       onRetry={refetch}
       // By order number too ("015/KMA"), not only the item's name.

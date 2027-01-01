@@ -1,0 +1,18 @@
+{
+  "years": {
+    "pick": "Tahun",
+    "all": "Semua tahun",
+    "noneYet": "Belum ada {{items}} di {{year}}",
+    "carried": {
+      "orders": "Pesanan {{year}} yang belum selesai",
+      "items": "Item dari pesanan {{year}} yang belum selesai",
+      "invoices": "Invoice {{year}} yang belum lunas",
+      "deliveries": "Pengiriman {{year}} yang belum ditandai terkirim",
+      "quotations": "Penawaran {{year}} yang belum dijawab"
+    },
+    "otherYears_other": "{{count}} lagi cocok di tahun lain.",
+    "inYear": "{{count}} di {{year}}",
+    "showAll": "Tampilkan semua tahun",
+    "clientYear_other": "{{count}} pesanan · {{total}}"
+  }
+}

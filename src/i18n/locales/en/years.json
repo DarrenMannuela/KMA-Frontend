@@ -1,0 +1,20 @@
+{
+  "years": {
+    "pick": "Year",
+    "all": "All years",
+    "noneYet": "No {{items}} in {{year}} yet",
+    "carried": {
+      "orders": "Unfinished orders from {{year}}",
+      "items": "Items of unfinished orders from {{year}}",
+      "invoices": "Unpaid invoices from {{year}}",
+      "deliveries": "Deliveries from {{year}} not marked delivered",
+      "quotations": "Quotations from {{year}} still waiting"
+    },
+    "otherYears_one": "1 more match in another year.",
+    "otherYears_other": "{{count}} more matches in other years.",
+    "inYear": "{{count}} in {{year}}",
+    "showAll": "Show all years",
+    "clientYear_one": "1 order · {{total}}",
+    "clientYear_other": "{{count}} orders · {{total}}"
+  }
+}

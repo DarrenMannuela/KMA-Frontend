@@ -15,20 +15,12 @@ import type { Order, Item, Invoice, CreateInvoiceRequest, UpdateInvoiceRequest }
 import { useGroupedNumberField } from '@/hooks/useGroupedNumberField'
 import { friendlyError } from '@/utils/friendlyError'
 import { todayISODate, localDay } from '@/utils/MonthUtils'
+import { nextDocNumber } from '@/utils/docNumber'
 import { DOC_ID_PATTERN } from '@/utils/limits'
 
-// "NNN/KMA/YY" for this year. Older invoices may carry a ".N" suffix
+// "NNN/KMA/YY", from 001 each year. Older invoices may carry a ".N" suffix
 // ("076.1/KMA/26"); the scan allows it, new suggestions never use it.
-function suggestNextInvoiceId(invoices: Invoice[]): string {
-  const yy = new Date().getFullYear().toString().slice(-2)
-  const pattern = new RegExp(`^(\\d+)(?:\\.\\d+)?\\/KMA\\/${yy}$`)
-  const usedNumbers = invoices
-    .map(inv => inv.id.match(pattern))
-    .filter((m): m is RegExpMatchArray => !!m)
-    .map(m => parseInt(m[1], 10))
-  const next = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1
-  return `${String(next).padStart(3, '0')}/KMA/${yy}`
-}
+const nextInvoiceId = (invoices: Invoice[], date: string) => nextDocNumber(invoices.map(i => i.id), '/KMA/', date)
 
 interface Props {
   order: Order
@@ -102,7 +94,9 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
     due_date:       existingInvoice?.due_date
                       ? localDay(existingInvoice.due_date)
                       : '',
-    paid_date:      existingInvoice?.paid_date
+    // An unpaid invoice from before December 2026 can still hold the date of an
+    // undone "paid": shown here, typing the real date would not mark it paid.
+    paid_date:      existingInvoice?.paid_date && existingInvoice.status !== 'unpaid'
                       ? localDay(existingInvoice.paid_date)
                       : '',
     status:         existingInvoice?.status         ?? 'unpaid',
@@ -180,16 +174,16 @@ export function GenerateInvoiceForm({ order, items, existingInvoice, forcedType,
   // Suggest the next number for a new invoice, until the user types one.
   useEffect(() => {
     if (!existingInvoice && !idTouched) {
-      setForm(p => ({ ...p, id: suggestNextInvoiceId(invoices) }))
+      setForm(p => ({ ...p, id: nextInvoiceId(invoices, p.tanggal) }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invoices, existingInvoice])
+  }, [invoices, existingInvoice, form.tanggal])
 
   // Refetch first: after a 409 the cached list may not have the invoice that took it.
   const resetIdSuggestion = async () => {
     setIdTouched(false)
     const { data: freshInvoices } = await refetchInvoices()
-    setForm(p => ({ ...p, id: suggestNextInvoiceId(freshInvoices ?? invoices) }))
+    setForm(p => ({ ...p, id: nextInvoiceId(freshInvoices ?? invoices, p.tanggal) }))
   }
 
   const idAlreadyExists = invoices.some(inv => inv.id === form.id && inv.id !== existingInvoice?.id)

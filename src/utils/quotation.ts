@@ -2,6 +2,7 @@ import { differenceInCalendarDays, format } from 'date-fns'
 import { id as idLocale } from 'date-fns/locale'
 import type { ClientContact, Quotation } from '@/types'
 import { groupDigits } from '@/utils/NumberFormat'
+import { nextDocNumber } from '@/utils/docNumber'
 import { formatRp } from '@/utils/money'
 
 /** Where a price offer stands: it became an order, the client said no, or
@@ -27,12 +28,8 @@ export function quotationState(q: Quotation, now = new Date()): QuotationState {
 export const isOpenQuotation = (q: Quotation) => !q.order_id && !q.declined_at
 
 /** Quotations are "NNN/KMA/SPH/YY", numbered from 001 each year. */
-export function suggestNextQuotationId(quotations: { id: string }[]): string {
-  const yy = new Date().getFullYear().toString().slice(-2)
-  const re = new RegExp(`^(\\d+)/KMA/SPH/${yy}$`)
-  const last = Math.max(0, ...quotations.map(q => Number(q.id.match(re)?.[1] ?? 0)))
-  return `${String(last + 1).padStart(3, '0')}/KMA/SPH/${yy}`
-}
+export const nextQuotationId = (quotations: { id: string }[], date: string) =>
+  nextDocNumber(quotations.map(q => q.id), '/KMA/SPH/', date)
 
 /** Newest first: by date, then number. */
 export const newestQuotations = (list: Quotation[]) =>

@@ -9,22 +9,13 @@ import { orderHooks, clientHooks, clientItemHooks, clientItemPriceHooks } from '
 import type { Client, ClientItem, Item, Order, Quotation } from '@/types'
 import { todayISODate, localDay } from '@/utils/MonthUtils'
 import { groupDigits } from '@/utils/NumberFormat'
+import { nextDocNumber } from '@/utils/docNumber'
 import { DOC_ID_PATTERN } from '@/utils/limits'
 import { formatRp } from '@/utils/money'
 import { priceForYear } from '@/utils/PriceHistory'
 
-// ─── ID auto-numbering ────────────────────────────────────────────────────
 // Order IDs are "NNN/KMA/YY", numbered from 001 each year.
-function suggestNextOrderId(orders: Order[]): string {
-  const yy = new Date().getFullYear().toString().slice(-2)
-  const pattern = new RegExp(`^(\\d+)\\/KMA\\/${yy}$`)
-  const usedNumbers = orders
-    .map(o => o.id.match(pattern))
-    .filter((m): m is RegExpMatchArray => !!m)
-    .map(m => parseInt(m[1], 10))
-  const next = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1
-  return `${String(next).padStart(3, '0')}/KMA/${yy}`
-}
+const nextOrderId = (orders: Order[], date: string) => nextDocNumber(orders.map(o => o.id), '/KMA/', date)
 
 /** What a repeat order starts from: the order it repeats, and its items. */
 export interface RepeatOf { order: Order; items: Item[] }
@@ -118,10 +109,10 @@ export function OrderForm({ editing, repeat = null, quotation = null, client, on
   // Suggest the next ID once orders load, until the user types one.
   useEffect(() => {
     if (!editing && !idTouched) {
-      setForm(p => ({ ...p, id: suggestNextOrderId(orders) }))
+      setForm(p => ({ ...p, id: nextOrderId(orders, p.date) }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orders, editing])
+  }, [orders, editing, form.date])
 
   // For the plain fields (the dates); the codes use UppercaseField.
   const set = (k: keyof Order) => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -137,7 +128,7 @@ export function OrderForm({ editing, repeat = null, quotation = null, client, on
   const resetIdSuggestion = async () => {
     setIdTouched(false)
     const { data: freshOrders } = await refetchOrders()
-    setForm(p => ({ ...p, id: suggestNextOrderId(freshOrders ?? orders) }))
+    setForm(p => ({ ...p, id: nextOrderId(freshOrders ?? orders, p.date) }))
   }
 
   const idAlreadyExists = orders.some(o => o.id === form.id && o.id !== editing?.id)

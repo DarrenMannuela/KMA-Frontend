@@ -15,7 +15,9 @@ import { MarkPaidDialog } from '@/components/orders/MarkPaid'
 import { useMarkPaid } from '@/hooks/useMarkPaid'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useListYear } from '@/hooks/useListYear'
 import type { Invoice } from '@/types'
+import { recordYear } from '@/utils/docNumber'
 import { isPastDue } from '@/utils/orderStatus'
 import { PresenceDots } from '@/components/presence/Presence'
 import { invoiceTypeTag } from '@/utils/invoiceType'
@@ -52,9 +54,15 @@ export function InvoiceListPage() {
     setStatusFilterState(value)
     try { sessionStorage.setItem('invoice-status-filter', value) } catch { /* private mode / quota — filter just won't persist */ }
   }
-  const filteredData = data?.filter(inv => statusFilter === 'all' || inv.status === statusFilter)
+  // This year's, and what earlier years' clients still owe.
+  const { rows, years } = useListYear(data ?? [], {
+    yearOf: inv => recordYear(inv.tanggal, inv.id),
+    open: inv => inv.status === 'unpaid',
+    carriedName: year => t('years.carried.invoices', { year }),
+  })
+  const filteredData = rows.filter(inv => statusFilter === 'all' || inv.status === statusFilter)
 
-  const countOf = (f: 'unpaid' | 'paid' | 'all') => (data ?? []).filter(inv => f === 'all' || inv.status === f).length
+  const countOf = (f: 'unpaid' | 'paid' | 'all') => rows.filter(inv => f === 'all' || inv.status === f).length
 
   const typeBadge = (r: Invoice) => (
     <span className={`badge ${invoiceTypeTag(r.type)}`}>
@@ -76,7 +84,7 @@ export function InvoiceListPage() {
 
   // Marking paid asks the date it was paid (today unless changed); marking
   // unpaid clears it, so a paid date always means paid.
-  const owing = (data ?? []).filter(r => r.status === 'unpaid')
+  const owing = rows.filter(r => r.status === 'unpaid')
   const late = owing.filter(isPastDue).length
   const markPaid = useMarkPaid()
   const [payFor, setPayFor] = useState<Invoice | null>(null)
@@ -117,6 +125,7 @@ export function InvoiceListPage() {
       phoneLead={(r, size) => <PictureTile name="invoice" {...signOf(r)} size={size} />}
       icon={FileText}
       data={filteredData}
+      years={years}
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}
@@ -126,7 +135,7 @@ export function InvoiceListPage() {
       searchHint={query => {
         if (statusFilter === 'all') return null
         const q = query.toLowerCase()
-        const hidden = (data ?? []).filter(inv => inv.status !== statusFilter &&
+        const hidden = rows.filter(inv => inv.status !== statusFilter &&
           [inv.id, inv.kepada_yth, inv.order_id].some(v => String(v ?? '').toLowerCase().includes(q))).length
         if (!hidden) return null
         return { text: t('invoiceList.hiddenByFilter', { count: hidden }), action: t('invoiceList.showAll'), onAction: () => setStatusFilter('all') }

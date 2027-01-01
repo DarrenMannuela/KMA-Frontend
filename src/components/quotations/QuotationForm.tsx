@@ -12,7 +12,7 @@ import { groupDigits, onAmountPaste } from '@/utils/NumberFormat'
 import { priceForYear } from '@/utils/PriceHistory'
 import { DOC_ID_PATTERN, itemNumbersProblem } from '@/utils/limits'
 import { formatRp } from '@/utils/money'
-import { newestQuotations, suggestNextQuotationId } from '@/utils/quotation'
+import { newestQuotations, nextQuotationId } from '@/utils/quotation'
 
 interface Line { key: number; item_name: string; size: string; amount: number; price: number }
 const NO_ITEMS: ClientItem[] = []
@@ -59,7 +59,7 @@ export function QuotationForm({ editing, onClose, onSaved }: {
   const filled = useRef(!!editing)
   useEffect(() => {
     if (!quotations || editing) return
-    if (!idTouched.current) setForm(f => ({ ...f, id: suggestNextQuotationId(quotations) }))
+    if (!idTouched.current) setForm(f => ({ ...f, id: nextQuotationId(quotations, f.date) }))
     if (filled.current) return
     filled.current = true
     const last = newestQuotations(quotations)[0]
@@ -70,11 +70,11 @@ export function QuotationForm({ editing, onClose, onSaved }: {
       notes: f.notes || (last.notes ?? ''),
       valid_until: f.valid_until || (days > 0 ? localDay(addDays(new Date(), days).toISOString()) : ''),
     }))
-  }, [quotations, editing])
+  }, [quotations, editing, form.date])
   const resetId = async () => {
     idTouched.current = false
     const { data } = await refetch()
-    set({ id: suggestNextQuotationId(data ?? quotations ?? []) })
+    set({ id: nextQuotationId(data ?? quotations ?? [], form.date) })
   }
 
   const { data: contacts = [] } = clientContactHooks.useByClient(form.client_id ?? undefined)

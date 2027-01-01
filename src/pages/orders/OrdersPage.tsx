@@ -22,12 +22,14 @@ import { PresenceDots } from '@/components/presence/Presence'
 import { orderHooks, itemHooks, invoiceHooks, deliveryHooks, useOrderStandings, useOrderDeleteMessage } from '@/hooks'
 import { useCalendarKinds } from '@/hooks/useCalendarKinds'
 import { useListView } from '@/hooks/useListView'
+import { useListYear } from '@/hooks/useListYear'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useDateLocale } from '@/i18n/dateLocale'
 import type { Item, Order, UpdateOrderRequest } from '@/types'
 import { localDay } from '@/utils/MonthUtils'
 import { formatRp } from '@/utils/money'
 import { groupDigits } from '@/utils/NumberFormat'
+import { recordYear } from '@/utils/docNumber'
 import { itemNames } from '@/utils/orderContents'
 import { STAGES, isStageFilter, type StageFilter } from '@/utils/orderJourney'
 import { orderPaymentStatus } from '@/utils/orderStatus'
@@ -57,7 +59,7 @@ function useStageFilter() {
     setParams(p => { p.delete('stage'); return p }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked])
-  return [filter, setFilter] as const
+  return [filter, setFilter, !!asked] as const
 }
 
 export function OrdersPage() {
@@ -73,7 +75,7 @@ export function OrdersPage() {
   const navigate = useNavigate()
   const { standings, ready } = useOrderStandings()
   const [view, setView] = useListView('/orders', ['list', 'board', 'calendar'])
-  const [filter, setFilter] = useStageFilter()
+  const [filter, setFilter, linked] = useStageFilter()
   const { kinds, toggle: toggleKind } = useCalendarKinds()
   const { data: deliveries = [] } = deliveryHooks.useList()
   // Columns side by side need the width: a phone has the stages above its
@@ -81,7 +83,14 @@ export function OrdersPage() {
   const board = view === 'board' && !isMobile
   const calendar = view === 'calendar'
   // Newest first, with each order's value and where its payment stands.
-  const rows = useMemo(() => [...(data ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
+  const all = useMemo(() => [...(data ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
+  // This year's, and the earlier ones there's still work on.
+  const { rows, years } = useListYear(all, {
+    yearOf: o => recordYear(o.date, o.id),
+    open: o => !['done', 'cancelled'].includes(standings.get(o.id)?.stage ?? 'new'),
+    carriedName: year => t('years.carried.orders', { year }),
+    fresh: linked,
+  })
   const value = useMemo(() => {
     const m = new Map<string, number>()
     for (const it of items) m.set(it.order_id, (m.get(it.order_id) ?? 0) + it.sub_total)
@@ -116,20 +125,20 @@ export function OrdersPage() {
   }
 
   const isLate = (id: string) => (standings.get(id)?.daysLeft ?? 0) < 0
-  const counts = useMemo(() => {
-    const c: Record<StageFilter, number> = { all: rows.length, late: 0, new: 0, production: 0, delivering: 0, billing: 0, done: 0, cancelled: 0 }
-    for (const s of standings.values()) {
-      c[s.stage] += 1
-      if ((s.daysLeft ?? 0) < 0) c.late += 1
-    }
-    return c
-  }, [rows, standings])
+  const counts: Record<StageFilter, number> = { all: rows.length, late: 0, new: 0, production: 0, delivering: 0, billing: 0, done: 0, cancelled: 0 }
+  for (const r of rows) {
+    const s = standings.get(r.id)
+    if (!s) continue
+    counts[s.stage] += 1
+    if ((s.daysLeft ?? 0) < 0) counts.late += 1
+  }
   const matches = (r: Order, f: StageFilter) => f === 'all' || (f === 'late' ? isLate(r.id) : standings.get(r.id)?.stage === f)
   // Until the stages are worked out, the list waits rather than showing
   // everything (or nothing) for a moment first. The board has its own columns,
   // and the calendar its days.
   const narrowed = !board && !calendar && filter !== 'all'
-  const shown = narrowed ? rows.filter(r => matches(r, filter)) : rows
+  // The calendar goes from month to month by itself, over every year.
+  const shown = calendar ? all : narrowed ? rows.filter(r => matches(r, filter)) : rows
 
   // A phone's row: what's being made, with its stage's colour and sign, and a
   // line of its own once the deadline is near.
@@ -152,7 +161,9 @@ export function OrdersPage() {
       phoneGroup={r => r.date ? format(new Date(r.date), 'MMMM yyyy', { locale: dateLocale }) : t('orders.columns.date')}
       icon={ShoppingBag}
       data={shown}
-      isLoading={isLoading || ((narrowed || board || calendar) && !ready)}
+      years={calendar ? undefined : years}
+      // (Which of last year's are unfinished comes from their stages.)
+      isLoading={isLoading || ((narrowed || board || calendar || years.options.length > 1) && !ready)}
       isError={isError}
       onRetry={refetch}
       // The order number too: staff look an order up by "015/KMA".
@@ -168,7 +179,7 @@ export function OrdersPage() {
         label: r => t('orderContents.of', { id: r.id }),
         render: r => <OrderContents order={r} items={inside.get(r.id) ?? []} invoices={invoices} billed={billed(r.id)} discount={discount.get(r.id) ?? 0} />,
       }}
-      switcher={!rows.length ? undefined : isMobile
+      switcher={!all.length ? undefined : isMobile
         ? <ViewSwitch compact views={['list', 'calendar']} value={calendar ? 'calendar' : 'list'} onChange={setView} />
         : <ViewSwitch views={['list', 'board', 'calendar']} value={view} onChange={setView} />}
       subBar={board || calendar || !rows.length ? undefined : <StageBar counts={counts} value={filter} onChange={setFilter} />}

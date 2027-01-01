@@ -10,6 +10,8 @@ import { Modal } from '@/components/ui/Modal'
 import { ConfirmDialog, EditableCell, EmptyState, TableSkeleton } from '@/components/ui'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useCreateOnArrival } from '@/hooks/useCreateOnArrival'
+import type { ListYears } from '@/hooks/useListYear'
+import { YearSwitch } from '@/components/ui/YearSwitch'
 import { undoLastDelete } from '@/hooks/crud'
 import { isTyping } from '@/utils/isTyping'
 import { useRovingCells } from '@/hooks/useRovingCells'
@@ -167,6 +169,9 @@ interface CrudPageProps<T extends { id: string | number }> {
   /** Phones: the heading a row belongs under (its month), a card for each.
    *  The rows have to come in that order. */
   phoneGroup?: (row: T) => string
+  /** A list kept apart by year (useListYear): the switch beside the search, a
+   *  heading where another year starts, and a search's finds in the others. */
+  years?: ListYears<T>
   /** A row of its own between the toolbar and the list (Orders' stages). */
   subBar?: React.ReactNode
   /** Drawn in place of the table or cards, from the rows the search leaves
@@ -186,7 +191,7 @@ interface CrudPageProps<T extends { id: string | number }> {
 export function CrudPage<T extends { id: string | number }>({
   title, icon: Icon, data = [], isLoading, isError = false, onRetry, embedded = false,
   columns, formTitle, renderForm, formSize = 'md', canEdit = () => true, onDelete,
-  deleteMessage, searchKeys = [], searchText, contents, rowActions, rowHref, paperLabel, undoDeletes = false, onEditClick, onAddClick, filterBar, switcher, subBar, view, searchAsList = false, emptyFilter = null, onCellEdit, searchHint, phoneHead, phoneCard = false, phoneLead, tableLead = false, phoneNote, phoneGroup,
+  deleteMessage, searchKeys = [], searchText, contents, rowActions, rowHref, paperLabel, undoDeletes = false, onEditClick, onAddClick, filterBar, switcher, subBar, view, searchAsList = false, emptyFilter = null, onCellEdit, searchHint, phoneHead, phoneCard = false, phoneLead, tableLead = false, phoneNote, phoneGroup, years,
 }: CrudPageProps<T>) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<T | null>(null)
@@ -249,15 +254,14 @@ export function CrudPage<T extends { id: string | number }>({
   }
   // The box shows each keystroke at once; the list filters a beat behind.
   const query = useDeferredValue(search)
-  const hint = query ? searchHint?.(query) ?? null : null
-
-  const filtered = query
-    ? data.filter(row =>
-        searchKeys.some(k => String(row[k] ?? '').toLowerCase().includes(query.toLowerCase())) ||
-        !!searchText?.(row).toLowerCase().includes(query.toLowerCase())
-      )
-    : data
   const { t, i18n } = useTranslation()
+  const found = (row: T) =>
+    searchKeys.some(k => String(row[k] ?? '').toLowerCase().includes(query.toLowerCase())) ||
+    !!searchText?.(row).toLowerCase().includes(query.toLowerCase())
+  const filtered = query ? data.filter(found) : data
+  const inOtherYears = query && years ? years.others.filter(found).length : 0
+  const hint = (query ? searchHint?.(query) ?? null : null)
+    ?? (inOtherYears ? { text: t('years.otherYears', { count: inOtherYears }), action: t('years.showAll'), onAction: () => years!.setYear('all') } : null)
   // How a column sorts, or null if it doesn't (see Column.sortValue).
   const sortGetter = (c: Column<T>): ((row: T) => unknown) | null => {
     if (c.sortValue === false) return null
@@ -268,7 +272,7 @@ export function CrudPage<T extends { id: string | number }>({
   const sortColumn = sort ? columns.find(c => !c.mobileOnly && String(c.key) === sort.key) : undefined
   const sortBy = sortColumn ? sortGetter(sortColumn) : null
   // Phones show cards without headers to sort by: they keep the page's order.
-  const sorted = (() => {
+  const inOrder = (() => {
     if (!sort || !sortBy || isMobile) return filtered
     const collator = new Intl.Collator(i18n.language, { numeric: true, sensitivity: 'base' })
     const empty = (v: unknown) => v == null || v === ''
@@ -280,6 +284,10 @@ export function CrudPage<T extends { id: string | number }>({
       return sort.dir === 'asc' ? r : -r
     })
   })()
+  // Years stay apart however the list is sorted, and get a heading once there
+  // are two of them, or only work carried over from an earlier one.
+  const sorted = years ? [...inOrder].sort((a, b) => years.yearOf(b) - years.yearOf(a)) : inOrder
+  const headed = !!years && sorted.length > 0 && (years.carried(sorted[sorted.length - 1]) || years.yearOf(sorted[0]) !== years.yearOf(sorted[sorted.length - 1]))
   const pageRows = sorted.length > limit ? sorted.slice(0, limit) : sorted
 
   const openCreate = () => {
@@ -369,6 +377,9 @@ export function CrudPage<T extends { id: string | number }>({
     ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
   }
 
+  // (Nothing to choose between until there's a second year.)
+  const yearSwitch = years && !isLoading && !isError && years.options.length > 1 && <YearSwitch years={years} />
+
   const searchBox = searchKeys.length > 0 && (
     <div className="relative min-w-[8rem] flex-1 dock:min-w-[12rem] dock:max-w-xs">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dock:w-3.5 dock:h-3.5 dock:text-slate-400" aria-hidden />
@@ -388,9 +399,10 @@ export function CrudPage<T extends { id: string | number }>({
 
   // On a phone: the list as a white card, or one for each month.
   const soft = isMobile && (!!phoneHead || phoneCard)
-  const groups = soft && phoneGroup && !isLoading && !isError && pageRows.length
+  const groups = soft && (phoneGroup || headed) && !isLoading && !isError && pageRows.length
     ? pageRows.reduce<{ name: string; rows: T[] }[]>((out, row) => {
-        const name = phoneGroup(row), last = out[out.length - 1]
+        // A month's heading has its year already.
+        const name = phoneGroup && !years?.carried(row) ? phoneGroup(row) : years!.headingOf(row), last = out[out.length - 1]
         if (last?.name === name) last.rows.push(row)
         else out.push({ name, rows: [row] })
         return out
@@ -443,6 +455,7 @@ export function CrudPage<T extends { id: string | number }>({
         {(!embedded || data.length > 8 || search || subBar || filterBar) && (
           <div className={`mb-1 flex flex-wrap items-center gap-2 ${phoneHead ? 'mt-4' : ''}`}>
             {(!embedded || data.length > 8 || search) && searchBox}
+            {yearSwitch}
             {subBar}
             {filterBar}
           </div>
@@ -450,6 +463,7 @@ export function CrudPage<T extends { id: string | number }>({
       </>) : (<>
         <div className="flex flex-wrap items-center gap-3 mb-4 fade-up">
           {searchBox}
+          {yearSwitch}
           {switcher}
           {filterBar}
           <div className="ml-auto flex items-center gap-3 shrink-0">
@@ -499,7 +513,7 @@ export function CrudPage<T extends { id: string | number }>({
             : emptyFilter
             ? <EmptyState icon={Icon} title={emptyFilter.title}
                 action={<button className="btn-secondary btn-sm" onClick={emptyFilter.onAction}>{emptyFilter.action}</button>} />
-            : <EmptyState icon={Icon} title={t('common.noItemsYet', { items: title.toLowerCase() })} action={addButton()} />
+            : <EmptyState icon={Icon} title={years && years.year !== 'all' ? t('years.noneYet', { items: title.toLowerCase(), year: years.year }) : t('common.noItemsYet', { items: title.toLowerCase() })} action={addButton()} />
         ) : isMobile ? (
           <ul>{pageRows.map(phoneRow)}</ul>
         ) : (
@@ -543,8 +557,15 @@ export function CrudPage<T extends { id: string | number }>({
             </tr>
           </thead>
           <tbody onFocus={onGridFocus}>
-            {pageRows.map(row => { const inside = contentsOf(row); return (
+            {pageRows.map((row, ri) => { const inside = contentsOf(row); return (
               <Fragment key={row.id}>
+              {headed && (!ri || years!.yearOf(pageRows[ri - 1]) !== years!.yearOf(row)) && (
+                <tr className="hover:!bg-transparent" data-year={years!.yearOf(row)}>
+                  <th scope="colgroup" colSpan={tableColumns.length + 1} className={`!px-4 !pb-2 !text-left !text-sm !font-bold !normal-case !tracking-normal !text-navy-900 dark:!text-slate-50 ${ri ? '!pt-7' : '!pt-4'}`}>
+                    {years!.headingOf(row)} <span className="font-medium tabular-nums text-slate-500 dark:text-slate-400">{sorted.filter(r => years!.yearOf(r) === years!.yearOf(row)).length}</span>
+                  </th>
+                </tr>
+              )}
               <tr
                 // A list with a page per row and no in-cell editing opens it
                 // from anywhere on the row (not just the small eye icon);

@@ -29,7 +29,6 @@
     "example": "e.g. {{example}}",
     "pageNotFound": "Page not found",
     "pageNotFoundBody": "There's no page at this address. The link may be mistyped or out of date.",
-    "inAllCount": "{{count}} in all",
     "viewAll": "View all",
     "view": "View",
     "date": "Date",

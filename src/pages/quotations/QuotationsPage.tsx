@@ -15,7 +15,9 @@ import type { TileLook } from '@/components/ui/tileLook'
 import { quotationHooks } from '@/hooks'
 import { useDateLocale } from '@/i18n/dateLocale'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useListYear } from '@/hooks/useListYear'
 import type { Quotation } from '@/types'
+import { recordYear } from '@/utils/docNumber'
 import { formatRp } from '@/utils/money'
 import { isOpenQuotation, newestQuotations, quotationDaysLeft, quotationState, quotationTotal, type QuotationState } from '@/utils/quotation'
 
@@ -50,7 +52,12 @@ export function QuotationsPage() {
     setState(f)
     try { sessionStorage.setItem(FILTER_KEY, f) } catch { /* it just won't persist */ }
   }
-  const rows = useMemo(() => newestQuotations(data ?? []), [data])
+  const all = useMemo(() => newestQuotations(data ?? []), [data])
+  const { rows, years } = useListYear(all, {
+    yearOf: q => recordYear(q.date, q.id),
+    open: isOpenQuotation,
+    carriedName: year => t('years.carried.quotations', { year }),
+  })
   const shown = rows.filter(q => matches(q, filter))
   const waiting = rows.filter(isOpenQuotation)
   const day = (d: string) => format(new Date(d), 'dd MMM yyyy', { locale })
@@ -73,6 +80,7 @@ export function QuotationsPage() {
       phoneLead={(q, size) => { const s = SIGN[quotationState(q)]; return <PictureTile name="quote" look={s.look} mark={s.icon} size={size} /> }}
       icon={FileSignature}
       data={shown}
+      years={years}
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}

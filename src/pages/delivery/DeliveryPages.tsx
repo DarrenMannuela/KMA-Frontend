@@ -16,6 +16,7 @@ import { DayAway } from '@/components/delivery/DeliveryDates'
 import { useOrderRemainingItems, deliveryHooks, deliveryItemHooks, orderHooks, clientHooks, clientContactHooks, useDeliveryPhotos, useOrderStandings } from '@/hooks'
 import { useDeliveryDate } from '@/hooks/useDeliveryDate'
 import { useListView } from '@/hooks/useListView'
+import { useListYear } from '@/hooks/useListYear'
 import { ShopCalendar } from '@/components/orders/ShopCalendar'
 import { ViewSwitch, type ListView } from '@/components/orders/StageBar'
 import { invoicesApi } from '@/api'
@@ -28,6 +29,7 @@ import { CompanyCell } from '@/components/ui/CompanyCell'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { daysFromToday, localDay, todayISODate } from '@/utils/MonthUtils'
 import { docName } from '@/utils/deliveryDoc'
+import { nextDocNumber, recordYear } from '@/utils/docNumber'
 import type { CalendarKind } from '@/utils/shopCalendar'
 import { DOC_ID_PATTERN } from '@/utils/limits'
 import { groupDigits } from '@/utils/NumberFormat'
@@ -35,18 +37,9 @@ import { groupDigits } from '@/utils/NumberFormat'
 // ─── Delivery ─────────────────────────────────────────────────────────────────
 
 // Delivery IDs follow "NN/KMA/DO/YY" or "NN/KMA/SJ/YY" (e.g. "01/KMA/DO/26").
-// DO and SJ each keep their own sequence — mirrors suggestNextOrderId in
-// OrdersPage.tsx, restarting at 01 each year and per type.
-function suggestNextDeliveryId(deliveries: Delivery[], type: 'DO' | 'SJ'): string {
-  const yy = new Date().getFullYear().toString().slice(-2)
-  const pattern = new RegExp(`^(\\d+)\\/KMA\\/${type}\\/${yy}$`)
-  const usedNumbers = deliveries
-    .map(d => d.id.match(pattern))
-    .filter((m): m is RegExpMatchArray => !!m)
-    .map(m => parseInt(m[1], 10))
-  const next = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1
-  return `${String(next).padStart(2, '0')}/KMA/${type}/${yy}`
-}
+// DO and SJ each keep their own sequence, from 01 each year.
+const nextDeliveryId = (deliveries: Delivery[], type: 'DO' | 'SJ', date: string) =>
+  nextDocNumber(deliveries.map(d => d.id), `/KMA/${type}/`, date, 2)
 
 // The documents an SJ for an order carries: a kwitansi and an invoice per
 // invoice raised (DP or PELUNASAN), plus COPY PO if the order has a PO.
@@ -241,14 +234,14 @@ export function DeliveryForm({ editing, initialOrderId, onPrefilled, onClose }: 
   // have separate sequences) — as long as the user hasn't typed their own.
   useEffect(() => {
     if (!editing && !idTouched) {
-      setForm(p => ({ ...p, id: suggestNextDeliveryId(deliveries, type) }))
+      setForm(p => ({ ...p, id: nextDeliveryId(deliveries, type, p.date) }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deliveries, editing, type])
+  }, [deliveries, editing, type, form.date])
 
   const resetIdSuggestion = () => {
     setIdTouched(false)
-    setForm(p => ({ ...p, id: suggestNextDeliveryId(deliveries, type) }))
+    setForm(p => ({ ...p, id: nextDeliveryId(deliveries, type, p.date) }))
   }
 
   const idAlreadyExists = deliveries.some(d => d.id === form.id && d.id !== editing?.id)
@@ -523,6 +516,7 @@ const VIEWS: ListView[] = ['list', 'calendar']
 // The delivery calendar is of deliveries; Orders' has the deadlines and dues.
 const ONLY_DELIVERIES: CalendarKind[] = ['delivery']
 const NO_INVOICES: Invoice[] = []
+const NO_DELIVERIES: Delivery[] = []
 
 type Near = 'passed' | 'today' | 'coming'
 const NEAR: Near[] = ['passed', 'today', 'coming']
@@ -587,13 +581,19 @@ export function DeliveryPage() {
     const s = d.type === 'DO' && d.order_id ? standings.get(d.order_id) : undefined
     return s?.stage === 'delivering' && s.shipped >= s.ordered && s.ordered > 0 && s.shipDay === localDay(d.date) ? 'passed' : null
   }
-  const sorted = useMemo(() => data && [...data].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
+  const all = useMemo(() => data && [...data].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id)), [data])
+  // This year's, and last year's that are still on their way.
+  const { rows: sorted, years } = useListYear(all ?? NO_DELIVERIES, {
+    yearOf: d => recordYear(d.date, d.id),
+    open: d => whenOf(d) != null || (d.type === 'DO' && !!d.order_id && standings.get(d.order_id)?.stage === 'delivering'),
+    carriedName: year => t('years.carried.deliveries', { year }),
+  })
   const tally = { today: 0, coming: 0, passed: 0 }
-  for (const d of sorted ?? []) { const w = whenOf(d); if (w) tally[w]++ }
+  for (const d of sorted) { const w = whenOf(d); if (w) tally[w]++ }
   const chips = NEAR.filter(w => tally[w] || w === when)
   // What's coming reads soonest first; everything else, newest first.
-  const picked = when === 'all' ? sorted : sorted?.filter(d => whenOf(d) === when)
-  const rows = when === 'coming' ? picked && [...picked].reverse() : picked
+  const picked = when === 'all' ? sorted : sorted.filter(d => whenOf(d) === when)
+  const rows = when === 'coming' ? [...picked].reverse() : picked
   const day = (d: string) => format(new Date(d), 'dd MMM yyyy', { locale: dateLocale })
   /** The date, with how near it is when that matters. */
   const dayCell = (r: Delivery) => {
@@ -629,16 +629,17 @@ export function DeliveryPage() {
       tableLead
       phoneLead={picture}
       phoneGroup={r => r.date ? format(new Date(r.date), 'MMMM yyyy', { locale: dateLocale }) : t('delivery.columns.date')}
-      data={calendar ? sorted : rows}
-      isLoading={isLoading || (calendar && !ready)}
+      data={calendar ? all : rows}
+      years={calendar ? undefined : years}
+      isLoading={isLoading || ((calendar || years.options.length > 1) && !ready)}
       isError={isError}
       onRetry={refetch}
       // The number too ("SJ", "05/KMA/DO"): it's what's on the paper.
       searchKeys={['id', 'order_id', 'company', 'address', 'contact_person', 'po_number']}
-      switcher={sorted?.length ? <ViewSwitch compact={isMobile} views={VIEWS} value={view} onChange={setView} /> : undefined}
+      switcher={all?.length ? <ViewSwitch compact={isMobile} views={VIEWS} value={view} onChange={setView} /> : undefined}
       subBar={!calendar && chips.length ? (
           <FilterChips label={t('deliveryDate.filter')} value={when} all="all" onChange={setWhen}
-            chips={[{ value: 'all', label: t('deliveryDate.all'), count: sorted?.length ?? 0 },
+            chips={[{ value: 'all', label: t('deliveryDate.all'), count: sorted.length },
               ...chips.map(w => ({ ...WHEN_LOOK[w], value: w, label: t(`deliveryDate.when.${w}`), count: tally[w], title: t(`deliveryDate.whenHints.${w}`), urgent: w === 'passed' }))]} />
         ) : undefined}
       // One looked up by number or name is shown as a row (see Orders).
