@@ -469,7 +469,7 @@ export function KwitansiPrintPage() {
         <div
           id="kwitansi"
           ref={scaleDocRef}
-          className="bg-white mx-auto shadow-lg print:shadow-none relative"
+          className="paper bg-white mx-auto shadow-lg print:shadow-none relative"
           style={{ ...PAGE_STYLE, fontFamily: fonts.main, fontSize: `${L.bodySize}px`, ['--kw-label' as string]: `${Math.round(150 * L.bodySize / 13)}px`, transform: `scale(${scale})`, transformOrigin: 'top left' }}
         >
           <CancelledStamp show={invoice.status === 'cancelled'} />
@@ -555,10 +555,11 @@ export function KwitansiPrintPage() {
                   onSelect={e => { purposeCaret.current = e.currentTarget.selectionStart }}
                   onBlur={() => { purposeCaret.current = null }}
                   placeholder="PEMESANAN SERAGAM …"
-                  style={{ font: 'inherit', width: purposeWidth }}
+                  // The field's own slack is taken back, so the comma stays against the name.
+                  style={{ font: 'inherit', width: purposeWidth, marginRight: '-6px' }}
                   className="border-none bg-transparent p-0 placeholder:font-normal placeholder:text-slate-300"
                 />
-                , TERLAMPIR:
+                <span className="relative">, TERLAMPIR:</span>
               </div>
               )}
               <MovableBullets lines={terlampir} onMove={(key, to) => lineOrder.move(key, to, terlampir.map(l => l.key))} />

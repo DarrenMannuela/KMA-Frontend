@@ -37,13 +37,13 @@
   --chart-before: #dfe4ee;
   --chart-rest: #a9b3c6;
 }
-@media (max-width: 767px), (max-height: 499px) {
+@media screen and (max-width: 767px), screen and (max-height: 499px) {
   :root { --bottom-nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
   /* The screen as it is, not as it'd be with the browser's own bars hidden:
      measured by that, every page could be pushed up and down a little. */
   body, #app-frame, #shell { min-height: 100dvh; }
 }
-@media (max-height: 499px) {
+@media screen and (max-height: 499px) {
   :root { --bottom-nav-h: calc(2.75rem + 1px + env(safe-area-inset-bottom)); }
 }
 .dark {
@@ -287,7 +287,7 @@
   .meta-line > * { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: -1rem; }
   .meta-line > * > * { position: relative; min-width: 0; padding-left: 1rem; }
   .meta-line > * > *::before { content: '·'; content: '·' / ''; position: absolute; left: 0.375rem; top: 50%; transform: translateY(-50%); line-height: 1; }
-  @media (max-width: 767px), (max-height: 499px) {
+  @media screen and (max-width: 767px), screen and (max-height: 499px) {
     .meta-line .meta-own-line { flex-basis: 100%; }
   }
 
@@ -396,7 +396,7 @@
      tier, which would outrank even the *utilities* layer — silently
      overpowering a deliberate one-off override like the Recap card's
      `border-navy-100` anywhere it's combined with .card. */
-  @media (max-width: 767px), (max-height: 499px) {
+  @media screen and (max-width: 767px), screen and (max-height: 499px) {
     .btn-primary { @apply bg-gold-500 text-navy-950 hover:bg-gold-400; }
 
     /* One page, not boxes on a page. A card on a phone has no border, fill
@@ -458,8 +458,11 @@
        input this app deliberately sizes smaller (text-sm/text-xs) for
        desktop density trips it on a phone. Scoped to this breakpoint only,
        so desktop keeps its intentional density; !important because it has
-       to win over those more specific text-sm/text-xs utility classes. */
-    input, select, textarea { font-size: 16px !important; }
+       to win over those more specific text-sm/text-xs utility classes.
+       Not on a sheet of paper (.paper), whose fields are part of its text;
+       and `screen`, as a printed A4 page is narrow enough to count as a phone
+       (a kwitansi printed with its fields at 16px, the year cut off). */
+    :is(input, select, textarea):not(.paper *) { font-size: 16px !important; }
 
     /* Fingers, not cursors: every button at least 44px tall (the size
        Apple, Google and WCAG give for a touch target), and one that's only

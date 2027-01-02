@@ -12,7 +12,9 @@ export function useIsMobile(): boolean {
 
   useEffect(() => {
     const mql = window.matchMedia(QUERY)
-    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    // Not while printing: an A4 page is narrow enough to pass for a phone, and
+    // the page would turn into its phone layout under the print dialog.
+    const handler = (e: MediaQueryListEvent) => { if (!window.matchMedia('print').matches) setIsMobile(e.matches) }
     // addEventListener('change', …), not the older addListener — every
     // browser this app targets (see the rest of the codebase's baseline)
     // supports the modern API.

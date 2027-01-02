@@ -1756,7 +1756,7 @@ export function InvoicePrintPage({ invoiceList }: {
           <CancelledStamp show={invoice.status === 'cancelled'} />
           <div
             id="invoice"
-            className="bg-white shadow-lg print:shadow-none"
+            className="paper bg-white shadow-lg print:shadow-none"
             style={{
               // border-box: width and minHeight are the sheet's outer size (otherwise the
               // padding makes it taller than A4 and spills onto a second page). Print uses
